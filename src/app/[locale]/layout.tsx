@@ -1,10 +1,12 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
 
-import { getSiteUrl, siteConfig } from "@/lib/site";
-import { isLocale, localeOpenGraph, locales } from "@/lib/i18n/config";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { SiteHeader, type NavItem } from "@/components/layout/site-header";
+import { isLocale, localeOpenGraph, locales, localizedPath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getSiteUrl, siteConfig } from "@/lib/site";
 
 import "../globals.css";
 
@@ -23,6 +25,12 @@ export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
 }
 
+/** Couleur de thème et schéma de couleurs (base PWA, barre d'adresse mobile). */
+export const viewport: Viewport = {
+  themeColor: "#04070f",
+  colorScheme: "dark",
+};
+
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
 
@@ -31,6 +39,12 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
   }
 
   const dict = getDictionary(locale);
+  const ogImage = {
+    url: "/og-image.png",
+    width: 1200,
+    height: 630,
+    alt: dict.metadata.ogImageAlt,
+  };
 
   return {
     metadataBase: new URL(getSiteUrl()),
@@ -46,11 +60,13 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
       locale: localeOpenGraph[locale],
       title: dict.metadata.title,
       description: dict.metadata.description,
+      images: [ogImage],
     },
     twitter: {
       card: "summary_large_image",
       title: dict.metadata.title,
       description: dict.metadata.description,
+      images: [ogImage.url],
     },
     robots: {
       index: true,
@@ -68,6 +84,13 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
 
   const dict = getDictionary(locale);
 
+  const navItems: NavItem[] = [
+    { href: localizedPath(locale, "/#plateforme"), label: dict.navigation.platform },
+    { href: localizedPath(locale, "/#actualites"), label: dict.navigation.news },
+    { href: localizedPath(locale, "/#categories"), label: dict.navigation.categories },
+    { href: localizedPath(locale, "/#methode"), label: dict.navigation.method },
+  ];
+
   return (
     <html
       lang={locale}
@@ -76,11 +99,23 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
       <body className="flex min-h-full flex-col">
         <a
           href="#main"
-          className="focus:bg-accent sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+          className="focus:bg-accent-deep sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
         >
           {dict.common.skipToContent}
         </a>
-        {children}
+
+        <SiteHeader
+          locale={locale}
+          navItems={navItems}
+          navLabel={dict.navigation.label}
+          languageLabel={dict.common.languageLabel}
+          menuOpenLabel={dict.navigation.menuOpen}
+          menuCloseLabel={dict.navigation.menuClose}
+        />
+
+        <div className="flex flex-1 flex-col">{children}</div>
+
+        <SiteFooter locale={locale} dict={dict} />
       </body>
     </html>
   );

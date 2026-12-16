@@ -6,10 +6,54 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
-### À venir — Phase 2
+### À venir — Phase 3
 
-- Identité visuelle complète, design system et interface.
-- Page d'accueil définitive (sections alimentées uniquement par de vraies données).
+- Base de données PostgreSQL (Supabase), migrations versionnées, politiques RLS et authentification.
+
+## [0.2.0] — 2026-12-16 — Phase 2 : identité visuelle et interface
+
+### Ajouté
+
+- Identité de marque : symbole `LogoMark` (SVG), logo `Wordmark` avec pastille AI, favicon multi-tailles (`src/app/favicon.ico`), icône 256 px (`src/app/icon.png`), icône Apple 180 px (`src/app/apple-icon.png`) et image Open Graph 1200×630 (`public/og-image.png`).
+- Design system (`src/app/globals.css`) : palette bleu nuit / bleu électrique complétée par `--accent-deep` pour les fonds portant du texte blanc (contraste AA), utilitaires de grille `.bg-grid` / `.bg-grid-fade`, animations `.animate-rise` / `.animate-glow` conditionnées à `prefers-reduced-motion`.
+- Primitives UI : `buttonVariants()` (`primary`, `secondary`, `ghost`), `Badge`, `SectionHeading`, utilitaire `cn()` (`clsx` + `tailwind-merge`).
+- Mise en page : `SiteHeader` collant avec navigation et menu mobile accessible (fermeture par Échap, clic sur un lien, verrouillage du défilement, fermeture au passage en bureau), `SiteFooter` commun ; intégration dans le layout racine.
+- Page d'accueil complète et bilingue (`src/components/home/*`) : hero et aperçu du pipeline de publication, bandeau d'engagements, présentation de la plateforme (6 capacités), centre de news avec état vide honnête, grille des 12 catégories, méthode en 4 étapes et engagements.
+- `viewport` exporté dans le layout (`themeColor: #04070f`, `colorScheme: dark`) pour la base PWA ; image Open Graph déclarée dans les métadonnées du layout et de la page d'accueil.
+- Dépendances : `lucide-react` 1.93.0, `clsx` 2.1.1, `tailwind-merge` 3.7.3.
+- Contenus FR/EN complets pour la navigation, l'accueil et le pied de page (`src/messages/fr.json`, `src/messages/en.json`).
+
+### Modifié
+
+- `src/app/[locale]/page.tsx` : page de fondation provisoire remplacée par la page d'accueil définitive.
+- `src/app/[locale]/layout.tsx` : ajout du `SiteHeader` et du `SiteFooter`, des métadonnées Open Graph / Twitter avec image, du `viewport`.
+- `src/app/[locale]/not-found.tsx` et `src/app/global-not-found.tsx` : habillage aligné sur le design system (symbole de marque, grille fondue, boutons).
+- `LanguageSwitcher` : pastille active en `accent-deep` (contraste AA).
+- `Wordmark` : symbole + pastille AI, nom accessible aligné sur le texte visible.
+- `README.md`, `ARCHITECTURE.md`, version du paquet `0.2.0`.
+
+### Vérifié
+
+- `npm run check` : lint, typecheck et build réussis (9 routes ; `/fr` et `/en` pré-rendus, `/api/v1/health` dynamique, `/icon.png` et `/apple-icon.png` statiques).
+- Lighthouse (serveur de production, `/fr`) : accessibilité 100, bonnes pratiques 100, SEO 100, aucune erreur console.
+- Chromium : 1440, 1280, 1024, 768, 390 et 360 px — aucun débordement horizontal ; palette et titres vérifiés visuellement en bureau et mobile.
+- Menu mobile émulé (390 px) : ouverture (`aria-expanded="true"`, défilement verrouillé), fermeture par Échap, clic sur « Catégories » fermant le menu et défilant jusqu'à la section.
+- Navigation de bureau : clic sur « Méthode » → ancre `#methode` et défilement jusqu'à la section.
+- Version anglaise `/en` vérifiée en bureau et mobile (attribut `lang="en"`, contenu traduit, aucun débordement).
+- Serveur de production :
+  - `GET /` sans en-tête → `307` vers `/fr` ; avec `Accept-Language: en-US` → `/en` ; avec cookie `NEXT_LOCALE=en` prioritaire → `/en` ; `GET /de` → `307` vers `/fr/de` ;
+  - `GET /fr` et `GET /en` → `200`, `lang` correct, titres localisés, `canonical`, `hreflang` (`fr`, `en`, `x-default`), `og:image` et `twitter:image` présents ;
+  - `theme-color`, `favicon.ico`, `icon.png` et `apple-touch-icon` déclarés dans le HTML ;
+  - `GET /fr/page-inexistante` → `404` avec page localisée rendue côté serveur ;
+  - `GET /api/v1/health` → `200`, `Cache-Control: no-store`, version `0.2.0` ;
+  - `/og-image.png`, `/icon.png`, `/apple-icon.png`, `/favicon.ico` → `200` avec types et tailles attendus ;
+  - en-têtes de sécurité présents, `X-Powered-By` absent.
+
+### Non réalisé à ce stade
+
+- Aucune connexion Supabase, authentification, table ou donnée réelle : Phase 3.
+- Aucune page de contenu (actualités, catégories, vulnérabilités) : Phase 4. Les catégories de l'accueil sont informatives et aucun article fictif n'est affiché.
+- Aucune intégration IA, n8n, Stripe, PWA (manifest / service worker) ni déploiement : Phases 5, 6, 9, 10, 12.
 
 ## [0.1.0] — 2026-12-16 — Phase 1 : fondation technique
 

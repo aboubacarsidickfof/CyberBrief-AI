@@ -2,7 +2,7 @@
 
 API JSON versionnée sous `/api/v1`, destinée à n8n, aux intégrations et à la future application mobile (React Native / Expo). L'interface web utilise principalement les Server Components et Server Actions ; l'API est réservée aux flux externes.
 
-> **Statut : un seul endpoint est implémenté (Phase 1) : `GET /api/v1/health`.** Les autres endpoints sont planifiés et documentés à titre de contrat cible.
+> **Statut : un seul endpoint est implémenté (Phases 1–2) : `GET /api/v1/health`.** Les autres endpoints sont planifiés et documentés à titre de contrat cible. La Phase 2 n'a ajouté aucun endpoint.
 
 ---
 
@@ -35,7 +35,7 @@ Sonde de disponibilité, sans authentification, exécutée à chaque requête (`
 {
   "status": "ok",
   "service": "CyberBrief AI",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "timestamp": "2026-12-16T22:46:00.930Z"
 }
 ```

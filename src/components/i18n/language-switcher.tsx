@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { localeLabels, locales, localizedPath, type Locale } from "@/lib/i18n/config";
+import { cn } from "@/lib/utils";
 
 type LanguageSwitcherProps = {
   currentLocale: Locale;
@@ -22,7 +23,7 @@ export function LanguageSwitcher({
 }: LanguageSwitcherProps) {
   return (
     <nav aria-label={label} className={className}>
-      <ul className="border-line bg-surface/70 flex items-center gap-1 rounded-full border p-1">
+      <ul className="border-line/80 bg-surface/60 flex items-center gap-0.5 rounded-full border p-0.5 backdrop-blur">
         {locales.map((locale) => {
           const isCurrent = locale === currentLocale;
 
@@ -34,12 +35,12 @@ export function LanguageSwitcher({
                 lang={locale}
                 title={localeLabels[locale]}
                 aria-current={isCurrent ? "true" : undefined}
-                className={[
-                  "inline-flex h-7 min-w-9 items-center justify-center rounded-full px-2.5 font-mono text-xs font-medium tracking-wide uppercase transition-colors",
+                className={cn(
+                  "inline-flex h-7 min-w-8 items-center justify-center rounded-full px-2.5 font-mono text-[11px] font-medium tracking-wide uppercase transition-colors",
                   isCurrent
-                    ? "bg-accent text-white"
+                    ? "bg-accent-deep text-white shadow-[0_4px_14px_-4px_rgba(47,107,255,0.8)]"
                     : "text-muted hover:bg-surface-elevated hover:text-foreground",
-                ].join(" ")}
+                )}
               >
                 {locale}
               </Link>

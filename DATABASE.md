@@ -1,6 +1,6 @@
 # Base de données — CyberBrief AI
 
-> **Statut : schéma cible, planifié pour la Phase 3.** Aucune table n'est encore créée : la Phase 1 ne contient pas de connexion Supabase. Ce document sert de référence pour rédiger les migrations SQL (`supabase/migrations/`).
+> **Statut : schéma cible, planifié pour la Phase 3.** Aucune table n'est encore créée : les Phases 1–2 ne contiennent pas de connexion Supabase. Ce document sert de référence pour rédiger les migrations SQL (`supabase/migrations/`).
 
 ---
 

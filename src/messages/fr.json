@@ -1,7 +1,8 @@
 {
   "metadata": {
     "title": "CyberBrief AI — Cyber Intelligence. Simplified.",
-    "description": "Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités, analyses structurées et vérifiables."
+    "description": "Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités et analyses structurées, vérifiables et validées par un humain.",
+    "ogImageAlt": "CyberBrief AI — Cyber Intelligence. Simplified."
   },
   "common": {
     "languageLabel": "Langue",
@@ -10,23 +11,213 @@
     "notFoundTitle": "Page introuvable",
     "notFoundText": "La page demandée n'existe pas ou a été déplacée."
   },
+  "navigation": {
+    "label": "Navigation principale",
+    "menuOpen": "Ouvrir le menu",
+    "menuClose": "Fermer le menu",
+    "platform": "Plateforme",
+    "news": "Actualités",
+    "categories": "Catégories",
+    "method": "Méthode"
+  },
   "home": {
-    "badge": "Phase 1 — Fondation technique",
-    "headline": "Cyber Intelligence. Simplified.",
-    "lead": "CyberBrief AI transforme l'actualité mondiale de la cybersécurité en analyses claires, structurées et vérifiables.",
-    "statusTitle": "Socle opérationnel",
-    "statusItems": [
-      "Next.js 16 (App Router), TypeScript strict et Tailwind CSS 4",
-      "Routage multilingue français / anglais avec détection de la langue du navigateur",
-      "En-têtes de sécurité HTTP et validation typée des variables d'environnement",
-      "Documentation d'architecture, de sécurité, d'API et de déploiement"
+    "hero": {
+      "badge": "Veille cybersécurité · FR / EN",
+      "titleLine1": "Cyber Intelligence.",
+      "titleLine2": "Simplified.",
+      "lead": "CyberBrief AI transforme l'actualité mondiale de la cybersécurité en briefs clairs, structurés et vérifiables — des sources réelles, analysées avec l'IA et toujours validées par un humain.",
+      "primaryCta": "Explorer la plateforme",
+      "secondaryCta": "Notre méthode",
+      "panel": {
+        "title": "Pipeline de publication",
+        "filename": "pipeline.cyberbrief",
+        "humanBadge": "Validation humaine",
+        "steps": [
+          {
+            "title": "Collecte",
+            "text": "Sources officielles, flux RSS et alertes e-mail labellisées."
+          },
+          {
+            "title": "Déduplication",
+            "text": "Regroupement des doublons et des reprises avant analyse."
+          },
+          {
+            "title": "Analyse IA",
+            "text": "Synthèse structurée en JSON, trois niveaux de lecture, coûts plafonnés."
+          },
+          {
+            "title": "Revue humaine",
+            "text": "Relecture obligatoire avant publication. Aucun article n'est publié automatiquement."
+          }
+        ],
+        "footer": "Aucune publication automatique"
+      }
+    },
+    "trust": [
+      {
+        "title": "Données réelles uniquement",
+        "text": "Aucun contenu fictif ni démonstration inventée."
+      },
+      {
+        "title": "Validation humaine",
+        "text": "Chaque analyse est relue avant publication."
+      },
+      {
+        "title": "Bilingue FR / EN",
+        "text": "Interface et contenus localisés, extensibles."
+      },
+      {
+        "title": "Sécurité par conception",
+        "text": "RLS, rôles serveur et journalisation des actions."
+      }
     ],
-    "nextTitle": "Prochaine étape : Phase 2",
-    "nextText": "Identité visuelle complète, design system et interface. Aucun contenu rédactionnel fictif n'est publié : les actualités n'apparaîtront qu'une fois issues de sources réelles et validées par un humain.",
-    "noFakeData": "Cette page ne présente aucune donnée fictive."
+    "platform": {
+      "eyebrow": "La plateforme",
+      "title": "De l'alerte au brief exploitable, sans le bruit.",
+      "description": "Un flux unique pour capter les signaux utiles, les qualifier et les transformer en analyses lisibles par les équipes techniques comme par les décideurs.",
+      "features": [
+        {
+          "title": "Veille multi-sources",
+          "description": "Alertes e-mail labellisées, flux RSS et API spécialisées convergent dans un même pipeline de collecte."
+        },
+        {
+          "title": "Centre de vulnérabilités",
+          "description": "Suivi des vulnérabilités publiées via les sources de référence (NVD, CISA KEV), avec sévérité et contexte."
+        },
+        {
+          "title": "Analyses IA à trois niveaux",
+          "description": "Résumé express, analyse technique et brief approfondi : des sorties JSON validées, avec un budget mensuel plafonné."
+        },
+        {
+          "title": "Validation humaine",
+          "description": "L'IA propose, l'humain dispose : chaque contenu passe en revue dans l'administration avant toute publication."
+        },
+        {
+          "title": "Bilingue par conception",
+          "description": "Français et anglais dès la structure, avec une architecture extensible à d'autres langues."
+        },
+        {
+          "title": "Sécurité par défaut",
+          "description": "RLS sur toutes les tables, secrets strictement côté serveur, rôles et journal des actions d'administration."
+        }
+      ],
+      "note": "Déploiement progressif : chaque module est activé au fil des phases, avec des données réelles uniquement. Aucune métrique ni actualité fictive n'est affichée."
+    },
+    "news": {
+      "eyebrow": "Centre de news",
+      "title": "Dernières actualités",
+      "description": "Les articles publiés apparaîtront ici, classés par catégorie et accompagnés de leur analyse.",
+      "emptyBadge": "Publications à venir",
+      "emptyTitle": "Aucune actualité publiée pour le moment",
+      "emptyText": "Le flux s'affichera dès que les sources réelles seront connectées et que les premières analyses auront été relues et validées par un humain.",
+      "flow": ["Collecte des sources", "Analyse et revue humaine", "Publication"],
+      "emptyFootnote": "Aucune donnée de démonstration n'est affichée à la place."
+    },
+    "categories": {
+      "eyebrow": "Domaines couverts",
+      "title": "Douze catégories pour couvrir l'essentiel",
+      "description": "Chaque actualité est rattachée aux domaines concernés pour filtrer le bruit et suivre ce qui compte pour votre organisation.",
+      "items": [
+        {
+          "id": "vulnerabilities",
+          "name": "Vulnérabilités",
+          "description": "Failles, correctifs et avis de sécurité exploitables."
+        },
+        {
+          "id": "ransomware-malware",
+          "name": "Ransomwares & malwares",
+          "description": "Campagnes, modes opératoires et indicateurs de compromission."
+        },
+        {
+          "id": "threat-actors",
+          "name": "Groupes de menaces",
+          "description": "Acteurs, motivations et évolutions des menaces ciblées."
+        },
+        {
+          "id": "network",
+          "name": "Sécurité réseau",
+          "description": "Protocoles, équipements et périmètre exposé."
+        },
+        {
+          "id": "cloud",
+          "name": "Sécurité cloud",
+          "description": "Configurations, identités et services hébergés."
+        },
+        {
+          "id": "application",
+          "name": "Sécurité applicative",
+          "description": "Développement sécurisé, chaîne logicielle et API."
+        },
+        {
+          "id": "supply-chain",
+          "name": "Chaîne d'approvisionnement",
+          "description": "Dépendances, tiers et risques liés aux fournisseurs."
+        },
+        {
+          "id": "ai",
+          "name": "IA & cybersécurité",
+          "description": "Usages malveillants, sécurité des modèles et défenses assistées par IA."
+        },
+        {
+          "id": "data-privacy",
+          "name": "Données & vie privée",
+          "description": "Fuite de données, protection et conformité des traitements."
+        },
+        {
+          "id": "industrial",
+          "name": "Systèmes industriels",
+          "description": "Sécurité des environnements ICS, SCADA et OT."
+        },
+        {
+          "id": "regulation",
+          "name": "Réglementation & conformité",
+          "description": "Normes, directives et obligations réglementaires."
+        },
+        {
+          "id": "incident-response",
+          "name": "Réponse à incident",
+          "description": "Détection, confinement, remédiation et retours d'expérience."
+        }
+      ]
+    },
+    "method": {
+      "eyebrow": "Notre méthode",
+      "title": "L'IA accélère. L'humain décide.",
+      "description": "Chaque brief suit le même parcours, de la source brute à la publication, avec une traçabilité complète.",
+      "steps": [
+        {
+          "title": "Collecter",
+          "text": "Les sources utiles — avis officiels, flux RSS, alertes e-mail labellisées, bases de vulnérabilités — sont agrégées de façon contrôlée."
+        },
+        {
+          "title": "Qualifier",
+          "text": "Doublons, reprises et bruit sont écartés. Seuls les éléments rattachés à une source vérifiable poursuivent le parcours."
+        },
+        {
+          "title": "Analyser",
+          "text": "L'IA produit une synthèse structurée en trois niveaux de lecture. Les sorties sont validées par schéma et les coûts plafonnés."
+        },
+        {
+          "title": "Valider et publier",
+          "text": "Un humain relit, corrige et approuve chaque contenu dans l'administration. Rien n'est publié automatiquement."
+        }
+      ],
+      "commitmentsTitle": "Nos engagements",
+      "commitments": [
+        "Aucune donnée, actualité ou CVE inventée",
+        "Aucune publication automatique d'un contenu IA",
+        "Sources citées et vérifiables pour chaque brief",
+        "Coûts IA suivis et plafonnés mensuellement"
+      ]
+    }
   },
   "footer": {
     "rights": "Tous droits réservés.",
-    "tagline": "Veille et analyses en cybersécurité — données réelles uniquement."
+    "tagline": "Veille et analyses en cybersécurité — données réelles uniquement.",
+    "description": "CyberBrief AI transforme l'actualité mondiale de la cybersécurité en briefs clairs, structurés et validés par un humain.",
+    "exploreTitle": "Explorer",
+    "languageTitle": "Langue",
+    "languageNote": "Interface disponible en français et en anglais.",
+    "baseline": "Cyber Intelligence. Simplified."
   }
 }

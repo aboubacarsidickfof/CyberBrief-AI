@@ -44,26 +44,27 @@ Ce document décrit l'architecture cible et ce qui est réellement implémenté.
 
 ## 3. Structure applicative
 
-| Chemin                                     | Rôle                                                                                                             | Statut                                  |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| `src/app/[locale]/layout.tsx`              | Layout racine : `<html lang>`, polices Geist, métadonnées, lien d'évitement                                      | Implémenté                              |
-| `src/app/[locale]/page.tsx`                | Accueil provisoire de fondation                                                                                  | Implémenté (remplacé en Phase 2)        |
-| `src/app/[locale]/not-found.tsx`           | 404 localisée (via `next/root-params`) pour les appels `notFound()` dans les pages                               | Implémenté                              |
-| `src/app/global-not-found.tsx`             | 404 globale bilingue (document HTML complet) pour les URL sans route ; activée par `experimental.globalNotFound` | Implémenté                              |
-| `src/app/api/v1/health/route.ts`           | Sonde de disponibilité                                                                                           | Implémenté                              |
-| `src/proxy.ts`                             | Négociation de langue et redirection                                                                             | Implémenté                              |
-| `src/lib/env.ts` / `env.server.ts`         | Validation Zod des variables d'environnement                                                                     | Implémenté                              |
-| `src/lib/i18n/*` + `src/messages/*.json`   | Configuration et dictionnaires d'interface                                                                       | Implémenté                              |
-| `src/components/*`                         | Composants réutilisables                                                                                         | Implémenté (Wordmark, LanguageSwitcher) |
-| `src/lib/supabase/*`                       | Clients Supabase navigateur / serveur / admin                                                                    | Planifié, Phase 3                       |
-| `src/server/queries`, `src/server/actions` | Accès données et mutations                                                                                       | Planifié, Phases 3–8                    |
-| `src/app/[locale]/(public)/*`              | Actualités, catégories, vulnérabilités, recherche                                                                | Planifié, Phase 4                       |
-| `src/app/[locale]/(auth)/*`                | Connexion, inscription, mot de passe                                                                             | Planifié, Phase 3                       |
-| `src/app/[locale]/(app)/dashboard/*`       | Espace utilisateur                                                                                               | Planifié, Phase 8                       |
-| `src/app/[locale]/admin/*`                 | Administration                                                                                                   | Planifié, Phase 7                       |
-| `src/lib/ai/*`                             | Prompts, schémas, coûts, garde-fous                                                                              | Planifié, Phase 5                       |
-| `src/lib/security/*`                       | Rate-limit, HMAC, validation d'URL                                                                               | Planifié, Phases 6 et 11                |
-| `automation/n8n/*`                         | Workflows exportés                                                                                               | Planifié, Phase 6                       |
+| Chemin                                                 | Rôle                                                                                                                 | Statut                   |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `src/app/[locale]/layout.tsx`                          | Layout racine : `<html lang>`, polices Geist, métadonnées, lien d'évitement                                          | Implémenté               |
+| `src/app/[locale]/page.tsx`                            | Page d'accueil complète (design system, sections réelles, états vides honnêtes)                                      | Implémenté (Phase 2)     |
+| `src/app/globals.css` + assets de marque               | Design system (jetons, utilitaires, animations) ; `favicon.ico`, `icon.png`, `apple-icon.png`, `public/og-image.png` | Implémenté (Phase 2)     |
+| `src/app/[locale]/not-found.tsx`                       | 404 localisée (via `next/root-params`) pour les appels `notFound()` dans les pages                                   | Implémenté               |
+| `src/app/global-not-found.tsx`                         | 404 globale bilingue (document HTML complet) pour les URL sans route ; activée par `experimental.globalNotFound`     | Implémenté               |
+| `src/app/api/v1/health/route.ts`                       | Sonde de disponibilité                                                                                               | Implémenté               |
+| `src/proxy.ts`                                         | Négociation de langue et redirection                                                                                 | Implémenté               |
+| `src/lib/env.ts` / `env.server.ts`                     | Validation Zod des variables d'environnement                                                                         | Implémenté               |
+| `src/lib/i18n/*` + `src/messages/*.json`               | Configuration et dictionnaires d'interface                                                                           | Implémenté               |
+| `src/components/brand`, `ui`, `layout`, `home`, `i18n` | Logo, primitives UI, en-tête/pied de page, sections d'accueil, sélecteur de langue                                   | Implémenté (Phase 2)     |
+| `src/lib/supabase/*`                                   | Clients Supabase navigateur / serveur / admin                                                                        | Planifié, Phase 3        |
+| `src/server/queries`, `src/server/actions`             | Accès données et mutations                                                                                           | Planifié, Phases 3–8     |
+| `src/app/[locale]/(public)/*`                          | Actualités, catégories, vulnérabilités, recherche                                                                    | Planifié, Phase 4        |
+| `src/app/[locale]/(auth)/*`                            | Connexion, inscription, mot de passe                                                                                 | Planifié, Phase 3        |
+| `src/app/[locale]/(app)/dashboard/*`                   | Espace utilisateur                                                                                                   | Planifié, Phase 8        |
+| `src/app/[locale]/admin/*`                             | Administration                                                                                                       | Planifié, Phase 7        |
+| `src/lib/ai/*`                                         | Prompts, schémas, coûts, garde-fous                                                                                  | Planifié, Phase 5        |
+| `src/lib/security/*`                                   | Rate-limit, HMAC, validation d'URL                                                                                   | Planifié, Phases 6 et 11 |
+| `automation/n8n/*`                                     | Workflows exportés                                                                                                   | Planifié, Phase 6        |
 
 ### Groupes de routes prévus
 
@@ -102,7 +103,45 @@ src/app/[locale]/
 
 ---
 
-## 5. Accès aux données (planifié, Phase 3)
+## 5. Design system et interface (Phase 2)
+
+### Jetons et styles (`src/app/globals.css`)
+
+- Palette sombre : `--background #04070f`, `--surface #0a1122`, `--surface-elevated #0f1830`, `--line #1b2744`, `--foreground #f1f5ff`, `--muted #93a4c8`.
+- Accent : `--accent #2f6bff` (décorations, halos, dégradés), `--accent-deep #2459e6` (fonds portant du texte blanc, contraste AA), `--accent-strong #7ba0ff` (textes accentués, survols).
+- Polices Geist / Geist Mono chargées par `next/font/google` dans le layout racine.
+- Utilitaires : `.bg-grid`, `.bg-grid-fade` (grilles techniques masquées), `.animate-rise`, `.animate-glow` (activées uniquement si `prefers-reduced-motion: no-preference`), `scroll-padding-top` pour les ancres sous l'en-tête collant.
+- `cn()` dans `src/lib/utils.ts` combine `clsx` et `tailwind-merge`.
+
+### Composants
+
+| Chemin                                  | Rôle                                                                                                                               |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src/components/brand/logo-mark.tsx`    | Symbole SVG de marque (même géométrie que l'icône et le favicon)                                                                   |
+| `src/components/brand/wordmark.tsx`     | Logo cliquable (symbole + nom + pastille AI) ; nom accessible issu du texte visible                                                |
+| `src/components/ui/button.tsx`          | `buttonVariants()` : variantes `primary`, `secondary`, `ghost` et tailles `sm`, `md`, `lg`                                         |
+| `src/components/ui/badge.tsx`           | Pastille monospace (tons `accent`, `neutral`)                                                                                      |
+| `src/components/ui/section-heading.tsx` | Sur-titre, titre `h2` et description de section                                                                                    |
+| `src/components/layout/site-header.tsx` | En-tête collant (client) : navigation, sélecteur de langue, menu mobile (Échap, clic sur lien, verrouillage du défilement)         |
+| `src/components/layout/site-footer.tsx` | Pied de page : marque, liens d'exploration localisés, sélecteur de langue, mentions                                                |
+| `src/components/home/*`                 | Sections d'accueil : `Hero`, `PipelinePanel`, `TrustStrip`, `PlatformSection`, `NewsSection`, `CategoriesSection`, `MethodSection` |
+
+### Assets de marque
+
+- `src/app/favicon.ico` (16/32/48/256 px), `src/app/icon.png` (256 px), `src/app/apple-icon.png` (180 px), `public/og-image.png` (1200×630).
+- `src/app/[locale]/layout.tsx` exporte `viewport` (`themeColor: #04070f`, `colorScheme: dark`) et déclare l'image Open Graph dans les métadonnées.
+
+### Règles de contenu de la page d'accueil
+
+- La page d'accueil décrit le produit et son pipeline réel (collecte, déduplication, analyse IA, revue humaine) sans métrique ni témoignage inventé.
+- `NewsSection` n'affiche aucun article tant qu'aucune donnée réelle n'existe : état vide explicite (« Publications à venir ») et aucune donnée de démonstration.
+- Les douze catégories sont affichées à titre informatif ; elles ne sont pas encore cliquables faute de pages dédiées (Phase 4).
+- Les liens de navigation pointent vers les ancres de l'accueil localisé (`/fr#...`, `/en#...`), donc valides depuis la 404 ou toute future page.
+- Aux phases suivantes, la page d'accueil sera branchée sur les vraies requêtes (`use cache` + tags) et les états vides remplacés uniquement par des données validées.
+
+---
+
+## 6. Accès aux données (planifié, Phase 3)
 
 - `src/lib/supabase/client.ts` : client navigateur (`createBrowserClient`, clé publishable).
 - `src/lib/supabase/server.ts` : client serveur lié à la session (`createServerClient` + cookies), utilisé par les Server Components et Actions.
@@ -113,7 +152,7 @@ src/app/[locale]/
 
 ---
 
-## 6. Couche IA (planifié, Phase 5)
+## 7. Couche IA (planifié, Phase 5)
 
 ```text
 Contenu source (extrait + URL + métadonnées)
@@ -142,7 +181,7 @@ articles.status = pending_review  ──▶ notification admin ──▶ validat
 
 ---
 
-## 7. Automatisation (planifié, Phase 6)
+## 8. Automatisation (planifié, Phase 6)
 
 ```text
 Gmail (label CYBER-NEWS) ─┐
@@ -174,7 +213,7 @@ NVD / CISA KEV           ─┘        │
 
 ---
 
-## 8. Sécurité
+## 9. Sécurité
 
 Voir [SECURITY.md](SECURITY.md). En résumé :
 
@@ -186,13 +225,13 @@ Voir [SECURITY.md](SECURITY.md). En résumé :
 
 ---
 
-## 9. Déploiement
+## 10. Déploiement
 
 Voir [DEPLOYMENT.md](DEPLOYMENT.md). Cible : GitHub (code) → Vercel (application Next.js) + Supabase (données) + n8n auto-hébergé, avec environnements local, preview et production.
 
 ---
 
-## 10. Décisions d'architecture (résumé)
+## 11. Décisions d'architecture (résumé)
 
 | Décision                   | Choix                                               | Justification                                                     |
 | -------------------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
@@ -203,3 +242,5 @@ Voir [DEPLOYMENT.md](DEPLOYMENT.md). Cible : GitHub (code) → Vercel (applicati
 | Cache                      | Cache Components + `use cache`                      | Modèle Next.js 16.5, invalidations ciblées par tags               |
 | Accès externe              | API `/api/v1` + webhooks HMAC                       | Prépare n8n et une future application mobile                      |
 | IA                         | OpenAI côté serveur, JSON Schema + Zod              | Sorties contrôlées, coûts maîtrisés, zéro publication automatique |
+| Design system              | Jetons CSS Tailwind v4 + primitives maison          | Contraste AA, cohérence visuelle, aucune bibliothèque UI lourde   |
+| Identité de marque         | Symbole SVG + assets PNG/ICO générés localement     | Aucun appel externe, favicon/OG/icônes maîtrisés                  |

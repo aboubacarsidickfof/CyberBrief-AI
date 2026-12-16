@@ -1,10 +1,10 @@
 # Sécurité — CyberBrief AI
 
-La sécurité est une priorité absolue. Ce document distingue ce qui est **en place en Phase 1** de ce qui est **planifié** pour les phases suivantes.
+La sécurité est une priorité absolue. Ce document distingue ce qui est **en place (Phases 1–2)** de ce qui est **planifié** pour les phases suivantes.
 
 ---
 
-## 1. Mesures en place (Phase 1)
+## 1. Mesures en place (Phases 1–2)
 
 | Mesure                      | Mise en œuvre                                                                                                                                                                                                                     |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,6 +18,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 | Entrées de routes           | `src/proxy.ts` ne fait que de la redirection i18n ; aucune confiance accordée au proxy pour l'autorisation                                                                                                                        |
 | Surface d'API               | Un seul endpoint public : `GET /api/v1/health`, sans donnée sensible                                                                                                                                                              |
 | Dépendances                 | Versions épinglées, `npm audit` : 0 vulnérabilité connue à l'installation                                                                                                                                                         |
+| Ressources front-end        | Phase 2 : aucun script tiers, aucune image distante, aucune police externe hors `next/font` auto-hébergé ; icônes SVG rendues côté serveur ; aucun formulaire ni collecte de donnée                                               |
 
 ---
 

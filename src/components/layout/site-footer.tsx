@@ -1,0 +1,74 @@
+import Link from "next/link";
+
+import { Wordmark } from "@/components/brand/wordmark";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { localizedPath, type Locale } from "@/lib/i18n/config";
+import type { Dictionary } from "@/lib/i18n/dictionaries";
+
+type SiteFooterProps = {
+  locale: Locale;
+  dict: Dictionary;
+};
+
+/** Pied de page commun : marque, navigation, langue et mentions. */
+export function SiteFooter({ locale, dict }: SiteFooterProps) {
+  const exploreLinks = [
+    { href: localizedPath(locale, "/#plateforme"), label: dict.navigation.platform },
+    { href: localizedPath(locale, "/#actualites"), label: dict.navigation.news },
+    { href: localizedPath(locale, "/#categories"), label: dict.navigation.categories },
+    { href: localizedPath(locale, "/#methode"), label: dict.navigation.method },
+  ];
+
+  return (
+    <footer className="border-line/70 relative border-t">
+      <div className="mx-auto w-full max-w-7xl px-5 py-14 sm:px-8">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
+          <div className="max-w-sm">
+            <Wordmark locale={locale} />
+            <p className="text-muted mt-5 text-sm leading-relaxed">{dict.footer.description}</p>
+            <p className="text-accent-strong mt-5 font-mono text-[11px] tracking-[0.18em] uppercase">
+              {dict.footer.baseline}
+            </p>
+          </div>
+
+          <div>
+            <h2 className="text-muted font-mono text-[11px] font-medium tracking-[0.18em] uppercase">
+              {dict.footer.exploreTitle}
+            </h2>
+            <ul className="mt-4 space-y-2.5">
+              {exploreLinks.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    className="text-foreground/80 hover:text-accent-strong text-sm transition-colors"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h2 className="text-muted font-mono text-[11px] font-medium tracking-[0.18em] uppercase">
+              {dict.footer.languageTitle}
+            </h2>
+            <LanguageSwitcher
+              currentLocale={locale}
+              label={dict.common.languageLabel}
+              className="mt-4 w-fit"
+            />
+            <p className="text-muted mt-3 max-w-xs text-xs leading-relaxed">
+              {dict.footer.languageNote}
+            </p>
+          </div>
+        </div>
+
+        <div className="border-line/60 text-muted mt-12 flex flex-col gap-2 border-t pt-6 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <p>© CyberBrief AI. {dict.footer.rights}</p>
+          <p>{dict.footer.tagline}</p>
+        </div>
+      </div>
+    </footer>
+  );
+}

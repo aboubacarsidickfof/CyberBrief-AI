@@ -1,7 +1,8 @@
 {
   "metadata": {
     "title": "CyberBrief AI — Cyber Intelligence. Simplified.",
-    "description": "International cybersecurity intelligence platform: news, vulnerabilities, and structured, verifiable analyses."
+    "description": "International cybersecurity intelligence platform: news, vulnerabilities and structured analyses, verifiable and reviewed by a human before publication.",
+    "ogImageAlt": "CyberBrief AI — Cyber Intelligence. Simplified."
   },
   "common": {
     "languageLabel": "Language",
@@ -10,23 +11,213 @@
     "notFoundTitle": "Page not found",
     "notFoundText": "The page you requested does not exist or has been moved."
   },
+  "navigation": {
+    "label": "Main navigation",
+    "menuOpen": "Open menu",
+    "menuClose": "Close menu",
+    "platform": "Platform",
+    "news": "News",
+    "categories": "Categories",
+    "method": "Method"
+  },
   "home": {
-    "badge": "Phase 1 — Technical foundation",
-    "headline": "Cyber Intelligence. Simplified.",
-    "lead": "CyberBrief AI turns global cybersecurity news into clear, structured, and verifiable analyses.",
-    "statusTitle": "Foundation in place",
-    "statusItems": [
-      "Next.js 16 (App Router), strict TypeScript and Tailwind CSS 4",
-      "French / English multilingual routing with browser language detection",
-      "HTTP security headers and typed environment variable validation",
-      "Architecture, security, API and deployment documentation"
+    "hero": {
+      "badge": "Cybersecurity intelligence · FR / EN",
+      "titleLine1": "Cyber Intelligence.",
+      "titleLine2": "Simplified.",
+      "lead": "CyberBrief AI turns global cybersecurity news into clear, structured and verifiable briefs — real sources, analysed with AI and always reviewed by a human.",
+      "primaryCta": "Explore the platform",
+      "secondaryCta": "Our method",
+      "panel": {
+        "title": "Publication pipeline",
+        "filename": "pipeline.cyberbrief",
+        "humanBadge": "Human review",
+        "steps": [
+          {
+            "title": "Collection",
+            "text": "Official sources, RSS feeds and labelled email alerts."
+          },
+          {
+            "title": "Deduplication",
+            "text": "Duplicates and re-posts are grouped before analysis."
+          },
+          {
+            "title": "AI analysis",
+            "text": "Structured JSON summaries, three reading levels, capped costs."
+          },
+          {
+            "title": "Human review",
+            "text": "Mandatory review before publication. No article is published automatically."
+          }
+        ],
+        "footer": "No automatic publication"
+      }
+    },
+    "trust": [
+      {
+        "title": "Real data only",
+        "text": "No fictional content or invented demos."
+      },
+      {
+        "title": "Human review",
+        "text": "Every analysis is reviewed before publication."
+      },
+      {
+        "title": "FR / EN bilingual",
+        "text": "Localised interface and content, built to extend."
+      },
+      {
+        "title": "Secure by design",
+        "text": "RLS, server-side roles and action logging."
+      }
     ],
-    "nextTitle": "Next step: Phase 2",
-    "nextText": "Full visual identity, design system and interface. No fictional editorial content is published: news will only appear once it comes from real sources and has been reviewed by a human.",
-    "noFakeData": "This page displays no fictional data."
+    "platform": {
+      "eyebrow": "The platform",
+      "title": "From alert to actionable brief, without the noise.",
+      "description": "One pipeline to capture relevant signals, qualify them and turn them into analyses that technical teams and decision-makers can both read.",
+      "features": [
+        {
+          "title": "Multi-source monitoring",
+          "description": "Labelled email alerts, RSS feeds and specialised APIs converge into a single collection pipeline."
+        },
+        {
+          "title": "Vulnerability centre",
+          "description": "Tracking of published vulnerabilities from reference sources (NVD, CISA KEV), with severity and context."
+        },
+        {
+          "title": "Three-level AI analysis",
+          "description": "Quick summary, technical analysis and in-depth brief: schema-validated JSON outputs with a capped monthly budget."
+        },
+        {
+          "title": "Human review",
+          "description": "AI proposes, humans decide: every item is reviewed in the admin back-office before publication."
+        },
+        {
+          "title": "Bilingual by design",
+          "description": "French and English from the ground up, with an architecture that extends to more languages."
+        },
+        {
+          "title": "Secure by default",
+          "description": "RLS on every table, secrets strictly server-side, roles and an admin action log."
+        }
+      ],
+      "note": "Progressive rollout: each module is enabled phase by phase, with real data only. No fictional metric or news item is displayed."
+    },
+    "news": {
+      "eyebrow": "News centre",
+      "title": "Latest news",
+      "description": "Published articles will appear here, sorted by category and accompanied by their analysis.",
+      "emptyBadge": "Publications coming soon",
+      "emptyTitle": "No articles published yet",
+      "emptyText": "The feed will appear as soon as real sources are connected and the first analyses have been reviewed and approved by a human.",
+      "flow": ["Source collection", "Analysis and human review", "Publication"],
+      "emptyFootnote": "No demo data is shown in its place."
+    },
+    "categories": {
+      "eyebrow": "Covered domains",
+      "title": "Twelve categories to cover what matters",
+      "description": "Each news item is linked to the relevant domains so you can filter out noise and follow what matters to your organisation.",
+      "items": [
+        {
+          "id": "vulnerabilities",
+          "name": "Vulnerabilities",
+          "description": "Flaws, patches and actionable security advisories."
+        },
+        {
+          "id": "ransomware-malware",
+          "name": "Ransomware & malware",
+          "description": "Campaigns, tradecraft and indicators of compromise."
+        },
+        {
+          "id": "threat-actors",
+          "name": "Threat actors",
+          "description": "Actors, motivations and shifts in targeted threats."
+        },
+        {
+          "id": "network",
+          "name": "Network security",
+          "description": "Protocols, devices and exposed perimeter."
+        },
+        {
+          "id": "cloud",
+          "name": "Cloud security",
+          "description": "Configurations, identities and hosted services."
+        },
+        {
+          "id": "application",
+          "name": "Application security",
+          "description": "Secure development, software pipeline and APIs."
+        },
+        {
+          "id": "supply-chain",
+          "name": "Supply chain",
+          "description": "Dependencies, third parties and supplier risk."
+        },
+        {
+          "id": "ai",
+          "name": "AI & cybersecurity",
+          "description": "Malicious use, model security and AI-assisted defences."
+        },
+        {
+          "id": "data-privacy",
+          "name": "Data & privacy",
+          "description": "Data breaches, protection and processing compliance."
+        },
+        {
+          "id": "industrial",
+          "name": "Industrial systems",
+          "description": "ICS, SCADA and OT environment security."
+        },
+        {
+          "id": "regulation",
+          "name": "Regulation & compliance",
+          "description": "Standards, directives and regulatory obligations."
+        },
+        {
+          "id": "incident-response",
+          "name": "Incident response",
+          "description": "Detection, containment, remediation and lessons learned."
+        }
+      ]
+    },
+    "method": {
+      "eyebrow": "Our method",
+      "title": "AI accelerates. Humans decide.",
+      "description": "Every brief follows the same path, from raw source to publication, with full traceability.",
+      "steps": [
+        {
+          "title": "Collect",
+          "text": "Relevant sources — official advisories, RSS feeds, labelled email alerts and vulnerability databases — are aggregated in a controlled way."
+        },
+        {
+          "title": "Qualify",
+          "text": "Duplicates, re-posts and noise are filtered out. Only items tied to a verifiable source move forward."
+        },
+        {
+          "title": "Analyse",
+          "text": "AI produces a structured summary at three reading levels. Outputs are schema-validated and costs are capped."
+        },
+        {
+          "title": "Review and publish",
+          "text": "A human reviews, edits and approves every item in the admin back-office. Nothing is published automatically."
+        }
+      ],
+      "commitmentsTitle": "Our commitments",
+      "commitments": [
+        "No invented data, news or CVE",
+        "No automatic publication of AI content",
+        "Cited, verifiable sources for every brief",
+        "AI costs tracked and capped monthly"
+      ]
+    }
   },
   "footer": {
     "rights": "All rights reserved.",
-    "tagline": "Cybersecurity news and analysis — real data only."
+    "tagline": "Cybersecurity news and analysis — real data only.",
+    "description": "CyberBrief AI turns global cybersecurity news into clear, structured briefs reviewed by a human.",
+    "exploreTitle": "Explore",
+    "languageTitle": "Language",
+    "languageNote": "Interface available in French and English.",
+    "baseline": "Cyber Intelligence. Simplified."
   }
 }
