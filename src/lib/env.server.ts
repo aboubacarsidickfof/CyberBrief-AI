@@ -1,0 +1,81 @@
+import "server-only";
+
+import { z } from "zod";
+
+import { formatEnvIssues, optionalString } from "@/lib/env";
+
+/**
+ * Variables d'environnement serveur (secrets).
+ *
+ * Ce module importe `server-only` : toute tentative d'import depuis un Client
+ * Component provoque une erreur de build. Les secrets ne doivent jamais
+ * atteindre le navigateur.
+ *
+ * En Phase 1, toutes les clés sont optionnelles afin que le socle démarre
+ * sans configuration. Chaque phase active ses clés via `requireServerEnv()`.
+ */
+
+const serverEnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+
+  // Phase 3 — Supabase
+  SUPABASE_SECRET_KEY: optionalString,
+
+  // Phase 5 — OpenAI
+  OPENAI_API_KEY: optionalString,
+  OPENAI_MONTHLY_BUDGET_USD: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().positive().max(10_000).default(25),
+  ),
+
+  // Phase 6 — Automatisation n8n
+  AUTOMATION_WEBHOOK_SECRET: optionalString,
+
+  // Phase 9 — Stripe
+  STRIPE_SECRET_KEY: optionalString,
+  STRIPE_WEBHOOK_SECRET: optionalString,
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+let cachedServerEnv: ServerEnv | undefined;
+
+/** Retourne les variables serveur validées. */
+export function getServerEnv(): ServerEnv {
+  if (!cachedServerEnv) {
+    const parsed = serverEnvSchema.safeParse({
+      NODE_ENV: process.env.NODE_ENV,
+      SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+      OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+      OPENAI_MONTHLY_BUDGET_USD: process.env.OPENAI_MONTHLY_BUDGET_USD,
+      AUTOMATION_WEBHOOK_SECRET: process.env.AUTOMATION_WEBHOOK_SECRET,
+      STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+      STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+    });
+
+    if (!parsed.success) {
+      throw new Error(formatEnvIssues("server", parsed.error));
+    }
+
+    cachedServerEnv = parsed.data;
+  }
+
+  return cachedServerEnv;
+}
+
+/**
+ * Retourne une variable serveur obligatoire ou lève une erreur explicite.
+ * À utiliser au moment où la fonctionnalité a réellement besoin de la clé.
+ */
+export function requireServerEnv<K extends keyof ServerEnv>(key: K): NonNullable<ServerEnv[K]> {
+  const value = getServerEnv()[key];
+
+  if (value === undefined || value === null || value === "") {
+    throw new Error(
+      `Variable d'environnement manquante : ${String(key)}. ` +
+        "Renseignez-la dans .env.local (voir .env.example).",
+    );
+  }
+
+  return value as NonNullable<ServerEnv[K]>;
+}

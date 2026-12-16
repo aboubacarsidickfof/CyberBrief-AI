@@ -1,0 +1,32 @@
+{
+  "metadata": {
+    "title": "CyberBrief AI — Cyber Intelligence. Simplified.",
+    "description": "International cybersecurity intelligence platform: news, vulnerabilities, and structured, verifiable analyses."
+  },
+  "common": {
+    "languageLabel": "Language",
+    "skipToContent": "Skip to content",
+    "backHome": "Back to home",
+    "notFoundTitle": "Page not found",
+    "notFoundText": "The page you requested does not exist or has been moved."
+  },
+  "home": {
+    "badge": "Phase 1 — Technical foundation",
+    "headline": "Cyber Intelligence. Simplified.",
+    "lead": "CyberBrief AI turns global cybersecurity news into clear, structured, and verifiable analyses.",
+    "statusTitle": "Foundation in place",
+    "statusItems": [
+      "Next.js 16 (App Router), strict TypeScript and Tailwind CSS 4",
+      "French / English multilingual routing with browser language detection",
+      "HTTP security headers and typed environment variable validation",
+      "Architecture, security, API and deployment documentation"
+    ],
+    "nextTitle": "Next step: Phase 2",
+    "nextText": "Full visual identity, design system and interface. No fictional editorial content is published: news will only appear once it comes from real sources and has been reviewed by a human.",
+    "noFakeData": "This page displays no fictional data."
+  },
+  "footer": {
+    "rights": "All rights reserved.",
+    "tagline": "Cybersecurity news and analysis — real data only."
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "metadata": {
+    "title": "CyberBrief AI — Cyber Intelligence. Simplified.",
+    "description": "Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités, analyses structurées et vérifiables."
+  },
+  "common": {
+    "languageLabel": "Langue",
+    "skipToContent": "Aller au contenu",
+    "backHome": "Retour à l'accueil",
+    "notFoundTitle": "Page introuvable",
+    "notFoundText": "La page demandée n'existe pas ou a été déplacée."
+  },
+  "home": {
+    "badge": "Phase 1 — Fondation technique",
+    "headline": "Cyber Intelligence. Simplified.",
+    "lead": "CyberBrief AI transforme l'actualité mondiale de la cybersécurité en analyses claires, structurées et vérifiables.",
+    "statusTitle": "Socle opérationnel",
+    "statusItems": [
+      "Next.js 16 (App Router), TypeScript strict et Tailwind CSS 4",
+      "Routage multilingue français / anglais avec détection de la langue du navigateur",
+      "En-têtes de sécurité HTTP et validation typée des variables d'environnement",
+      "Documentation d'architecture, de sécurité, d'API et de déploiement"
+    ],
+    "nextTitle": "Prochaine étape : Phase 2",
+    "nextText": "Identité visuelle complète, design system et interface. Aucun contenu rédactionnel fictif n'est publié : les actualités n'apparaîtront qu'une fois issues de sources réelles et validées par un humain.",
+    "noFakeData": "Cette page ne présente aucune donnée fictive."
+  },
+  "footer": {
+    "rights": "Tous droits réservés.",
+    "tagline": "Veille et analyses en cybersécurité — données réelles uniquement."
+  }
+}
