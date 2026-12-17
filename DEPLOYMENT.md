@@ -1,33 +1,36 @@
 # Déploiement — CyberBrief AI
 
-> **Statut : aucun déploiement n'a encore été réalisé.** Ce document décrit la procédure cible. Le déploiement effectif (GitHub → Vercel + Supabase + n8n) est prévu en Phase 12, après validation des phases fonctionnelles.
+> **Statut : aucun déploiement public n'a encore été réalisé (Phase 12).** La Phase 3 utilise un **projet Supabase hébergé** comme base de données et service d'authentification, avec l'application exécutée localement (développement et build de production local). Le déploiement public (GitHub → Vercel + Supabase + n8n) reste prévu en Phase 12, après validation des phases fonctionnelles.
 
 ---
 
 ## 1. Environnements
 
-| Environnement | Usage         | Hébergement                                     | Données                        |
-| ------------- | ------------- | ----------------------------------------------- | ------------------------------ |
-| Local         | Développement | `npm run dev` + Supabase local ou projet de dev | De test uniquement             |
-| Preview       | Revue de PR   | Vercel Preview                                  | Projet Supabase de dev/staging |
-| Production    | Public        | Vercel Pro (usage commercial)                   | Projet Supabase de production  |
+| Environnement | Usage         | Hébergement                                       | Données                                               |
+| ------------- | ------------- | ------------------------------------------------- | ----------------------------------------------------- |
+| Local         | Développement | `npm run dev` + **projet Supabase hébergé** (dev) | Base de développement, sans données réelles sensibles |
+| Preview       | Revue de PR   | Vercel Preview (Phase 12)                         | Projet Supabase de dev/staging                        |
+| Production    | Public        | Vercel Pro (usage commercial, Phase 12)           | Projet Supabase de production                         |
+
+> **Choix actuel** : le stack Docker local n'est pas utilisé ; le développement s'appuie directement sur le projet Supabase hébergé. La CLI Supabase locale reste une option pour un développement hors ligne.
 
 ---
 
 ## 2. Comptes et services externes
 
-| Service        | Nécessaire à | Plan recommandé                                          | Coût indicatif                     |
-| -------------- | ------------ | -------------------------------------------------------- | ---------------------------------- |
-| GitHub         | Toutes       | Free                                                     | 0 $                                |
-| Supabase       | Phase 3      | Free (dev), Pro (production)                             | 0 $ puis ~25 $/mois                |
-| OpenAI         | Phase 5      | Pay-as-you-go avec plafond mensuel                       | Variable, plafonné (ex. 25 $/mois) |
-| Vercel         | Phase 12     | Hobby (dev), Pro (production commerciale)                | 0 $ puis ~20 $/mois                |
-| n8n            | Phase 6      | Auto-hébergé Docker (local, puis VPS)                    | 0 $ puis ~5–6 $/mois               |
-| Gmail          | Phase 6      | Compte Google dédié + mot de passe d'application / OAuth | 0 $                                |
-| Stripe         | Phase 9      | Standard                                                 | Commission par transaction         |
-| Nom de domaine | Phase 12     | —                                                        | ~12 $/an                           |
+| Service             | Nécessaire à | Plan recommandé                                          | Coût indicatif                     |
+| ------------------- | ------------ | -------------------------------------------------------- | ---------------------------------- |
+| GitHub              | Toutes       | Free                                                     | 0 $                                |
+| Supabase            | Phase 3      | Free (dev), Pro (production)                             | 0 $ puis ~25 $/mois                |
+| SMTP (e-mails auth) | Phase 3      | Fournisseur transactionnel (Resend, Brevo, Postmark…)    | Offre gratuite ou quelques $/mois  |
+| OpenAI              | Phase 5      | Pay-as-you-go avec plafond mensuel                       | Variable, plafonné (ex. 25 $/mois) |
+| Vercel              | Phase 12     | Hobby (dev), Pro (production commerciale)                | 0 $ puis ~20 $/mois                |
+| n8n                 | Phase 6      | Auto-hébergé Docker (local, puis VPS)                    | 0 $ puis ~5–6 $/mois               |
+| Gmail               | Phase 6      | Compte Google dédié + mot de passe d'application / OAuth | 0 $                                |
+| Stripe              | Phase 9      | Standard                                                 | Commission par transaction         |
+| Nom de domaine      | Phase 12     | —                                                        | ~12 $/an                           |
 
-Budget de croisière réaliste au lancement : ~50–60 $/mois + consommation IA plafonnée. Aucune dépense payante ne doit être engagée sans validation préalable.
+Budget de croisière réaliste au lancement : ~50–60 $/mois + consommation IA plafonnée. **Aucune dépense payante ne doit être engagée sans validation préalable.**
 
 ---
 
@@ -35,74 +38,145 @@ Budget de croisière réaliste au lancement : ~50–60 $/mois + consommation IA 
 
 Voir [`.env.example`](.env.example). Récapitulatif :
 
-| Variable                               | Portée      | Phase d'activation                   | Description                                           |
-| -------------------------------------- | ----------- | ------------------------------------ | ----------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`                  | Publique    | 1 (défaut : `http://localhost:3000`) | URL canonique sans slash final                        |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Publique    | 3                                    | URL du projet Supabase                                |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publique    | 3                                    | Clé publishable (ex-ANON_KEY)                         |
-| `SUPABASE_SECRET_KEY`                  | **Serveur** | 3                                    | Clé secrète (ex-SERVICE_ROLE_KEY), contourne la RLS   |
-| `OPENAI_API_KEY`                       | **Serveur** | 5                                    | Clé API OpenAI                                        |
-| `OPENAI_MONTHLY_BUDGET_USD`            | Serveur     | 5                                    | Plafond mensuel (défaut 25)                           |
-| `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6                                    | Secret HMAC partagé avec n8n (`openssl rand -hex 32`) |
-| `STRIPE_SECRET_KEY`                    | **Serveur** | 9                                    | Clé secrète Stripe                                    |
-| `STRIPE_WEBHOOK_SECRET`                | **Serveur** | 9                                    | Secret de signature du webhook Stripe                 |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`   | Publique    | 9                                    | Clé publique Stripe                                   |
+| Variable                               | Portée      | Phase d'activation                   | Description                                                                                                                                          |
+| -------------------------------------- | ----------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                  | Publique    | 1 (défaut : `http://localhost:3000`) | URL canonique sans slash final ; sert aussi aux URL de callback d'authentification et à l'attribut `Secure` des cookies (HTTPS requis en production) |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Publique    | 3 (**active**)                       | URL du projet Supabase                                                                                                                               |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publique    | 3 (**active**)                       | Clé publishable (`sb_publishable_…`, ex-ANON_KEY)                                                                                                    |
+| `SUPABASE_SECRET_KEY`                  | **Serveur** | 3 (**active**)                       | Clé secrète (`sb_secret_…`, ex-SERVICE_ROLE_KEY), contourne la RLS ; scripts et client admin `server-only`                                           |
+| `OPENAI_API_KEY`                       | **Serveur** | 5                                    | Clé API OpenAI                                                                                                                                       |
+| `OPENAI_MONTHLY_BUDGET_USD`            | Serveur     | 5                                    | Plafond mensuel (défaut 25)                                                                                                                          |
+| `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6                                    | Secret HMAC partagé avec n8n (`openssl rand -hex 32`)                                                                                                |
+| `STRIPE_SECRET_KEY`                    | **Serveur** | 9                                    | Clé secrète Stripe                                                                                                                                   |
+| `STRIPE_WEBHOOK_SECRET`                | **Serveur** | 9                                    | Secret de signature du webhook Stripe                                                                                                                |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`   | Publique    | 9                                    | Clé publique Stripe                                                                                                                                  |
 
 Règles : ne jamais committer `.env.local` ; ne jamais préfixer un secret par `NEXT_PUBLIC_` ; saisir les valeurs de production directement dans Vercel / Supabase.
 
+- **Authentification des utilisateurs** : seules `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` sont nécessaires au parcours utilisateur. Sans elles, l'application démarre mais les formulaires d'authentification sont désactivés avec un message d'indisponibilité.
+- `SUPABASE_SECRET_KEY` n'est **pas** utilisée par le parcours utilisateur ; elle sert à `npm run verify:db`, aux scripts d'administration et aux futurs webhooks.
+- `NEXT_PUBLIC_APP_URL` est lue à la compilation pour `public` : après modification, reconstruire (`npm run build`) ou relancer `npm run dev`. En HTTPS, les cookies de session deviennent automatiquement `Secure`.
+
 ---
 
-## 4. Développement local
+## 4. Supabase hébergé (Phase 3)
+
+### 4.1 Projet actuel
+
+- **Project ref** : `csysfohgadnegoweagjx` — URL : `https://csysfohgadnegoweagjx.supabase.co`.
+- Le schéma a été appliqué via le **Dashboard Supabase > SQL Editor** : les 4 migrations de `supabase/migrations/` ont été concaténées puis exécutées dans l'ordre :
+  1. `20261216233000_phase3_foundation.sql` (types, fonction `set_updated_at()`),
+  2. `20261216233100_phase3_schema.sql` (23 tables, contraintes, index, triggers, RLS activée, fonctions `is_admin()`, `has_role()`, `handle_new_user()`, `record_article_view()`),
+  3. `20261216233200_phase3_reference_data.sql` (langues `fr`/`en`, 12 catégories et 24 traductions),
+  4. `20261216233300_phase3_rls_policies_and_grants.sql` (politiques RLS et privilèges explicites).
+
+> Ne jamais modifier une migration déjà appliquée : toute évolution passe par une nouvelle migration versionnée.
+
+### 4.2 Appliquer une future migration
+
+```bash
+# Option A — CLI Supabase (recommandé)
+npx supabase login
+npx supabase link --project-ref csysfohgadnegoweagjx
+npx supabase db push          # applique les migrations non encore appliquées
+
+# Option B — Dashboard > SQL Editor : coller uniquement la nouvelle migration
+```
+
+> `supabase db reset` est réservé au développement local (Docker) : ne jamais l'exécuter sur le projet hébergé. Ne jamais désactiver la RLS.
+
+### 4.3 Authentification : URL Configuration (obligatoire pour les liens e-mail)
+
+Dans **Dashboard Supabase > Authentication > URL Configuration** :
+
+| Réglage       | Développement              | Production (Phase 12)  |
+| ------------- | -------------------------- | ---------------------- |
+| Site URL      | `http://localhost:3000`    | `https://<domaine>`    |
+| Redirect URLs | `http://localhost:3000/**` | `https://<domaine>/**` |
+
+L'application construit ses URL de retour sous la forme `${NEXT_PUBLIC_APP_URL}/{locale}/auth/callback?next=…`. **Tant que `http://localhost:3000/**` n'est pas dans la liste blanche, Supabase remplace l'URL de retour par la Site URL** et les liens de confirmation/récupération n'atteignent pas le callback. Le Site URL doit correspondre à l'origine servie (adapter aussi `NEXT_PUBLIC_APP_URL` si le port change).
+
+### 4.4 E-mails : SMTP personnalisé (obligatoire pour l'envoi réel)
+
+Le service d'e-mail intégré de Supabase impose un quota très bas et renvoie `429 over_email_send_rate_limit` ; certaines adresses de test comme `@example.com` sont refusées (`400 email_address_invalid`). Pour un fonctionnement réel de l'inscription et du mot de passe oublié :
+
+1. Dans **Authentication > Emails / SMTP Settings**, activer un **SMTP personnalisé** (hôte, port, utilisateur, mot de passe, expéditeur vérifié chez le fournisseur) — ou configurer un fournisseur d'e-mail autorisé dans Supabase.
+2. Vérifier les modèles d'e-mails (confirmation d'inscription, récupération de mot de passe) et que le domaine d'envoi est authentifié (SPF/DKIM).
+3. Régler **Authentication > Providers > Email** : confirmation d'e-mail activée (comportement par défaut du projet : `mailer_autoconfirm: false`).
+
+### 4.5 Vérifier la base et la RLS
+
+```bash
+npm run verify:db
+```
+
+`scripts/verify-database.mjs` lit `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` dans `.env.local` (ou l'environnement), crée ses propres comptes et lignes de test, exécute **250 contrôles** (matrice RLS des 23 tables avec clé publishable, jetons utilisateur réels et clé secrète, contraintes métier, visibilité Premium, `record_article_view()`, CRUD admin), puis supprime tout ce qu'il a créé. **À réserver à un projet de développement / staging**, jamais à une base de production contenant des données réelles.
+
+### 4.6 Vérifier l'authentification manuellement
+
+1. Démarrer `npm run dev` (ou `npm run build && npm start`) avec `NEXT_PUBLIC_APP_URL` correspondant à l'origine servie.
+2. Ouvrir `/fr/inscription`, créer un compte : avec SMTP configuré, l'e-mail de confirmation arrive et son lien aboutit à `/{locale}/auth/callback` puis au tableau de bord.
+3. Se connecter sur `/fr/connexion`, vérifier la présence du cookie `HttpOnly` et l'accès à `/fr/tableau-de-bord` ; se déconnecter et vérifier la redirection vers la connexion avec la notice de déconnexion.
+4. Tester `/fr/mot-de-passe-oublie` puis le lien reçu, définir un nouveau mot de passe et vérifier que l'ancien est refusé.
+
+---
+
+## 5. Développement local
 
 ```bash
 npm install
-copy .env.example .env.local
+copy .env.example .env.local     # Windows — cp sous macOS / Linux
+# renseigner NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_SUPABASE_URL,
+# NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY
 npm run dev
 ```
 
 - Application : http://localhost:3000 (redirige vers `/fr` ou `/en`).
-- Santé : http://localhost:3000/api/v1/health.
+- Santé : http://localhost:3000/api/v1/health (`version` attendue : `0.3.0`).
+- Vérification complète avant commit : `npm run check` (lint + typecheck + build).
 
-### Supabase local (à partir de la Phase 3)
+### Supabase local (optionnel, Docker)
 
-Prérequis : Docker Desktop démarré.
+Prérequis : Docker Desktop démarré. Non utilisé pour le développement actuel, mais conservé pour un travail hors ligne.
 
 ```bash
-npx supabase init          # une seule fois (déjà fait si le dossier supabase/ existe)
 npx supabase start         # démarre PostgreSQL, Auth, Storage, Studio
-npx supabase db reset      # applique les migrations + seed
+npx supabase db reset      # rejoue les migrations + seed
 npx supabase status        # affiche les URL et clés locales à reporter dans .env.local
 ```
 
-> Ne jamais désactiver la RLS pour faciliter le développement local.
+> Ne jamais désactiver la RLS pour faciliter le développement local. Ne pas pointer le développement local vers la base de production.
 
 ---
 
-## 5. Intégration continue et Vercel (Phase 12)
+## 6. Intégration continue et Vercel (Phase 12)
 
 1. Créer le dépôt GitHub privé et pousser `main`.
 2. Importer le dépôt dans Vercel (framework détecté : Next.js ; commande de build : `npm run build`).
-3. Renseigner les variables d'environnement par environnement (Preview / Production) dans Vercel.
-4. Protéger la branche `main` : PR obligatoire, `npm run check` vert.
-5. Vérifier après déploiement :
+3. Renseigner les variables d'environnement par environnement (Preview / Production) dans Vercel ; `NEXT_PUBLIC_APP_URL` doit être l'URL HTTPS publique pour que les cookies soient `Secure` et que les callbacks d'authentification soient corrects.
+4. Mettre à jour **Authentication > URL Configuration** dans Supabase avec le domaine de production et configurer le SMTP.
+5. Protéger la branche `main` : PR obligatoire, `npm run check` vert.
+6. Vérifier après déploiement :
    - `GET /` → redirection vers `/fr` ou `/en` ;
-   - `GET /api/v1/health` → `200` avec `status: "ok"` ;
+   - `GET /api/v1/health` → `200` avec `status: "ok"` et la version attendue ;
    - en-têtes de sécurité présents (dont HSTS) ;
+   - cookie de session `Secure` + `HttpOnly` après connexion, parcours d'inscription et de réinitialisation fonctionnels ;
    - aucune erreur dans les journaux Vercel.
 
 ### Vérifications avant mise en production
 
 - [ ] Toutes les migrations appliquées sur le projet Supabase de production.
-- [ ] RLS activée et testée sur toutes les tables.
+- [ ] RLS activée et `npm run verify:db` exécuté sur un projet de staging (jamais sur la production) : 250/250.
 - [ ] Variables d'environnement de production complètes, aucune clé de test.
-- [ ] Domaine configuré, `NEXT_PUBLIC_APP_URL` mis à jour, HTTPS actif.
+- [ ] `NEXT_PUBLIC_APP_URL` en HTTPS et Site URL / Redirect URLs Supabase alignés sur le domaine.
+- [ ] SMTP personnalisé configuré et testé (confirmation d'inscription, réinitialisation).
 - [ ] CSP à nonce active (Phase 11).
 - [ ] Sauvegardes vérifiées par un test de restauration.
 - [ ] Supervision de `/api/v1/health` en place.
 
 ---
 
-## 6. n8n (Phase 6)
+## 7. n8n (Phase 6)
 
 - **Local** : conteneur Docker avec volume persistant, identifiants Gmail/OpenAI stockés dans le gestionnaire de credentials n8n.
 - **Production** : VPS dédié (Docker + HTTPS + sauvegarde des volumes), ou n8n Cloud si le coût est validé.
@@ -111,7 +185,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 
 ---
 
-## 7. Sauvegardes et restauration
+## 8. Sauvegardes et restauration
 
 - Sauvegardes automatiques Supabase (quotidiennes en plan Pro).
 - Export logique manuel : `npx supabase db dump -f backup.sql` (à planifier périodiquement et à stocker hors du dépôt).
@@ -120,28 +194,39 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 
 ---
 
-## 8. Dépannage
+## 9. Dépannage
 
-| Symptôme                                              | Cause probable                                     | Solution                                                                                 |
-| ----------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `npm run dev` : port 3000 occupé                      | Autre processus sur le port                        | `npm run dev -- -p 3001`                                                                 |
-| `[env:client] Variables d'environnement invalides`    | `NEXT_PUBLIC_APP_URL` mal formée dans `.env.local` | Corriger l'URL (ex. `http://localhost:3000`), redémarrer                                 |
-| `next/root-params` introuvable ou types manquants     | Types de routes non générés                        | `npm run typecheck` (exécute `next typegen`) puis redémarrer                             |
-| Build échoue sur le téléchargement des polices Google | Réseau restreint                                   | Autoriser `fonts.googleapis.com` / `fonts.gstatic.com` ou passer à `next/font/local`     |
-| Erreur « `dynamic` / `revalidate` not supported »     | Option incompatible avec `cacheComponents`         | Retirer l'export ; utiliser `use cache` + `cacheLife`/`cacheTag` ou `await connection()` |
-| Boucle de redirection sur `/`                         | Proxy non chargé ou mauvais emplacement            | Vérifier que le fichier est bien `src/proxy.ts` et que le serveur a été redémarré        |
-| 404 sur une langue                                    | Langue non supportée                               | Ajouter la langue dans `src/lib/i18n/config.ts` et `messages/<code>.json`                |
-| Erreur `server-only` à l'import d'un module serveur   | Module importé depuis un Client Component          | Déplacer l'appel dans un Server Component, une Server Action ou une Route Handler        |
-| `supabase start` échoue                               | Docker arrêté                                      | Démarrer Docker Desktop puis relancer                                                    |
+| Symptôme                                                                   | Cause probable                                                                                | Solution                                                                                       |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `npm run dev` : port 3000 occupé                                           | Autre processus sur le port                                                                   | `npm run dev -- -p 3001` (et adapter `NEXT_PUBLIC_APP_URL` + Redirect URLs Supabase)           |
+| `[env:client] Variables d'environnement invalides`                         | `NEXT_PUBLIC_APP_URL` mal formée dans `.env.local`                                            | Corriger l'URL (ex. `http://localhost:3000`), redémarrer                                       |
+| Formulaires d'authentification désactivés (« service indisponible »)       | `NEXT_PUBLIC_SUPABASE_URL` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` absente                  | Renseigner les deux variables dans `.env.local`, reconstruire/redémarrer                       |
+| Lien d'e-mail qui aboutit à la page d'accueil ou hors callback             | `http://localhost:3000/**` absent des Redirect URLs Supabase (repli sur la Site URL)          | Configurer **Authentication > URL Configuration** (Site URL + Redirect URLs) — voir § 4.3      |
+| `429 over_email_send_rate_limit` à l'inscription ou au mot de passe oublié | Service d'e-mail intégré Supabase saturé (quota très bas)                                     | Configurer un **SMTP personnalisé** — voir § 4.4 ; patienter avant de réessayer                |
+| `400 email_address_invalid` à l'inscription                                | Domaine d'e-mail refusé par Supabase (ex. `example.com`) ou adresse invalide                  | Utiliser une adresse réelle autorisée ; en test, créer l'utilisateur via l'API admin si besoin |
+| Callback → `?etat=lien-invalide`                                           | Lien expiré/déjà utilisé, `type` non autorisé, ou flux initié dans un autre navigateur (PKCE) | Demander un nouveau lien ; vérifier que le lien s'ouvre dans le même navigateur que la demande |
+| `AccessTokenRequiredError` avec la CLI Supabase                            | CLI non authentifiée                                                                          | `npx supabase login` puis `npx supabase link --project-ref csysfohgadnegoweagjx`               |
+| `next/root-params` introuvable ou types manquants                          | Types de routes non générés                                                                   | `npm run typecheck` (exécute `next typegen`) puis redémarrer                                   |
+| Build échoue sur le téléchargement des polices Google                      | Réseau restreint                                                                              | Autoriser `fonts.googleapis.com` / `fonts.gstatic.com` ou passer à `next/font/local`           |
+| Erreur « `dynamic` / `revalidate` not supported »                          | Option incompatible avec `cacheComponents`                                                    | Retirer l'export ; utiliser `use cache` + `cacheLife`/`cacheTag` ou `await connection()`       |
+| Boucle de redirection sur `/`                                              | Proxy non chargé ou mauvais emplacement                                                       | Vérifier que le fichier est bien `src/proxy.ts` et que le serveur a été redémarré              |
+| Boucle de redirection sur le tableau de bord                               | `NEXT_PUBLIC_SUPABASE_URL` / clé incorrecte ou projet Supabase inaccessible                   | Vérifier les clés dans `.env.local` et l'état du projet Supabase                               |
+| 404 sur une langue                                                         | Langue non supportée                                                                          | Ajouter la langue dans `src/lib/i18n/config.ts` et `messages/<code>.json`                      |
+| Erreur `server-only` à l'import d'un module serveur                        | Module importé depuis un Client Component                                                     | Déplacer l'appel dans un Server Component, une Server Action ou une Route Handler              |
+| `supabase start` échoue                                                    | Docker arrêté                                                                                 | Démarrer Docker Desktop puis relancer                                                          |
 
 ---
 
-## 9. Commandes utiles
+## 10. Commandes utiles
 
 ```bash
 npm run check                       # lint + typecheck + build
-npm run start -- -p 3100            # tester le build localement
+npm run verify:db                   # matrice base + RLS (250 contrôles) sur la base cible de dev/staging
+npm run start -- -p 3100            # tester le build localement sur un autre port
+npx supabase login                  # authentifier la CLI
+npx supabase link --project-ref csysfohgadnegoweagjx
 npx supabase db push                # appliquer les migrations au projet distant lié
-npx vercel                          # déploiement preview (après liaison du projet)
-npx vercel --prod                   # déploiement production
+npx supabase db dump -f backup.sql  # export logique manuel (hors dépôt)
+npx vercel                          # déploiement preview (Phase 12, après liaison du projet)
+npx vercel --prod                   # déploiement production (Phase 12)
 ```

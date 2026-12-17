@@ -4,7 +4,7 @@
 
 Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités et analyses structurées, vérifiables et validées par un humain.
 
-> **Statut : Phase 2 terminée (identité visuelle et interface), en attente de validation.** La Phase 3 (base de données et authentification) n'est pas encore commencée. Aucune donnée fictive n'est publiée et aucun déploiement en production n'a été effectué à ce stade.
+> **Statut : Phase 3 livrée (base de données et authentification), en attente de validation.** Le schéma PostgreSQL (23 tables, RLS), l'authentification Supabase (connexion, inscription, mot de passe oublié, réinitialisation, déconnexion) et l'espace personnel minimal sont en place et vérifiés. Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
 
 ---
 
@@ -15,7 +15,8 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 - [Scripts npm](#scripts-npm)
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
-- [Routes disponibles (Phases 1–2)](#routes-disponibles-phases-12)
+- [Routes disponibles (Phases 1–3)](#routes-disponibles-phases-13)
+- [Base de données et authentification (Phase 3)](#base-de-données-et-authentification-phase-3)
 - [Identité visuelle et design system (Phase 2)](#identité-visuelle-et-design-system-phase-2)
 - [Documentation](#documentation)
 - [Feuille de route](#feuille-de-route)
@@ -44,41 +45,61 @@ Dépendances prévues pour les phases suivantes (non installées tant qu'elles n
 
 ## Démarrage rapide
 
-Prérequis : Node.js ≥ 20.9, npm, Git.
+Prérequis : Node.js ≥ 20.9, npm, Git, et un projet Supabase (hébergé ou local) pour l'authentification.
 
 ```bash
 # 1. Installer les dépendances
 npm install
 
-# 2. Créer la configuration locale (aucune clé n'est requise en Phase 2)
+# 2. Créer la configuration locale
 copy .env.example .env.local      # Windows
 # cp .env.example .env.local      # macOS / Linux
 
-# 3. Lancer le serveur de développement
+# 3. Renseigner dans .env.local :
+#    NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY
+
+# 4. Appliquer les migrations SQL sur le projet Supabase (voir DEPLOYMENT.md)
+#    - Dashboard Supabase > SQL Editor (copier les fichiers dans l'ordre), ou
+#    - npx supabase login && npx supabase link --project-ref <ref> && npx supabase db push
+
+# 5. Lancer le serveur de développement
 npm run dev
 ```
 
 Ouvrir [http://localhost:3000](http://localhost:3000) : le proxy redirige vers `/fr` ou `/en` selon la langue du navigateur.
 
+> Sans clés Supabase, l'application démarre et le site vitrine s'affiche, mais les formulaires d'authentification sont désactivés et signalent l'indisponibilité du service. Aucune donnée de démonstration n'est injectée.
+
 ```bash
 # Vérification complète avant commit
 npm run check        # lint + typecheck + build de production
+
+# Vérification de la base et de la RLS (projet de dev/staging uniquement)
+npm run verify:db
 ```
+
+**Prérequis hébergés pour l'authentification par e-mail** (détaillés dans [DEPLOYMENT.md](DEPLOYMENT.md)) :
+
+- Dans le Dashboard Supabase : **Authentication > URL Configuration** — Site URL `http://localhost:3000` (ou le domaine), Redirect URLs `http://localhost:3000/**` (et le domaine de production). Sans cette autorisation, les liens d'e-mail retombent sur la Site URL.
+- Un **SMTP personnalisé** (Authentication > Emails / SMTP Settings) ou un fournisseur d'e-mail autorisé est nécessaire pour l'envoi réel des e-mails de confirmation et de réinitialisation : le service d'e-mail intégré de Supabase impose un quota très bas (`429 over_email_send_rate_limit`).
 
 ---
 
 ## Scripts npm
 
-| Script                 | Commande                       | Rôle                                               |
-| ---------------------- | ------------------------------ | -------------------------------------------------- |
-| `npm run dev`          | `next dev`                     | Serveur de développement                           |
-| `npm run build`        | `next build`                   | Build de production                                |
-| `npm start`            | `next start`                   | Serveur de production (après build)                |
-| `npm run lint`         | `eslint .`                     | Analyse statique                                   |
-| `npm run typecheck`    | `next typegen && tsc --noEmit` | Génère les types de routes puis vérifie TypeScript |
-| `npm run format`       | `prettier --write .`           | Formate le code                                    |
-| `npm run format:check` | `prettier --check .`           | Vérifie le formatage                               |
-| `npm run check`        | lint + typecheck + build       | Contrôle complet                                   |
+| Script                 | Commande                           | Rôle                                                                                                |
+| ---------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `npm run dev`          | `next dev`                         | Serveur de développement                                                                            |
+| `npm run build`        | `next build`                       | Build de production                                                                                 |
+| `npm start`            | `next start`                       | Serveur de production (après build)                                                                 |
+| `npm run lint`         | `eslint .`                         | Analyse statique                                                                                    |
+| `npm run typecheck`    | `next typegen && tsc --noEmit`     | Génère les types de routes puis vérifie TypeScript                                                  |
+| `npm run format`       | `prettier --write .`               | Formate le code                                                                                     |
+| `npm run format:check` | `prettier --check .`               | Vérifie le formatage                                                                                |
+| `npm run check`        | lint + typecheck + build           | Contrôle complet                                                                                    |
+| `npm run verify:db`    | `node scripts/verify-database.mjs` | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test |
+
+> `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
 ---
 
@@ -86,8 +107,9 @@ npm run check        # lint + typecheck + build de production
 
 Toutes les variables sont documentées dans [`.env.example`](.env.example).
 
-- **Phases 1–2** : seule `NEXT_PUBLIC_APP_URL` est utilisée (valeur par défaut : `http://localhost:3000`). Le projet démarre sans fichier `.env.local`.
-- **Phases 3, 5, 6, 9** : les clés Supabase, OpenAI, n8n et Stripe deviennent nécessaires au fur et à mesure. Elles sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
+- **Phases 1–2** : seule `NEXT_PUBLIC_APP_URL` est utilisée (valeur par défaut : `http://localhost:3000`).
+- **Phase 3** : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (client) et `SUPABASE_SECRET_KEY` (serveur uniquement, scripts et client admin `server-only`). Sans les deux premières, l'authentification est signalée comme indisponible ; la clé secrète n'est pas requise pour le parcours utilisateur.
+- **Phases 5, 6, 9** : les clés OpenAI, n8n et Stripe deviendront nécessaires au fur et à mesure. Elles sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
 - Ne jamais préfixer une clé secrète par `NEXT_PUBLIC_` et ne jamais committer `.env.local`.
 
 ---
@@ -98,9 +120,20 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 cyberbrief-ai/
 ├─ public/
 │  └─ og-image.png              # Image Open Graph 1200×630
+├─ scripts/
+│  └─ verify-database.mjs       # Vérification base + RLS (npm run verify:db)
 ├─ src/
 │  ├─ app/
-│  │  ├─ [locale]/              # Layout racine (header/footer), accueil, 404 localisée
+│  │  ├─ [locale]/
+│  │  │  ├─ layout.tsx          # Layout racine (header/footer, en-tête auth, polices)
+│  │  │  ├─ page.tsx            # Accueil bilingue
+│  │  │  ├─ not-found.tsx       # 404 localisée
+│  │  │  ├─ connexion|login/    # Connexion (FR / EN)
+│  │  │  ├─ inscription|signup/ # Inscription (FR / EN)
+│  │  │  ├─ mot-de-passe-oublie|forgot-password/
+│  │  │  ├─ reinitialiser-mot-de-passe|reset-password/
+│  │  │  ├─ tableau-de-bord|dashboard/  # Espace personnel protégé
+│  │  │  └─ auth/callback/route.ts      # Retour des liens Supabase (code PKCE ou token_hash)
 │  │  ├─ api/v1/health/         # Sonde de disponibilité
 │  │  ├─ global-not-found.tsx   # 404 globale bilingue (URL sans route)
 │  │  ├─ globals.css            # Design system : jetons, utilitaires, animations
@@ -108,27 +141,29 @@ cyberbrief-ai/
 │  │  ├─ icon.png               # Icône d'application 256 px
 │  │  └─ apple-icon.png         # Icône Apple Touch 180 px
 │  ├─ components/
+│  │  ├─ auth/                  # Formulaires, champs, alertes, en-tête auth, déconnexion
 │  │  ├─ brand/                 # LogoMark (symbole) et Wordmark
+│  │  ├─ dashboard/             # Contenu protégé et squelette de chargement
 │  │  ├─ home/                  # Sections de la page d'accueil
 │  │  ├─ i18n/                  # Sélecteur de langue
 │  │  ├─ layout/                # SiteHeader (menu mobile) et SiteFooter
 │  │  └─ ui/                    # Button, Badge, SectionHeading
 │  ├─ lib/
+│  │  ├─ auth/                  # paths.ts, actions.ts, dal.ts, metadata.ts
 │  │  ├─ i18n/                  # Locales, négociation, dictionnaires
-│  │  ├─ ai/                    # (Phase 5) couche IA
-│  │  ├─ security/              # (Phase 6/11) rate-limit, HMAC, URL guard
-│  │  ├─ supabase/              # (Phase 3) clients Supabase
-│  │  ├─ validation/            # (Phase 3+) schémas Zod partagés
+│  │  ├─ supabase/              # config.ts, client.ts, server.ts, admin.ts (server-only)
+│  │  ├─ validation/            # auth.ts (schémas Zod et codes d'erreur)
 │  │  ├─ env.ts                 # Variables publiques validées
 │  │  ├─ env.server.ts          # Secrets serveur validés (server-only)
 │  │  ├─ site.ts                # Nom, slogan, version, URL absolue
 │  │  └─ utils.ts               # cn() : clsx + tailwind-merge
 │  ├─ messages/                 # fr.json, en.json (interface)
-│  ├─ server/                   # (Phase 3+) queries et Server Actions
-│  ├─ types/                    # (Phase 3+) types générés Supabase et métier
-│  └─ proxy.ts                  # Résolution de langue (ex-middleware)
-├─ supabase/migrations/         # (Phase 3) migrations SQL versionnées
-├─ automation/n8n/              # (Phase 6) workflows exportés
+│  ├─ types/database.ts         # Types de la base (schéma public)
+│  └─ proxy.ts                  # i18n, rafraîchissement de session, garde optimiste
+├─ supabase/
+│  ├─ migrations/               # 4 migrations Phase 3 (fondations, schéma, référence, RLS)
+│  ├─ config.jsonc              # Configuration CLI Supabase
+│  └─ seed.sql                  # Seed local vide (données de référence via migrations)
 ├─ tests/                       # (Phase 11) tests automatisés
 ├─ .env.example
 ├─ next.config.ts               # Cache Components + en-têtes de sécurité
@@ -137,14 +172,21 @@ cyberbrief-ai/
 
 ---
 
-## Routes disponibles (Phases 1–2)
+## Routes disponibles (Phases 1–3)
 
-| Route                          | Méthode | Comportement                                                                                 |
-| ------------------------------ | ------- | -------------------------------------------------------------------------------------------- |
-| `/`                            | GET     | Redirection 307 vers `/{locale}` : cookie `NEXT_LOCALE` > `Accept-Language` > `fr`           |
-| `/fr`, `/en`                   | GET     | Page d'accueil complète localisée (design system, sections réelles), pré-rendue statiquement |
-| `/fr/...`, `/en/...` (inconnu) | GET     | 404 rendue côté serveur (page bilingue, statut HTTP 404)                                     |
-| `/api/v1/health`               | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.2.0","timestamp":"..."}`              |
+| Route                                                            | Méthode | Comportement                                                                                                                                     |
+| ---------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                                                              | GET     | Redirection 307 vers `/{locale}` : cookie `NEXT_LOCALE` > `Accept-Language` > `fr`                                                               |
+| `/fr`, `/en`                                                     | GET     | Page d'accueil localisée (design system, sections réelles), pré-rendue statiquement                                                              |
+| `/fr/...`, `/en/...` (inconnu)                                   | GET     | 404 rendue côté serveur (page bilingue, statut HTTP 404)                                                                                         |
+| `/api/v1/health`                                                 | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.3.0","timestamp":"..."}`, `Cache-Control: no-store`                                       |
+| `/fr/connexion`, `/en/login`                                     | GET     | Connexion (noindex). Un utilisateur connecté est redirigé vers son tableau de bord ou le `suivant` validé. Notices `?etat=`                      |
+| `/fr/inscription`, `/en/signup`                                  | GET     | Inscription (noindex) : nom affiché facultatif, e-mail, mot de passe et confirmation                                                             |
+| `/fr/mot-de-passe-oublie`, `/en/forgot-password`                 | GET     | Demande de réinitialisation (noindex), réponse générique anti-énumération                                                                        |
+| `/fr/reinitialiser-mot-de-passe`, `/en/reset-password`           | GET     | Formulaire de nouveau mot de passe (noindex) si session de récupération valide, sinon panneau « Lien invalide »                                  |
+| `/fr/tableau-de-bord`, `/en/dashboard`                           | GET     | Espace personnel protégé (noindex) : salutation, e-mail, rôle, ancienneté, déconnexion. Sans session → 307 vers la connexion                     |
+| `/fr/auth/callback`, `/en/auth/callback`                         | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide` |
+| Slugs de mauvaise langue (`/fr/login`, `/en/tableau-de-bord`, …) | GET     | Redirection 307 vers le slug canonique de la langue courante (`/fr/connexion`, `/en/dashboard`, …)                                               |
 
 Assets de marque servis : `/favicon.ico` (16/32/48/256 px), `/icon.png` (256 px), `/apple-icon.png` (180 px), `/og-image.png` (1200×630).
 
@@ -152,46 +194,87 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ---
 
+## Base de données et authentification (Phase 3)
+
+### Base de données (Supabase hébergé)
+
+- **23 tables** dans `public` (langues, catégories et traductions, profils, rôles, préférences, favoris de catégories, abonnements, sources, articles, traductions d'articles, associations article-catégorie, éléments ingérés, analyses IA, vulnérabilités, favoris, historique de lecture, alertes, notifications, abonnés newsletter, journaux d'administration et d'automatisation, vues d'articles).
+- **14 types énumérés**, contraintes `CHECK` métier, index sur les colonnes filtrées/triées, recherche plein texte (`tsvector` généré + index GIN) sur les articles.
+- **RLS activée sur les 23 tables**, privilèges révoqués puis accordés explicitement (`anon`, `authenticated`, `service_role`). Le rôle utilisateur vit uniquement dans `user_roles` ; les fonctions `is_admin()` et `has_role()` sont `security definer` avec `search_path = ''`.
+- **Validation humaine garantie par la base** : un article ne peut être `published` sans `published_at`, `validated_by` et `validated_at` ; une traduction publiée exige `validated_by` et `validated_at`. Les articles `pending_review`, `draft`, `rejected`, `archived` et les contenus premium ne sont jamais visibles des rôles non autorisés.
+- **À l'inscription**, le trigger `handle_new_user()` crée automatiquement le profil, le rôle `free`, les préférences et l'abonnement `free` actif.
+- **Aucune extension** requise : validation d'e-mail par contrainte `CHECK` et normalisation en minuscules (pas de `citext`).
+- Migrations versionnées dans `supabase/migrations/` et déjà appliquées au projet Supabase hébergé.
+- Détail complet (colonnes, politiques, matrice RLS) : [DATABASE.md](DATABASE.md).
+
+### Authentification
+
+- **Connexion e-mail + mot de passe**, **inscription** (nom affiché facultatif, 2–80 caractères), **mot de passe oublié**, **réinitialisation** et **déconnexion**, en français et en anglais.
+- **Politique de mot de passe** : 12 caractères minimum, 72 octets UTF-8 maximum, au moins une majuscule, une minuscule et un chiffre ; confirmation identique requise. La réutilisation du mot de passe actuel est refusée par Supabase (`same_password`).
+- **Validation Zod** côté serveur pour chaque Server Action ; les messages renvoyés sont des codes traduits dans l'interface.
+- **Anti-énumération** : identifiants invalides → message générique unique ; inscription d'une adresse déjà connue et demande de réinitialisation → réponse générique identique.
+- **Anti open redirect** : `sanitizeNextPath()` n'accepte que des chemins internes à la locale courante (rejette schémas, `//`, antislashs, caractères de contrôle, autres locales), longueur maximale 512.
+- **Session** : cookies Supabase `httpOnly`, `SameSite=Lax`, `Secure` lorsque `NEXT_PUBLIC_APP_URL` est en HTTPS. Aucun client navigateur n'est utilisé pour l'authentification : la session est rafraîchie dans `src/proxy.ts` et l'identité est lue côté serveur via `getClaims()` (DAL `server-only`).
+- **Callback** `/{locale}/auth/callback` : gère `error`, l'échange PKCE (`code`) ou la vérification OTP (`token_hash` + `type` parmi `signup`, `invite`, `magiclink`, `recovery`, `email_change`, `email`), journalise les erreurs de façon générique et répond toujours en `Cache-Control: no-store`.
+- **Réinitialisation** : la session de récupération est exigée ; après succès, toutes les sessions sont révoquées (`signOut({ scope: "global" })`) et l'utilisateur est renvoyé vers la connexion avec le message de succès.
+- **Protection serveur** : le proxy effectue une redirection optimiste, mais chaque page protégée revérifie la session via `requireUser()` ; `requireAdmin()` est prêt pour la Phase 7. En cas de doute, le rôle le moins privilégié (`free`) est retenu.
+- **Pages privées** (connexion, inscription, mot de passe, tableau de bord) en `noindex, nofollow`.
+
+### Vérifications réalisées
+
+- `npm run verify:db` : **250/250 contrôles réussis** sur le projet Supabase hébergé — matrice RLS des 23 tables (anon, free A/B, pro, business, admin, ghost), visibilité des articles premium, contraintes de publication/validation, fonction `record_article_view()` (3 vues valides, empreinte invalide rejetée, brouillon ignoré), refus des insertions directes dans les tables réservées au serveur, CRUD admin, nettoyage complet en fin d'exécution.
+- Parcours E2E navigateur (Chrome headless, serveur de production local) : **111/111 contrôles réussis** — connexion, déconnexion, notices, rejet des redirections externes, validations FR/EN, callback de confirmation d'inscription et de récupération (via liens générés par l'API admin, sans envoi d'e-mail), réinitialisation du mot de passe (ancien mot de passe refusé, nouveau accepté), échappement d'un nom affiché malveillant, en-têtes de sécurité, cookies `HttpOnly`/`SameSite`, absence de débordement horizontal de 360 à 1440 px, aucune erreur console.
+- Voir [SECURITY.md](SECURITY.md) pour le détail des mesures et le journal des vérifications.
+
+### Limites connues à ce stade
+
+- L'envoi réel d'e-mails (confirmation d'inscription, réinitialisation) dépend de la configuration **URL Configuration** et d'un **SMTP personnalisé** dans le Dashboard Supabase ; sans cela, l'inscription publique peut être refusée par le quota d'e-mails intégré. Les parcours de liens ont été validés via `generateLink` de l'API admin.
+- Pas encore de limitation de débit applicative par IP sur les Server Actions (le service Auth Supabase applique ses propres limites ; un rate limiting applicatif est prévu en Phase 11).
+- Pas encore de pages d'administration, de contenu éditorial, d'IA, de paiements ni de PWA : Phases 4 à 12.
+
+---
+
 ## Identité visuelle et design system (Phase 2)
 
 - **Palette** : bleu nuit quasi noir (`#04070f`), surfaces `#0a1122` / `#0f1830`, lignes `#1b2744`, texte `#f1f5ff`, texte secondaire `#93a4c8`, accent électrique `#2f6bff`, accent clair `#7ba0ff`, et `#2459e6` pour les fonds portant du texte blanc (contraste AA).
 - **Typographie** : Geist (interface) et Geist Mono (libellés techniques), chargées via `next/font/google`.
-- **Composants** : `buttonVariants()` (`primary` / `secondary` / `ghost`), `Badge`, `SectionHeading`, `LogoMark`, `Wordmark`, `SiteHeader` avec menu mobile accessible, `SiteFooter`, sections d'accueil (`Hero`, `PipelinePanel`, `TrustStrip`, `PlatformSection`, `NewsSection`, `CategoriesSection`, `MethodSection`).
+- **Composants** : `buttonVariants()` (`primary` / `secondary` / `ghost`), `Badge`, `SectionHeading`, `LogoMark`, `Wordmark`, `SiteHeader` avec menu mobile accessible et emplacements d'authentification (bureau et mobile), `SiteFooter`, sections d'accueil (`Hero`, `PipelinePanel`, `TrustStrip`, `PlatformSection`, `NewsSection`, `CategoriesSection`, `MethodSection`).
+- **Authentification** : composants dédiés dans `src/components/auth/` (champs accessibles, affichage/masquage du mot de passe, alertes `role="alert"` / `role="status"`, bouton de soumission avec état en attente), contenu protégé dans `src/components/dashboard/`.
 - **Mouvement** : animations d'apparition et défilement fluide activés uniquement si `prefers-reduced-motion` ne les désactive pas.
-- **Accessibilité** : lien d'évitement, focus visibles, contrastes AA (Lighthouse accessibilité 100), `aria-*` sur le menu mobile, structure de titres hiérarchisée.
-- **Contenu** : la page d'accueil ne décrit que des éléments réels du produit ; le centre de news affiche un état vide explicite (« Publications à venir ») tant qu'aucun article validé n'existe. Les douze catégories sont présentées à titre informatif (pas encore de pages dédiées).
+- **Accessibilité** : lien d'évitement, focus visibles, contrastes AA (Lighthouse accessibilité 100 en Phase 2), `aria-*` sur le menu mobile, erreurs de champs reliées en `aria-describedby` / `aria-invalid`, structure de titres hiérarchisée.
+- **Contenu** : la page d'accueil ne décrit que des éléments réels du produit ; le centre de news affiche un état vide explicite (« Publications à venir ») tant qu'aucun article validé n'existe. Les douze catégories de la base sont `vulnerabilities`, `ransomware-malware`, `threat-actors`, `network`, `cloud`, `application`, `supply-chain`, `ai`, `data-privacy`, `industrial`, `regulation`, `incident-response` (libellés FR/EN en base) ; leurs pages dédiées viendront en Phase 4.
 
 ---
 
 ## Documentation
 
-| Document                           | Contenu                                                   |
-| ---------------------------------- | --------------------------------------------------------- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture applicative, rendu, i18n, IA, automatisation |
-| [DATABASE.md](DATABASE.md)         | Schéma PostgreSQL cible, relations, index, politiques RLS |
-| [SECURITY.md](SECURITY.md)         | Mesures en place et contrôles planifiés                   |
-| [API.md](API.md)                   | Conventions et endpoints `/api/v1`                        |
-| [DEPLOYMENT.md](DEPLOYMENT.md)     | Environnements, comptes externes, déploiement, dépannage  |
-| [CHANGELOG.md](CHANGELOG.md)       | Journal des modifications                                 |
+| Document                           | Contenu                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture applicative, rendu, i18n, authentification, IA, automatisation |
+| [DATABASE.md](DATABASE.md)         | Schéma PostgreSQL réel, relations, index, politiques RLS, vérification      |
+| [SECURITY.md](SECURITY.md)         | Mesures en place (Phases 1–3), résultats des tests, contrôles planifiés     |
+| [API.md](API.md)                   | Conventions et endpoints `/api/v1`                                          |
+| [DEPLOYMENT.md](DEPLOYMENT.md)     | Environnements, Supabase hébergé, Auth URLs / SMTP, dépannage               |
+| [CHANGELOG.md](CHANGELOG.md)       | Journal des modifications                                                   |
 
 ---
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                   |
-| ----- | ----------------------------------- | ------------------------ |
-| 1     | Architecture et initialisation      | **Terminée**             |
-| 2     | Identité visuelle et interface      | **Terminée**             |
-| 3     | Base de données et authentification | En attente de validation |
-| 4     | Système d'actualités                | Planifiée                |
-| 5     | Intelligence artificielle           | Planifiée                |
-| 6     | Automatisation n8n                  | Planifiée                |
-| 7     | Administration                      | Planifiée                |
-| 8     | Comptes utilisateurs                | Planifiée                |
-| 9     | Abonnements et paiements (Stripe)   | Planifiée                |
-| 10    | PWA                                 | Planifiée                |
-| 11    | Sécurité et tests                   | Planifiée                |
-| 12    | Déploiement                         | Planifiée                |
+| Phase | Contenu                             | Statut                                |
+| ----- | ----------------------------------- | ------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                          |
+| 2     | Identité visuelle et interface      | **Terminée**                          |
+| 3     | Base de données et authentification | **Livrée — en attente de validation** |
+| 4     | Système d'actualités                | Planifiée                             |
+| 5     | Intelligence artificielle           | Planifiée                             |
+| 6     | Automatisation n8n                  | Planifiée                             |
+| 7     | Administration                      | Planifiée                             |
+| 8     | Comptes utilisateurs                | Planifiée                             |
+| 9     | Abonnements et paiements (Stripe)   | Planifiée                             |
+| 10    | PWA                                 | Planifiée                             |
+| 11    | Sécurité et tests                   | Planifiée                             |
+| 12    | Déploiement                         | Planifiée                             |
 
 ---
 

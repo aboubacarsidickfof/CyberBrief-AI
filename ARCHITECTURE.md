@@ -2,29 +2,31 @@
 
 Ce document décrit l'architecture cible et ce qui est réellement implémenté. Les éléments marqués **(planifié, Phase N)** ne sont pas encore développés.
 
+> **Statut : Phases 1 à 3 livrées.** L'application s'appuie sur un projet Supabase hébergé (PostgreSQL + RLS + Auth), le schéma complet est appliqué et l'authentification (connexion, inscription, mot de passe oublié, réinitialisation, déconnexion, callback) est opérationnelle en français et en anglais.
+
 ---
 
 ## 1. Vue d'ensemble
 
 ```text
                        ┌──────────────────────────────────────────────────┐
- Navigateur (PWA) ────▶│  Next.js 16.5 — App Router (Vercel)              │
- Futur mobile Expo ───▶│  • Pages /[locale]/... (Server Components)       │
-                       │  • Server Actions (mutations internes)           │
+  Navigateur ─────────▶│  Next.js 16.5 — App Router                       │
+  (PWA en Phase 10)    │  • Pages /[locale]/... (Server Components)       │
+                       │  • Server Actions (authentification, mutations)  │
                        │  • Route Handlers /api/v1/* (JSON versionné)     │
-                       │  • src/proxy.ts (i18n, puis session Supabase)    │
+                       │  • src/proxy.ts (i18n, session Supabase, garde)  │
                        └───────┬──────────────────┬───────────────┬───────┘
                                │                  │               │
                     @supabase/ssr (serveur)   OpenAI API      Stripe (Phase 9)
                                │           (serveur seul)          │
                                ▼                  │               │
                 ┌──────────────────────────────────┴──┐            │
-                │  SUPABASE                              │◀────────┘
+                │  SUPABASE HÉBERGÉ                      │◀────────┘
                 │  Auth · PostgreSQL + RLS · Storage     │
                 └──────────────▲─────────────────────────┘
                                │ webhook signé HMAC + clé secrète (serveur)
                 ┌──────────────┴─────────────────────────┐
-                │  n8n (Docker local puis VPS)           │
+                │  n8n (local puis VPS)                  │
                 │  Gmail (label CYBER-NEWS) · RSS · NVD  │
                 └────────────────────────────────────────┘
 ```
@@ -33,48 +35,58 @@ Ce document décrit l'architecture cible et ce qui est réellement implémenté.
 
 ## 2. Principes d'architecture
 
-1. **Le serveur décide** : les restrictions Premium, les rôles et la publication sont contrôlés côté serveur (RLS + gardes applicatives), jamais uniquement dans l'interface.
+1. **Le serveur décide** : les restrictions Premium, les rôles, la session et la publication sont contrôlés côté serveur (RLS + DAL + gardes applicatives), jamais uniquement dans l'interface.
 2. **Séparation client / serveur** : les secrets vivent dans des modules `server-only`. Seules les variables `NEXT_PUBLIC_*` atteignent le navigateur.
 3. **Données externes non fiables** : emails, flux RSS et pages web sont traités comme des données, jamais comme des instructions (défense contre l'injection de prompt).
-4. **L'IA propose, l'humain dispose** : aucun contenu généré n'est publié sans validation dans l'administration.
+4. **L'IA propose, l'humain dispose** : aucun contenu généré n'est publié sans validation dans l'administration (garanti aussi par des contraintes en base).
 5. **Conventions Next.js 16.5** : `cacheComponents: true` + `partialPrefetching: true`, `proxy.ts` (ex-middleware), `generateStaticParams` obligatoire pour les segments racine dynamiques, `notFound()` pour les locales inconnues, `connection()` pour les Route Handlers dynamiques.
-6. **API d'abord pour les intégrations** : n8n et les futurs clients mobiles passent par `/api/v1/*`, découplés de l'interface.
+6. **API d'abord pour les intégrations** : n8n et les futurs clients mobiles passeront par `/api/v1/*`, découplés de l'interface.
 
 ---
 
 ## 3. Structure applicative
 
-| Chemin                                                 | Rôle                                                                                                                 | Statut                   |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `src/app/[locale]/layout.tsx`                          | Layout racine : `<html lang>`, polices Geist, métadonnées, lien d'évitement                                          | Implémenté               |
-| `src/app/[locale]/page.tsx`                            | Page d'accueil complète (design system, sections réelles, états vides honnêtes)                                      | Implémenté (Phase 2)     |
-| `src/app/globals.css` + assets de marque               | Design system (jetons, utilitaires, animations) ; `favicon.ico`, `icon.png`, `apple-icon.png`, `public/og-image.png` | Implémenté (Phase 2)     |
-| `src/app/[locale]/not-found.tsx`                       | 404 localisée (via `next/root-params`) pour les appels `notFound()` dans les pages                                   | Implémenté               |
-| `src/app/global-not-found.tsx`                         | 404 globale bilingue (document HTML complet) pour les URL sans route ; activée par `experimental.globalNotFound`     | Implémenté               |
-| `src/app/api/v1/health/route.ts`                       | Sonde de disponibilité                                                                                               | Implémenté               |
-| `src/proxy.ts`                                         | Négociation de langue et redirection                                                                                 | Implémenté               |
-| `src/lib/env.ts` / `env.server.ts`                     | Validation Zod des variables d'environnement                                                                         | Implémenté               |
-| `src/lib/i18n/*` + `src/messages/*.json`               | Configuration et dictionnaires d'interface                                                                           | Implémenté               |
-| `src/components/brand`, `ui`, `layout`, `home`, `i18n` | Logo, primitives UI, en-tête/pied de page, sections d'accueil, sélecteur de langue                                   | Implémenté (Phase 2)     |
-| `src/lib/supabase/*`                                   | Clients Supabase navigateur / serveur / admin                                                                        | Planifié, Phase 3        |
-| `src/server/queries`, `src/server/actions`             | Accès données et mutations                                                                                           | Planifié, Phases 3–8     |
-| `src/app/[locale]/(public)/*`                          | Actualités, catégories, vulnérabilités, recherche                                                                    | Planifié, Phase 4        |
-| `src/app/[locale]/(auth)/*`                            | Connexion, inscription, mot de passe                                                                                 | Planifié, Phase 3        |
-| `src/app/[locale]/(app)/dashboard/*`                   | Espace utilisateur                                                                                                   | Planifié, Phase 8        |
-| `src/app/[locale]/admin/*`                             | Administration                                                                                                       | Planifié, Phase 7        |
-| `src/lib/ai/*`                                         | Prompts, schémas, coûts, garde-fous                                                                                  | Planifié, Phase 5        |
-| `src/lib/security/*`                                   | Rate-limit, HMAC, validation d'URL                                                                                   | Planifié, Phases 6 et 11 |
-| `automation/n8n/*`                                     | Workflows exportés                                                                                                   | Planifié, Phase 6        |
+| Chemin                                                          | Rôle                                                                                                                                            | Statut                   |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `src/app/[locale]/layout.tsx`                                   | Layout racine : `<html lang>`, polices Geist, métadonnées, lien d'évitement, `SiteHeader` (avec emplacements d'auth `Suspense`) et `SiteFooter` | Implémenté (Phases 2–3)  |
+| `src/app/[locale]/page.tsx`                                     | Page d'accueil complète (design system, sections réelles, états vides honnêtes)                                                                 | Implémenté (Phase 2)     |
+| `src/app/[locale]/connexion`, `login`                           | Connexion (slug FR / EN), noindex                                                                                                               | Implémenté (Phase 3)     |
+| `src/app/[locale]/inscription`, `signup`                        | Inscription (slug FR / EN), noindex                                                                                                             | Implémenté (Phase 3)     |
+| `src/app/[locale]/mot-de-passe-oublie`, `forgot-password`       | Demande de réinitialisation, noindex                                                                                                            | Implémenté (Phase 3)     |
+| `src/app/[locale]/reinitialiser-mot-de-passe`, `reset-password` | Nouveau mot de passe (session de récupération requise), noindex                                                                                 | Implémenté (Phase 3)     |
+| `src/app/[locale]/tableau-de-bord`, `dashboard`                 | Espace personnel protégé (noindex), contenu dans `Suspense`                                                                                     | Implémenté (Phase 3)     |
+| `src/app/[locale]/auth/callback/route.ts`                       | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type`), redirections 307 `no-store`                                                   | Implémenté (Phase 3)     |
+| `src/app/globals.css` + assets de marque                        | Design system (jetons, utilitaires, animations) ; `favicon.ico`, `icon.png`, `apple-icon.png`, `public/og-image.png`                            | Implémenté (Phase 2)     |
+| `src/app/[locale]/not-found.tsx`                                | 404 localisée (via `next/root-params`) pour les appels `notFound()` dans les pages                                                              | Implémenté               |
+| `src/app/global-not-found.tsx`                                  | 404 globale bilingue (document HTML complet) pour les URL sans route ; activée par `experimental.globalNotFound`                                | Implémenté               |
+| `src/app/api/v1/health/route.ts`                                | Sonde de disponibilité                                                                                                                          | Implémenté               |
+| `src/proxy.ts`                                                  | Négociation de langue, rafraîchissement de session, garde optimiste de l'espace personnel                                                       | Implémenté (Phases 1–3)  |
+| `src/lib/env.ts` / `env.server.ts`                              | Validation Zod des variables d'environnement                                                                                                    | Implémenté               |
+| `src/lib/i18n/*` + `src/messages/*.json`                        | Configuration et dictionnaires d'interface (dont bloc `auth`)                                                                                   | Implémenté (Phases 1–3)  |
+| `src/lib/auth/paths.ts`, `actions.ts`, `dal.ts`, `metadata.ts`  | Routes d'auth, Server Actions, accès session/identité serveur, métadonnées noindex                                                              | Implémenté (Phase 3)     |
+| `src/lib/validation/auth.ts`                                    | Schémas Zod et codes de rétroaction des formulaires d'authentification                                                                          | Implémenté (Phase 3)     |
+| `src/lib/supabase/*`                                            | Configuration partagée, client navigateur, client serveur lié aux cookies, client admin `server-only`                                           | Implémenté (Phase 3)     |
+| `src/components/auth/*`                                         | Formulaires, champs accessibles, alertes, en-tête authentifié, déconnexion                                                                      | Implémenté (Phase 3)     |
+| `src/components/dashboard/*`                                    | Contenu de l'espace personnel et squelette de chargement                                                                                        | Implémenté (Phase 3)     |
+| `src/components/brand`, `ui`, `layout`, `home`, `i18n`          | Logo, primitives UI, en-tête/pied de page, sections d'accueil, sélecteur de langue                                                              | Implémenté (Phase 2)     |
+| `scripts/verify-database.mjs`                                   | Matrice de vérification base + RLS (`npm run verify:db`)                                                                                        | Implémenté (Phase 3)     |
+| `src/server/queries`, `src/server/actions`                      | Requêtes et mutations métier organisées par domaine                                                                                             | Planifié, Phases 4–8     |
+| `src/app/[locale]/(public)/*` ou routes dédiées                 | Actualités, catégories, vulnérabilités, recherche                                                                                               | Planifié, Phase 4        |
+| `src/app/[locale]/admin/*`                                      | Administration                                                                                                                                  | Planifié, Phase 7        |
+| `src/lib/ai/*`                                                  | Prompts, schémas, coûts, garde-fous                                                                                                             | Planifié, Phase 5        |
+| `src/lib/security/*`                                            | Rate-limit, HMAC, validation d'URL                                                                                                              | Planifié, Phases 6 et 11 |
+| `automation/n8n/*`                                              | Workflows exportés                                                                                                                              | Planifié, Phase 6        |
 
-### Groupes de routes prévus
+### Groupes de routes prévus pour la suite
+
+Les pages d'authentification et l'espace personnel existent aujourd'hui comme segments directs sous `src/app/[locale]/` (un dossier par slug FR/EN, le slug de mauvaise langue redirigeant vers le slug canonique). Les futures sections publiques, l'administration et les sous-pages du tableau de bord suivront la même convention de slugs localisés :
 
 ```text
 src/app/[locale]/
-├─ (public)/            # accueil, actualites, categories, vulnerabilites, recherche, article/[slug]
-├─ (auth)/              # connexion, inscription, mot-de-passe-oublie, reinitialisation
-├─ (app)/dashboard/     # vue d'ensemble, sauvegardes, preferences, alertes, historique, abonnement
-└─ admin/               # articles, validation IA, categories, sources, utilisateurs, abonnements,
-                        # traductions, journaux, automatisations, erreurs IA
+├─ (public)/            # actualites, categories, vulnerabilites, recherche, article/[slug] — Phase 4
+├─ admin/               # articles, validation IA, categories, sources, utilisateurs, abonnements,
+│                       # traductions, journaux, automatisations, erreurs IA — Phase 7
+└─ (app)/dashboard/...  # sous-pages : sauvegardes, preferences, alertes, historique, abonnement — Phase 8
 ```
 
 ---
@@ -85,8 +97,8 @@ src/app/[locale]/
 - Les données sont dynamiques par défaut ; on choisit explicitement ce qui est mis en cache avec `use cache` + `cacheLife` / `cacheTag`.
 - `export const dynamic`, `revalidate`, `dynamicParams` et `runtime` **ne sont pas disponibles** avec Cache Components : ne pas les réintroduire.
 - Les pages publiques (articles, listes) utiliseront `use cache` avec des tags (`articles`, `article:<id>`) invalidés après publication par `revalidateTag`.
-- Les pages personnalisées (dashboard, admin) liront `cookies()` dans des composants enveloppés de `<Suspense>` ou resteront dynamiques.
-- Les Route Handlers `GET` sont dynamiques par défaut ; `await connection()` garantit un rendu à la requête (utilisé par `/api/v1/health`).
+- **Lecture de session** : les pages et le layout qui lisent la session encapsulent l'appel dans une frontière `<Suspense>` (`HeaderAuth`, `DashboardContent`, `AuthContent`) pour préserver le rendu statique partiel du reste de la page.
+- Les Route Handlers `GET` sont dynamiques par défaut ; `await connection()` garantit un rendu à la requête (`/api/v1/health` et `/auth/callback`).
 - `generateStaticParams` doit retourner au moins une valeur pour chaque paramètre racine (`locales` pour `[locale]`).
 - Les paramètres racine sont accessibles partout côté serveur via `next/root-params`.
 
@@ -98,57 +110,89 @@ src/app/[locale]/
   2. en-tête `Accept-Language` (fonction pure `negotiateLocale`) ;
   3. `fr` par défaut.
 - Le proxy exclut `/api/*`, `/_next/static/*`, `/_next/image/*` et les fichiers statiques.
-- **Ajouter une langue** : compléter `locales` et les libellés dans `src/lib/i18n/config.ts`, ajouter `src/messages/<code>.json`, l'enregistrer dans `dictionaries.ts`, puis ajouter les traductions en base (`article_translations`).
+- **Routes localisées** : chaque route d'authentification et le tableau de bord existent sous leurs deux slugs (`/fr/connexion` et `/en/login`, etc.). Le slug de la mauvaise langue redirige vers le slug canonique de la langue courante (ex. `/fr/login` → `/fr/connexion`, `/en/tableau-de-bord` → `/en/dashboard`).
+- **Ajouter une langue** : compléter `locales` et les libellés dans `src/lib/i18n/config.ts`, ajouter `src/messages/<code>.json`, l'enregistrer dans `dictionaries.ts`, ajouter la langue et ses catégories en base (`languages`, `category_translations`), et compléter `authRoutes` dans `src/lib/auth/paths.ts`.
 - **Contenu éditorial** : la table `articles` conserve le contenu original (`original_locale`) ; `article_translations` porte une traduction par langue, gérée indépendamment. Les identifiants CVE, noms propres et termes techniques ne sont jamais traduits.
 
 ---
 
-## 5. Design system et interface (Phase 2)
+## 5. Authentification (Phase 3)
 
-### Jetons et styles (`src/app/globals.css`)
+### Composants et responsabilités
 
-- Palette sombre : `--background #04070f`, `--surface #0a1122`, `--surface-elevated #0f1830`, `--line #1b2744`, `--foreground #f1f5ff`, `--muted #93a4c8`.
-- Accent : `--accent #2f6bff` (décorations, halos, dégradés), `--accent-deep #2459e6` (fonds portant du texte blanc, contraste AA), `--accent-strong #7ba0ff` (textes accentués, survols).
-- Polices Geist / Geist Mono chargées par `next/font/google` dans le layout racine.
-- Utilitaires : `.bg-grid`, `.bg-grid-fade` (grilles techniques masquées), `.animate-rise`, `.animate-glow` (activées uniquement si `prefers-reduced-motion: no-preference`), `scroll-padding-top` pour les ancres sous l'en-tête collant.
-- `cn()` dans `src/lib/utils.ts` combine `clsx` et `tailwind-merge`.
+| Module                       | Rôle                                                                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/supabase/config.ts` | Configuration publique (`url`, `publishableKey`), options de cookies partagées (`getSupabaseCookieOptions()` : `httpOnly`, `SameSite=Lax`, `Secure` si `NEXT_PUBLIC_APP_URL` est en HTTPS, `path: "/"`) |
+| `src/lib/supabase/server.ts` | `createServerClient` (`@supabase/ssr`) lié aux cookies de la requête (Server Components, Server Actions, Route Handlers)                                                                                |
+| `src/lib/supabase/client.ts` | `createBrowserClient` disponible pour de futurs besoins navigateur ; **non utilisé** pour l'authentification actuelle                                                                                   |
+| `src/lib/supabase/admin.ts`  | `createSupabaseAdminClient()` (`server-only`, clé `SUPABASE_SECRET_KEY`) réservé aux webhooks, scripts et tâches d'administration. Non utilisé par le parcours utilisateur                              |
+| `src/lib/auth/paths.ts`      | Table `authRoutes` (slugs FR/EN), `authPath()`, `authCallbackPath()`, `withNextParam()`, `isProtectedPath()`, `sanitizeNextPath()`                                                                      |
+| `src/lib/auth/actions.ts`    | Server Actions `signUpAction`, `loginAction`, `forgotPasswordAction`, `resetPasswordAction`, `signOutAction` (validation Zod, mapping des erreurs, redirections)                                        |
+| `src/lib/auth/dal.ts`        | DAL `server-only` : `getCurrentUser()` (mémoïsé par requête, `getClaims()` + profil + rôle), `requireUser()`, `requireAdmin()` (préparé Phase 7)                                                        |
+| `src/lib/auth/metadata.ts`   | Métadonnées `noindex, nofollow` des pages privées                                                                                                                                                       |
+| `src/lib/validation/auth.ts` | Schémas Zod (`email`, politique de mot de passe, nom affiché, confirmation, `next`, `locale`) et codes de rétroaction traduits                                                                          |
+| `src/proxy.ts`               | Rafraîchissement des cookies Supabase et garde optimiste de l'espace personnel                                                                                                                          |
 
-### Composants
+### Flux d'une requête authentifiée
 
-| Chemin                                  | Rôle                                                                                                                               |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `src/components/brand/logo-mark.tsx`    | Symbole SVG de marque (même géométrie que l'icône et le favicon)                                                                   |
-| `src/components/brand/wordmark.tsx`     | Logo cliquable (symbole + nom + pastille AI) ; nom accessible issu du texte visible                                                |
-| `src/components/ui/button.tsx`          | `buttonVariants()` : variantes `primary`, `secondary`, `ghost` et tailles `sm`, `md`, `lg`                                         |
-| `src/components/ui/badge.tsx`           | Pastille monospace (tons `accent`, `neutral`)                                                                                      |
-| `src/components/ui/section-heading.tsx` | Sur-titre, titre `h2` et description de section                                                                                    |
-| `src/components/layout/site-header.tsx` | En-tête collant (client) : navigation, sélecteur de langue, menu mobile (Échap, clic sur lien, verrouillage du défilement)         |
-| `src/components/layout/site-footer.tsx` | Pied de page : marque, liens d'exploration localisés, sélecteur de langue, mentions                                                |
-| `src/components/home/*`                 | Sections d'accueil : `Hero`, `PipelinePanel`, `TrustStrip`, `PlatformSection`, `NewsSection`, `CategoriesSection`, `MethodSection` |
+```text
+Requête GET /fr/tableau-de-bord
+        │
+        ▼
+src/proxy.ts
+  ├─ pas de cookie sb-*-auth-token ──▶ 307 /fr/connexion?suivant=/fr/tableau-de-bord
+  ├─ cookie présent ──▶ getClaims() ──▶ cookies rafraîchis propagés (Set-Cookie, Cache-Control)
+  │                       └─ jeton invalide ──▶ 307 vers la connexion (cookies nettoyés reportés)
+  └─ session valide ──▶ requête transmise
+        │
+        ▼
+src/app/[locale]/tableau-de-bord/page.tsx
+  └─ <Suspense><DashboardContent /></Suspense>
+        └─ requireUser(locale, next) ──▶ getCurrentUser() ──▶ getClaims()
+              └─ sub absent ──▶ redirect /fr/connexion?suivant=…
+              └─ profil + rôle lus en base (RLS : sa propre ligne)
+```
 
-### Assets de marque
+### Flux des Server Actions
 
-- `src/app/favicon.ico` (16/32/48/256 px), `src/app/icon.png` (256 px), `src/app/apple-icon.png` (180 px), `public/og-image.png` (1200×630).
-- `src/app/[locale]/layout.tsx` exporte `viewport` (`themeColor: #04070f`, `colorScheme: dark`) et déclare l'image Open Graph dans les métadonnées.
+- **Inscription** (`signUpAction`) : validation Zod → `supabase.auth.signUp({ email, password, options: { data: { display_name, locale }, emailRedirectTo } })` où `emailRedirectTo` pointe vers `/{locale}/auth/callback?next=…` (validé). Le trigger PostgreSQL `handle_new_user()` crée profil, rôle `free`, préférences et abonnement `free`/`active`. Une adresse déjà existante renvoie la même réponse générique qu'un succès (anti-énumération).
+- **Connexion** (`loginAction`) : validation Zod → `signInWithPassword` → redirection vers le `suivant` validé ou le tableau de bord ; erreurs génériques (`invalid_credentials`), compte non confirmé distingué (`email_not_confirmed`), limitation de débit signalée (`rate_limited`).
+- **Mot de passe oublié** (`forgotPasswordAction`) : `resetPasswordForEmail` avec `redirectTo` vers le callback ; réponse générique dans tous les cas (hors limitation de débit).
+- **Réinitialisation** (`resetPasswordAction`) : exige une session de récupération (`getClaims()` avec `sub`), `updateUser({ password })`, puis `signOut({ scope: "global" })` et redirection vers la connexion avec notice.
+- **Déconnexion** (`signOutAction`) : `signOut()` puis redirection vers la connexion avec notice.
 
-### Règles de contenu de la page d'accueil
+### Callback `/{locale}/auth/callback`
 
-- La page d'accueil décrit le produit et son pipeline réel (collecte, déduplication, analyse IA, revue humaine) sans métrique ni témoignage inventé.
-- `NewsSection` n'affiche aucun article tant qu'aucune donnée réelle n'existe : état vide explicite (« Publications à venir ») et aucune donnée de démonstration.
-- Les douze catégories sont affichées à titre informatif ; elles ne sont pas encore cliquables faute de pages dédiées (Phase 4).
-- Les liens de navigation pointent vers les ancres de l'accueil localisé (`/fr#...`, `/en#...`), donc valides depuis la 404 ou toute future page.
-- Aux phases suivantes, la page d'accueil sera branchée sur les vraies requêtes (`use cache` + tags) et les états vides remplacés uniquement par des données validées.
+Route Handler `GET` (`await connection()`), toujours en `307` avec `Cache-Control: no-store` :
+
+1. Si un paramètre `error` est présent → connexion avec `?etat=lien-invalide`.
+2. Si `code` est présent → `exchangeCodeForSession(code)` (flux PKCE, navigateur ayant initié la demande).
+3. Sinon si `token_hash` et `type` sont présents et que `type` appartient à `signup`, `invite`, `magiclink`, `recovery`, `email_change`, `email` → `verifyOtp({ token_hash, type })`.
+4. En cas de succès → redirection vers `next` validé par `sanitizeNextPath()` (repli : tableau de bord de la locale).
+5. Toute autre combinaison, erreur ou exception → connexion avec `?etat=lien-invalide`.
+
+### Notices et paramètres d'URL
+
+- `?suivant=` (connexion, inscription) : chemin interne de retour, validé par `sanitizeNextPath()` (même locale, pas de schéma, pas de `//`, pas d'antislash, pas de caractères de contrôle, 512 caractères maximum).
+- `?next=` (callback) : même validation.
+- `?etat=` (connexion) : `deconnexion`, `mot-de-passe-modifie`, `email-confirme`, `lien-invalide` ; toute valeur inconnue est ignorée.
+
+### Limites connues
+
+- Les e-mails réels (confirmation d'inscription, réinitialisation) dépendent de la configuration **Authentication > URL Configuration** et d'un **SMTP personnalisé** dans le Dashboard Supabase. Sans cela, le service d'e-mail intégré peut renvoyer `429 over_email_send_rate_limit` et les liens retombent sur la Site URL si les Redirect URLs ne sont pas autorisées (voir [DEPLOYMENT.md](DEPLOYMENT.md)).
+- Le flux PKCE `?code=` est implémenté côté callback mais son test automatisé nécessite un vrai parcours e-mail ; les parcours `token_hash` (confirmation d'inscription et récupération) ont été vérifiés en E2E via les liens générés par l'API admin.
+- Pas de limitation de débit applicative par IP (Phase 11) ; les Server Actions s'appuient sur les protections natives de Supabase Auth et de Next.js.
 
 ---
 
-## 6. Accès aux données (planifié, Phase 3)
+## 6. Accès aux données
 
-- `src/lib/supabase/client.ts` : client navigateur (`createBrowserClient`, clé publishable).
-- `src/lib/supabase/server.ts` : client serveur lié à la session (`createServerClient` + cookies), utilisé par les Server Components et Actions.
+- `src/lib/supabase/server.ts` : client lié à la session, utilisé par les Server Components, Server Actions et Route Handlers. Toutes les requêtes respectent la RLS.
 - `src/lib/supabase/admin.ts` : client à clé secrète (`server-only`), réservé aux webhooks et tâches d'administration après vérification d'autorisation.
-- Toutes les tables ont la **RLS activée**. Les rôles sont stockés dans `user_roles` (jamais dans les métadonnées modifiables par l'utilisateur).
+- `src/lib/auth/dal.ts` : seul point d'accès à l'identité courante côté application ; utilise `getClaims()` (jeton vérifié) puis lit `profiles` et `user_roles` sous RLS. Un rôle absent ou inconnu retombe sur `free`.
+- Toutes les tables ont la **RLS activée** (23 tables). Les rôles sont stockés dans `user_roles` (jamais dans les métadonnées modifiables par l'utilisateur).
 - Les Server Actions et Route Handlers revérifient toujours l'authentification et le rôle côté serveur, indépendamment du proxy.
-- Voir [DATABASE.md](DATABASE.md) pour le schéma complet.
+- Voir [DATABASE.md](DATABASE.md) pour le schéma complet et la matrice RLS.
 
 ---
 
@@ -178,6 +222,7 @@ articles.status = pending_review  ──▶ notification admin ──▶ validat
 - Garde-fous : contenu externe délimité et déclaré non fiable ; aucune instruction du contenu n'est exécutée ; références et URL revalidées côté serveur ; aucun fait, chiffre ou CVE inventé (champ laissé `null` ou marqué non confirmé si la source ne l'étaye pas).
 - Maîtrise des coûts : pas d'appel si doublon, cache par empreinte de contenu, plafond mensuel `OPENAI_MONTHLY_BUDGET_USD`, journalisation des tokens et du coût estimé par appel.
 - Détection de doublons : hash d'URL canonique, identifiant externe (GUID), empreinte de contenu, similarité de titre (Phase 5/6).
+- Les tables `ai_analyses` et `ingest_items` existent déjà avec RLS (écriture `service_role`, lecture admin).
 
 ---
 
@@ -218,29 +263,35 @@ NVD / CISA KEV           ─┘        │
 Voir [SECURITY.md](SECURITY.md). En résumé :
 
 - En-têtes HTTP de sécurité configurés dans `next.config.ts` (`poweredByHeader: false`, HSTS en production).
+- Cookies de session `httpOnly`, `SameSite=Lax`, `Secure` en HTTPS.
 - CSP à nonce par requête : planifiée Phase 11 (générée dans `src/proxy.ts`).
-- Validation Zod de toutes les entrées externes ; échappement React par défaut.
+- Validation Zod de toutes les entrées ; échappement React par défaut.
 - Aucun secret dans le code client ; `.env*` ignoré sauf `.env.example`.
-- RLS sur toutes les tables ; journalisation des actions sensibles.
+- RLS sur toutes les tables ; journalisation des actions sensibles en Phase 7.
 
 ---
 
 ## 10. Déploiement
 
-Voir [DEPLOYMENT.md](DEPLOYMENT.md). Cible : GitHub (code) → Vercel (application Next.js) + Supabase (données) + n8n auto-hébergé, avec environnements local, preview et production.
+Voir [DEPLOYMENT.md](DEPLOYMENT.md). Cible : GitHub (code) → Vercel (application Next.js) + Supabase hébergé (données et authentification) + n8n auto-hébergé, avec environnements local, preview et production.
 
 ---
 
 ## 11. Décisions d'architecture (résumé)
 
-| Décision                   | Choix                                               | Justification                                                     |
-| -------------------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
-| Routage i18n               | `app/[locale]` + `src/proxy.ts`                     | URL indexables, sans dépendance i18n lourde, extensible           |
-| Dictionnaires              | JSON importés côté serveur                          | Aucun poids JS côté client, typage par `satisfies`                |
-| Validation d'environnement | Zod, chargement paresseux                           | Le build passe sans clés ; erreurs explicites à l'usage           |
-| Séparation des secrets     | `env.ts` (public) / `env.server.ts` (`server-only`) | Empêche toute fuite de secret vers le client                      |
-| Cache                      | Cache Components + `use cache`                      | Modèle Next.js 16.5, invalidations ciblées par tags               |
-| Accès externe              | API `/api/v1` + webhooks HMAC                       | Prépare n8n et une future application mobile                      |
-| IA                         | OpenAI côté serveur, JSON Schema + Zod              | Sorties contrôlées, coûts maîtrisés, zéro publication automatique |
-| Design system              | Jetons CSS Tailwind v4 + primitives maison          | Contraste AA, cohérence visuelle, aucune bibliothèque UI lourde   |
-| Identité de marque         | Symbole SVG + assets PNG/ICO générés localement     | Aucun appel externe, favicon/OG/icônes maîtrisés                  |
+| Décision                   | Choix                                                               | Justification                                                      |
+| -------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Routage i18n               | `app/[locale]` + `src/proxy.ts`                                     | URL indexables, sans dépendance i18n lourde, extensible            |
+| Slugs localisés            | Table `authRoutes` + redirection du slug de mauvaise langue         | URL naturelles dans chaque langue, pas de duplication de logique   |
+| Dictionnaires              | JSON importés côté serveur                                          | Aucun poids JS côté client, typage par `satisfies`                 |
+| Validation d'environnement | Zod, chargement paresseux                                           | Le build passe sans clés ; erreurs explicites à l'usage            |
+| Séparation des secrets     | `env.ts` (public) / `env.server.ts` (`server-only`)                 | Empêche toute fuite de secret vers le client                       |
+| Session                    | `@supabase/ssr` serveur + cookies durcis, `getClaims()` dans le DAL | Session vérifiée côté serveur, cookies inaccessibles au JavaScript |
+| Garde d'accès              | Proxy optimiste + `requireUser()` dans chaque page/action           | Défense en profondeur, pas de confiance au seul middleware         |
+| Rôle utilisateur           | Table `user_roles` + fonctions `security definer`                   | Non modifiable via les métadonnées utilisateur                     |
+| Validation humaine         | Contraintes `CHECK` en base + garde applicative en Phase 7          | Publication impossible sans validateur, même par erreur de code    |
+| Cache                      | Cache Components + `use cache`                                      | Modèle Next.js 16.5, invalidations ciblées par tags                |
+| Accès externe              | API `/api/v1` + webhooks HMAC                                       | Prépare n8n et une future application mobile                       |
+| IA                         | OpenAI côté serveur, JSON Schema + Zod                              | Sorties contrôlées, coûts maîtrisés, zéro publication automatique  |
+| Design system              | Jetons CSS Tailwind v4 + primitives maison                          | Contraste AA, cohérence visuelle, aucune bibliothèque UI lourde    |
+| Identité de marque         | Symbole SVG + assets PNG/ICO générés localement                     | Aucun appel externe, favicon/OG/icônes maîtrisés                   |

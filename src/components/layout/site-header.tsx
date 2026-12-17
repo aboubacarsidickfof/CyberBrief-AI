@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Wordmark } from "@/components/brand/wordmark";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
@@ -20,12 +20,15 @@ type SiteHeaderProps = {
   languageLabel: string;
   menuOpenLabel: string;
   menuCloseLabel: string;
+  desktopAuthSlot: ReactNode;
+  mobileAuthSlot: ReactNode;
 };
 
 /**
- * En-tête de site : marque, navigation principale, sélecteur de langue et
- * menu mobile accessible (fermeture par Échap, clic sur un lien ou passage
- * au format bureau, verrouillage du défilement quand il est ouvert).
+ * En-tête de site : marque, navigation principale, sélecteur de langue,
+ * emplacements d'authentification et menu mobile accessible (fermeture par
+ * Échap, clic sur un lien ou passage au format bureau, verrouillage du
+ * défilement quand il est ouvert).
  */
 export function SiteHeader({
   locale,
@@ -34,6 +37,8 @@ export function SiteHeader({
   languageLabel,
   menuOpenLabel,
   menuCloseLabel,
+  desktopAuthSlot,
+  mobileAuthSlot,
 }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -88,6 +93,7 @@ export function SiteHeader({
         </nav>
 
         <div className="flex items-center gap-2">
+          {desktopAuthSlot}
           <LanguageSwitcher
             currentLocale={locale}
             label={languageLabel}
@@ -137,7 +143,9 @@ export function SiteHeader({
               </ul>
             </nav>
 
-            <div className="mt-5 flex items-center justify-between gap-3">
+            <div className="border-line/60 mt-4 border-t pt-4">{mobileAuthSlot}</div>
+
+            <div className="mt-4 flex items-center justify-between gap-3">
               <span className="text-muted font-mono text-[11px] tracking-[0.14em] uppercase">
                 {languageLabel}
               </span>

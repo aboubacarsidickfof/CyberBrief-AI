@@ -2,10 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  DashboardContent,
-  DashboardSkeleton,
-} from "@/components/dashboard/dashboard-content";
+import { DashboardContent, DashboardSkeleton } from "@/components/dashboard/dashboard-content";
 import { privatePageMetadata } from "@/lib/auth/metadata";
 import { authPath } from "@/lib/auth/paths";
 import { isLocale } from "@/lib/i18n/config";
@@ -41,14 +38,8 @@ export default async function TableauDeBordPage({
   const dict = getDictionary(locale);
 
   return (
-    <main
-      id="main"
-      className="relative isolate flex-1 overflow-hidden px-5 py-12 sm:px-8 sm:py-16"
-    >
-      <div
-        aria-hidden="true"
-        className="bg-grid-fade pointer-events-none absolute inset-0 -z-10"
-      />
+    <main id="main" className="relative isolate flex-1 overflow-hidden px-5 py-12 sm:px-8 sm:py-16">
+      <div aria-hidden="true" className="bg-grid-fade pointer-events-none absolute inset-0 -z-10" />
       <div className="mx-auto w-full max-w-5xl">
         <header className="max-w-3xl">
           <p className="text-accent-strong flex items-center gap-2.5 font-mono text-xs font-medium tracking-[0.2em] uppercase">

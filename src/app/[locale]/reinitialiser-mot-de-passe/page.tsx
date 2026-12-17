@@ -19,10 +19,7 @@ export async function generateMetadata({
   }
 
   const dict = getDictionary(locale);
-  return privatePageMetadata(
-    dict.auth.resetPassword.title,
-    dict.auth.resetPassword.subtitle,
-  );
+  return privatePageMetadata(dict.auth.resetPassword.title, dict.auth.resetPassword.subtitle);
 }
 
 export default async function ReinitialiserMotDePassePage({

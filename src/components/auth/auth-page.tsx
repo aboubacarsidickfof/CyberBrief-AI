@@ -19,13 +19,7 @@ type AuthPageProps = {
  * Enveloppe statique d'une page d'authentification : le contenu dynamique
  * (session, paramètres d'URL) est streamé derrière une frontière Suspense.
  */
-export function AuthPage({
-  locale,
-  copy,
-  backHomeLabel,
-  loadingLabel,
-  children,
-}: AuthPageProps) {
+export function AuthPage({ locale, copy, backHomeLabel, loadingLabel, children }: AuthPageProps) {
   return (
     <AuthShell
       locale={locale}

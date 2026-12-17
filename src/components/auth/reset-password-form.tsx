@@ -36,12 +36,8 @@ export function ResetPasswordForm({
     fieldErrors && Object.entries(fieldErrors).some(([field]) => field !== "form"),
   );
   const topErrorCode =
-    state.status === "error"
-      ? (fieldErrors?.form ?? (hasFieldError ? null : state.code))
-      : null;
-  const passwordError = fieldErrors?.password
-    ? messages.feedback[fieldErrors.password]
-    : null;
+    state.status === "error" ? (fieldErrors?.form ?? (hasFieldError ? null : state.code)) : null;
+  const passwordError = fieldErrors?.password ? messages.feedback[fieldErrors.password] : null;
   const confirmPasswordError = fieldErrors?.confirmPassword
     ? messages.feedback[fieldErrors.confirmPassword]
     : null;
@@ -69,10 +65,7 @@ export function ResetPasswordForm({
 
       <fieldset disabled={unavailable} className="min-w-0 space-y-4 border-0 p-0">
         <div className="space-y-1.5">
-          <label
-            htmlFor="reset-password"
-            className="text-foreground/90 block text-sm font-medium"
-          >
+          <label htmlFor="reset-password" className="text-foreground/90 block text-sm font-medium">
             {messages.fields.password}
           </label>
           <PasswordInput
@@ -81,9 +74,7 @@ export function ResetPasswordForm({
             autoComplete="new-password"
             invalid={Boolean(passwordError)}
             describedBy={
-              passwordError
-                ? "reset-password-hint reset-password-error"
-                : "reset-password-hint"
+              passwordError ? "reset-password-hint reset-password-error" : "reset-password-hint"
             }
             disabled={unavailable}
             showLabel={messages.common.showPassword}
@@ -107,17 +98,12 @@ export function ResetPasswordForm({
             name="confirmPassword"
             autoComplete="new-password"
             invalid={Boolean(confirmPasswordError)}
-            describedBy={
-              confirmPasswordError ? "reset-confirm-password-error" : undefined
-            }
+            describedBy={confirmPasswordError ? "reset-confirm-password-error" : undefined}
             disabled={unavailable}
             showLabel={messages.common.showPassword}
             hideLabel={messages.common.hidePassword}
           />
-          <FieldError
-            id="reset-confirm-password-error"
-            message={confirmPasswordError}
-          />
+          <FieldError id="reset-confirm-password-error" message={confirmPasswordError} />
         </div>
 
         <div className="pt-1">
@@ -129,7 +115,7 @@ export function ResetPasswordForm({
         </div>
       </fieldset>
 
-      <div className="flex flex-col gap-2 border-t border-line/60 pt-5 text-center text-sm sm:flex-row sm:justify-between sm:text-left">
+      <div className="border-line/60 flex flex-col gap-2 border-t pt-5 text-center text-sm sm:flex-row sm:justify-between sm:text-left">
         <Link href={authPath(locale, "login")} className={linkClassName}>
           {messages.resetPassword.backToLogin}
         </Link>

@@ -52,10 +52,7 @@ export async function HeaderAuth({ locale, variant, labels }: HeaderAuthProps) {
             >
               {labels.login}
             </Link>
-            <Link
-              href={authPath(locale, "signup")}
-              className={buttonVariants({ size: "sm" })}
-            >
+            <Link href={authPath(locale, "signup")} className={buttonVariants({ size: "sm" })}>
               {labels.signup}
             </Link>
           </>

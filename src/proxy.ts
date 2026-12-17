@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { authPath, isProtectedPath } from "@/lib/auth/paths";
 import { isLocale, LOCALE_COOKIE_NAME, negotiateLocale, type Locale } from "@/lib/i18n/config";
-import { getSupabasePublicConfig } from "@/lib/supabase/config";
+import { getSupabaseCookieOptions, getSupabasePublicConfig } from "@/lib/supabase/config";
 import type { Database } from "@/types/database";
 
 /**
@@ -53,6 +53,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   const supabase = createServerClient<Database>(config.url, config.publishableKey, {
+    cookieOptions: getSupabaseCookieOptions(),
     cookies: {
       getAll() {
         return request.cookies.getAll();

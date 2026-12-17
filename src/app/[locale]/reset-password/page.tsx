@@ -19,15 +19,10 @@ export async function generateMetadata({
   }
 
   const dict = getDictionary(locale);
-  return privatePageMetadata(
-    dict.auth.resetPassword.title,
-    dict.auth.resetPassword.subtitle,
-  );
+  return privatePageMetadata(dict.auth.resetPassword.title, dict.auth.resetPassword.subtitle);
 }
 
-export default async function ResetPasswordPage({
-  params,
-}: PageProps<"/[locale]/reset-password">) {
+export default async function ResetPasswordPage({ params }: PageProps<"/[locale]/reset-password">) {
   const { locale } = await params;
 
   if (!isLocale(locale)) {

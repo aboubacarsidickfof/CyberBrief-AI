@@ -22,11 +22,7 @@ type ForgotPasswordFormProps = {
   unavailable: boolean;
 };
 
-export function ForgotPasswordForm({
-  locale,
-  messages,
-  unavailable,
-}: ForgotPasswordFormProps) {
+export function ForgotPasswordForm({ locale, messages, unavailable }: ForgotPasswordFormProps) {
   const [state, formAction] = useActionState(forgotPasswordAction, initialState);
 
   if (state.status === "success") {
@@ -48,9 +44,7 @@ export function ForgotPasswordForm({
     fieldErrors && Object.entries(fieldErrors).some(([field]) => field !== "form"),
   );
   const topErrorCode =
-    state.status === "error"
-      ? (fieldErrors?.form ?? (hasFieldError ? null : state.code))
-      : null;
+    state.status === "error" ? (fieldErrors?.form ?? (hasFieldError ? null : state.code)) : null;
   const emailError = fieldErrors?.email ? messages.feedback[fieldErrors.email] : null;
   const emailValue = state.status === "error" ? (state.values?.email ?? "") : "";
 
@@ -99,7 +93,7 @@ export function ForgotPasswordForm({
         </div>
       </fieldset>
 
-      <p className="text-muted border-t border-line/60 pt-5 text-center text-sm">
+      <p className="text-muted border-line/60 border-t pt-5 text-center text-sm">
         {messages.forgotPassword.remembered}{" "}
         <Link href={authPath(locale, "login")} className={linkClassName}>
           {messages.forgotPassword.loginLink}

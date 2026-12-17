@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
+import { HeaderAuth, type HeaderAuthLabels } from "@/components/auth/header-auth";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader, type NavItem } from "@/components/layout/site-header";
 import { isLocale, localeOpenGraph, locales, localizedPath } from "@/lib/i18n/config";
@@ -91,6 +93,13 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     { href: localizedPath(locale, "/#methode"), label: dict.navigation.method },
   ];
 
+  const authLabels: HeaderAuthLabels = {
+    login: dict.navigation.login,
+    signup: dict.navigation.signup,
+    dashboard: dict.navigation.dashboard,
+    logout: dict.navigation.logout,
+  };
+
   return (
     <html
       lang={locale}
@@ -111,6 +120,30 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
           languageLabel={dict.common.languageLabel}
           menuOpenLabel={dict.navigation.menuOpen}
           menuCloseLabel={dict.navigation.menuClose}
+          desktopAuthSlot={
+            <Suspense
+              fallback={
+                <span
+                  aria-hidden="true"
+                  className="bg-surface/70 hidden h-9 w-36 rounded-full motion-safe:animate-pulse lg:inline-block"
+                />
+              }
+            >
+              <HeaderAuth locale={locale} variant="desktop" labels={authLabels} />
+            </Suspense>
+          }
+          mobileAuthSlot={
+            <Suspense
+              fallback={
+                <span
+                  aria-hidden="true"
+                  className="bg-surface/70 block h-11 w-full rounded-full motion-safe:animate-pulse"
+                />
+              }
+            >
+              <HeaderAuth locale={locale} variant="mobile" labels={authLabels} />
+            </Suspense>
+          }
         />
 
         <div className="flex flex-1 flex-col">{children}</div>

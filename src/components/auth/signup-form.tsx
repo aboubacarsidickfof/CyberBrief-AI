@@ -37,9 +37,7 @@ export function SignUpForm({ locale, next, messages, unavailable }: SignUpFormPr
         >
           {messages.signup.loginLink}
         </Link>
-        <p className="text-muted text-center text-xs leading-relaxed">
-          {messages.signup.freeNote}
-        </p>
+        <p className="text-muted text-center text-xs leading-relaxed">{messages.signup.freeNote}</p>
       </div>
     );
   }
@@ -49,17 +47,13 @@ export function SignUpForm({ locale, next, messages, unavailable }: SignUpFormPr
     fieldErrors && Object.entries(fieldErrors).some(([field]) => field !== "form"),
   );
   const topErrorCode =
-    state.status === "error"
-      ? (fieldErrors?.form ?? (hasFieldError ? null : state.code))
-      : null;
+    state.status === "error" ? (fieldErrors?.form ?? (hasFieldError ? null : state.code)) : null;
 
   const displayNameError = fieldErrors?.displayName
     ? messages.feedback[fieldErrors.displayName]
     : null;
   const emailError = fieldErrors?.email ? messages.feedback[fieldErrors.email] : null;
-  const passwordError = fieldErrors?.password
-    ? messages.feedback[fieldErrors.password]
-    : null;
+  const passwordError = fieldErrors?.password ? messages.feedback[fieldErrors.password] : null;
   const confirmPasswordError = fieldErrors?.confirmPassword
     ? messages.feedback[fieldErrors.confirmPassword]
     : null;
@@ -128,10 +122,7 @@ export function SignUpForm({ locale, next, messages, unavailable }: SignUpFormPr
         </div>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor="signup-password"
-            className="text-foreground/90 block text-sm font-medium"
-          >
+          <label htmlFor="signup-password" className="text-foreground/90 block text-sm font-medium">
             {messages.fields.password}
           </label>
           <PasswordInput
@@ -140,9 +131,7 @@ export function SignUpForm({ locale, next, messages, unavailable }: SignUpFormPr
             autoComplete="new-password"
             invalid={Boolean(passwordError)}
             describedBy={
-              passwordError
-                ? "signup-password-hint signup-password-error"
-                : "signup-password-hint"
+              passwordError ? "signup-password-hint signup-password-error" : "signup-password-hint"
             }
             disabled={unavailable}
             showLabel={messages.common.showPassword}
@@ -166,17 +155,12 @@ export function SignUpForm({ locale, next, messages, unavailable }: SignUpFormPr
             name="confirmPassword"
             autoComplete="new-password"
             invalid={Boolean(confirmPasswordError)}
-            describedBy={
-              confirmPasswordError ? "signup-confirm-password-error" : undefined
-            }
+            describedBy={confirmPasswordError ? "signup-confirm-password-error" : undefined}
             disabled={unavailable}
             showLabel={messages.common.showPassword}
             hideLabel={messages.common.hidePassword}
           />
-          <FieldError
-            id="signup-confirm-password-error"
-            message={confirmPasswordError}
-          />
+          <FieldError id="signup-confirm-password-error" message={confirmPasswordError} />
         </div>
 
         <div className="pt-1">
@@ -188,12 +172,9 @@ export function SignUpForm({ locale, next, messages, unavailable }: SignUpFormPr
         </div>
       </fieldset>
 
-      <p className="text-muted border-t border-line/60 pt-5 text-center text-sm">
+      <p className="text-muted border-line/60 border-t pt-5 text-center text-sm">
         {messages.signup.hasAccount}{" "}
-        <Link
-          href={withNextParam(authPath(locale, "login"), next)}
-          className={linkClassName}
-        >
+        <Link href={withNextParam(authPath(locale, "login"), next)} className={linkClassName}>
           {messages.signup.loginLink}
         </Link>
       </p>

@@ -35,12 +35,7 @@ const loginNotices: Record<string, AuthNotice> = {
   deconnexion: { code: "signed_out", tone: "info" },
 };
 
-export async function LoginContent({
-  locale,
-  searchParams,
-  messages,
-  unavailable,
-}: ContentProps) {
+export async function LoginContent({ locale, searchParams, messages, unavailable }: ContentProps) {
   const query = await searchParams;
   const next = sanitizeNextPath(readParam(query, "suivant"), locale) ?? undefined;
   const user = await getCurrentUser();
@@ -63,12 +58,7 @@ export async function LoginContent({
   );
 }
 
-export async function SignUpContent({
-  locale,
-  searchParams,
-  messages,
-  unavailable,
-}: ContentProps) {
+export async function SignUpContent({ locale, searchParams, messages, unavailable }: ContentProps) {
   const query = await searchParams;
   const next = sanitizeNextPath(readParam(query, "suivant"), locale) ?? undefined;
   const user = await getCurrentUser();

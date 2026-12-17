@@ -1,3 +1,5 @@
+import type { CookieOptions } from "@supabase/ssr";
+
 import { getClientEnv } from "@/lib/env";
 
 /**
@@ -27,4 +29,25 @@ export function getSupabasePublicConfig(): SupabasePublicConfig | null {
 
 export function isSupabaseConfigured(): boolean {
   return getSupabasePublicConfig() !== null;
+}
+
+/**
+ * Options des cookies de session Supabase (`@supabase/ssr`).
+ *
+ * - `httpOnly` : le jeton de session n'est jamais exposé au JavaScript du
+ *   navigateur (protection contre le vol de session par XSS). Toute lecture
+ *   d'identité passe par le serveur (DAL) ; aucun `createBrowserClient` n'est
+ *   utilisé pour l'authentification.
+ * - `secure` : activé dès que l'URL publique du site est en HTTPS.
+ * - `sameSite: "lax"` : le cookie accompagne la navigation de retour depuis
+ *   les liens d'e-mail (callback OAuth/OTP) sans être envoyé sur les
+ *   requêtes cross-site non navigationales.
+ */
+export function getSupabaseCookieOptions(): CookieOptions {
+  return {
+    path: "/",
+    sameSite: "lax",
+    httpOnly: true,
+    secure: getClientEnv().NEXT_PUBLIC_APP_URL.startsWith("https://"),
+  };
 }

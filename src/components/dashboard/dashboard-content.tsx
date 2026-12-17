@@ -52,10 +52,7 @@ export async function DashboardContent({ locale, dict }: DashboardContentProps) 
           aria-labelledby="dashboard-account-title"
           className="border-line/80 bg-surface/70 rounded-3xl border p-6 backdrop-blur sm:p-7"
         >
-          <h3
-            id="dashboard-account-title"
-            className="text-foreground text-base font-semibold"
-          >
+          <h3 id="dashboard-account-title" className="text-foreground text-base font-semibold">
             {copy.accountTitle}
           </h3>
           <dl className="mt-5 space-y-4 text-sm">
@@ -91,10 +88,7 @@ export async function DashboardContent({ locale, dict }: DashboardContentProps) 
           aria-labelledby="dashboard-session-title"
           className="border-line/80 bg-surface/70 flex flex-col rounded-3xl border p-6 backdrop-blur sm:p-7"
         >
-          <h3
-            id="dashboard-session-title"
-            className="text-foreground text-base font-semibold"
-          >
+          <h3 id="dashboard-session-title" className="text-foreground text-base font-semibold">
             {copy.sessionTitle}
           </h3>
           <p className="text-muted mt-2 text-sm leading-relaxed">{copy.sessionText}</p>

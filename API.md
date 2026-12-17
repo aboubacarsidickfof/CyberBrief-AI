@@ -2,7 +2,7 @@
 
 API JSON versionnée sous `/api/v1`, destinée à n8n, aux intégrations et à la future application mobile (React Native / Expo). L'interface web utilise principalement les Server Components et Server Actions ; l'API est réservée aux flux externes.
 
-> **Statut : un seul endpoint est implémenté (Phases 1–2) : `GET /api/v1/health`.** Les autres endpoints sont planifiés et documentés à titre de contrat cible. La Phase 2 n'a ajouté aucun endpoint.
+> **Statut : un seul endpoint JSON est implémenté (Phases 1–3) : `GET /api/v1/health`.** La Phase 3 n'a ajouté aucun endpoint `/api/v1` : l'authentification passe par des Server Actions et le callback de navigation `/{locale}/auth/callback` (voir [ARCHITECTURE.md](ARCHITECTURE.md) § 5). Les autres endpoints ci-dessous sont planifiés et documentés à titre de contrat cible.
 
 ---
 
@@ -27,7 +27,7 @@ Codes d'erreur prévus : `400 validation_error`, `401 unauthorized`, `403 forbid
 
 ### `GET /api/v1/health`
 
-Sonde de disponibilité, sans authentification, exécutée à chaque requête (`await connection()`, `Cache-Control: no-store`). Ne dépend d'aucun service externe à ce stade.
+Sonde de disponibilité, sans authentification, exécutée à chaque requête (`await connection()`, `Cache-Control: no-store`). Ne dépend d'aucun service externe. La `version` reflète celle de `package.json`.
 
 **Réponse `200 OK`**
 
@@ -35,7 +35,7 @@ Sonde de disponibilité, sans authentification, exécutée à chaque requête (`
 {
   "status": "ok",
   "service": "CyberBrief AI",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "timestamp": "2026-12-16T22:46:00.930Z"
 }
 ```
@@ -44,7 +44,7 @@ Sonde de disponibilité, sans authentification, exécutée à chaque requête (`
 
 ## 3. Endpoints planifiés (contrat cible)
 
-### Public / lecture (Phase 3–4)
+### Public / lecture (Phase 4 — tables et RLS déjà en place)
 
 | Méthode | Route                            | Description                                                                                                        | Accès                                                                 |
 | ------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
@@ -53,6 +53,10 @@ Sonde de disponibilité, sans authentification, exécutée à chaque requête (`
 | `GET`   | `/api/v1/categories`             | Catégories actives et traduites                                                                                    | Public                                                                |
 | `GET`   | `/api/v1/vulnerabilities`        | Liste filtrable (`severity`, `exploited_in_wild`, `product`, `from`, `to`)                                         | Public                                                                |
 | `GET`   | `/api/v1/vulnerabilities/:cveId` | Fiche CVE (NVD, CISA, éditeur)                                                                                     | Public                                                                |
+
+### Authentification (implémentée hors `/api/v1` en Phase 3)
+
+L'authentification n'expose pas d'endpoint JSON : elle repose sur des Server Actions (`signUpAction`, `loginAction`, `forgotPasswordAction`, `resetPasswordAction`, `signOutAction`) et sur le Route Handler de navigation `GET /{locale}/auth/callback` (échange PKCE `code` ou vérification `token_hash` + `type`, redirection `307` avec `Cache-Control: no-store`). Les cookies de session sont `httpOnly`, `SameSite=Lax`, `Secure` en HTTPS. Voir [ARCHITECTURE.md](ARCHITECTURE.md) § 5.
 
 ### Utilisateur authentifié (Phase 8)
 
@@ -106,7 +110,8 @@ Corps d'ingestion (indicatif) :
 
 ## 4. Sécurité des routes API
 
-- Toute route non publique vérifie la session / le jeton **dans le handler** (le proxy n'est jamais l'unique barrière).
+- Toute route non publique vérifie la session / le jeton **dans le handler** (le proxy n'est jamais l'unique barrière). Le DAL `getCurrentUser()` (`src/lib/auth/dal.ts`) centralise la vérification des jetons via `getClaims()`.
 - Toute entrée est validée par Zod ; les tailles de corps sont limitées.
 - Les réponses ne contiennent jamais de secret, de champ interne (`validated_by`, `admin_logs`) ni de contenu non publié.
 - Les erreurs internes sont journalisées côté serveur et renvoyées génériquement au client.
+- `/api/v1/health` est le seul endpoint actif et ne divulgue aucune donnée sensible.

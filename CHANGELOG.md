@@ -4,11 +4,58 @@ Toutes les modifications notables de CyberBrief AI sont documentées dans ce fic
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.3.0] — 2026-12-17 — Phase 3 : base de données et authentification
 
-### À venir — Phase 3
+### Ajouté
 
-- Base de données PostgreSQL (Supabase), migrations versionnées, politiques RLS et authentification.
+- **Base de données PostgreSQL (Supabase hébergé)** : 4 migrations versionnées dans `supabase/migrations/` (fondations, schéma, données de référence, politiques RLS et privilèges), appliquées au projet hébergé.
+  - **23 tables** dans `public` : `languages`, `profiles`, `user_roles`, `categories`, `category_translations`, `sources`, `articles`, `article_translations`, `article_categories`, `ingest_items`, `ai_analyses`, `vulnerabilities`, `bookmarks`, `reading_history`, `user_preferences`, `user_favorite_categories`, `alerts`, `subscriptions`, `newsletter_subscribers`, `notifications`, `admin_logs`, `automation_logs`, `article_views`.
+  - **14 types énumérés** (`user_role`, `article_status`, `criticality_level`, `cve_severity`, `ai_analysis_level`, `ai_analysis_status`, `translation_status`, `source_kind`, `ingest_status`, `automation_status`, `subscription_status`, `notification_type`, `alert_frequency`, `newsletter_status`).
+  - Contraintes métier : publication d'article subordonnée à `published_at`, `validated_by` et `validated_at` ; publication d'une traduction subordonnée à sa validation ; e-mails normalisés en minuscules sans extension (`CHECK`) ; champs JSON `jsonb` vérifiés comme tableaux ou objets ; liens `https://` exigés pour les sources d'articles.
+  - Colonne générée `articles.search_vector` (`tsvector`, configuration `simple`) avec index GIN ; index sur les colonnes filtrées et triées.
+  - Fonctions et triggers : `set_updated_at()` (11 tables), `is_admin()`, `has_role(user_role[])`, `handle_new_user()` (crée à l'inscription profil, rôle `free`, préférences et abonnement `free`/`active`), `record_article_view(uuid, text)` (empreinte anonyme validée, articles publiés uniquement).
+  - **RLS activée sur les 23 tables** avec privilèges révoqués puis accordés explicitement à `anon`, `authenticated` et `service_role`. Le rôle vit dans `user_roles` ; les tables `ingest_items`, `ai_analyses`, `admin_logs`, `automation_logs`, `article_views` et `newsletter_subscribers` ne sont pas modifiables par un client (même admin).
+  - Données de référence : langues `fr` (défaut) et `en` ; 12 catégories (`vulnerabilities`, `ransomware-malware`, `threat-actors`, `network`, `cloud`, `application`, `supply-chain`, `ai`, `data-privacy`, `industrial`, `regulation`, `incident-response`) avec 24 traductions FR/EN.
+- **Types TypeScript de la base** : `src/types/database.ts` (schéma `public`).
+- **Clients Supabase** :
+  - `src/lib/supabase/config.ts` : configuration publique et `getSupabaseCookieOptions()` (cookies `httpOnly`, `SameSite=Lax`, `Secure` lorsque `NEXT_PUBLIC_APP_URL` est en HTTPS) ;
+  - `src/lib/supabase/server.ts` : `createServerClient` lié aux cookies de la requête ;
+  - `src/lib/supabase/client.ts` : client navigateur (non utilisé pour l'authentification actuelle) ;
+  - `src/lib/supabase/admin.ts` : client `service_role` (`server-only`).
+- **Authentification FR/EN** (`src/lib/auth/*`, `src/lib/validation/auth.ts`, `src/components/auth/*`) :
+  - pages `/fr/connexion` et `/en/login`, `/fr/inscription` et `/en/signup`, `/fr/mot-de-passe-oublie` et `/en/forgot-password`, `/fr/reinitialiser-mot-de-passe` et `/en/reset-password`, `/fr/tableau-de-bord` et `/en/dashboard` ; redirection du slug de mauvaise langue vers le slug canonique ;
+  - Server Actions `signUpAction`, `loginAction`, `forgotPasswordAction`, `resetPasswordAction`, `signOutAction` avec validation Zod côté serveur, politique de mot de passe (12 caractères min., 72 octets max., majuscule, minuscule, chiffre), anti-énumération, messages génériques et notices `?etat=` ;
+  - callback `src/app/[locale]/auth/callback/route.ts` : `error`, échange PKCE `code` ou vérification `token_hash` + `type` autorisé, redirections `307` en `Cache-Control: no-store` ;
+  - DAL `src/lib/auth/dal.ts` (`server-only`) : `getCurrentUser()` via `getClaims()`, `requireUser()`, `requireAdmin()` (préparé Phase 7) ;
+  - `src/lib/auth/paths.ts` : routes localisées, `sanitizeNextPath()` (anti open redirect), `isProtectedPath()` ;
+  - `src/proxy.ts` : rafraîchissement de session Supabase et garde optimiste de l'espace personnel avec report des cookies et en-têtes anti-cache ;
+  - échappement React par défaut vérifié avec un nom affiché HTML ; métadonnées `noindex, nofollow` sur les pages privées ;
+  - en-tête (`src/components/auth/header-auth.tsx`) : liens Connexion / Inscription pour les visiteurs, Tableau de bord / Déconnexion pour les utilisateurs connectés (bureau et mobile), lus derrière une frontière `Suspense` ;
+  - espace personnel (`src/components/dashboard/dashboard-content.tsx`) : salutation, e-mail, rôle, ancienneté, déconnexion, état de chargement dédié.
+- **Script de vérification** `scripts/verify-database.mjs` (`npm run verify:db`) : matrice de 250 contrôles base + RLS avec nettoyage complet en fin d'exécution.
+- **Documentation** : `README.md`, `DATABASE.md`, `SECURITY.md`, `ARCHITECTURE.md`, `API.md`, `DEPLOYMENT.md`, `CHANGELOG.md`, `.env.example` mis à jour pour la Phase 3.
+
+### Modifié
+
+- `package.json` : version `0.3.0`, script `verify:db`.
+- `src/app/[locale]/layout.tsx` : emplacements d'authentification dans l'en-tête derrière `Suspense`.
+- `src/components/layout/site-header.tsx` : liens d'authentification (bureau et menu mobile) alimentés par les libellés localisés.
+- `src/lib/supabase/server.ts`, `src/lib/supabase/config.ts`, `src/proxy.ts` : options de cookies durcies (`httpOnly`, `SameSite=Lax`, `Secure` conditionnel) partagées.
+- Politique de mot de passe et messages d'authentification dans `src/lib/validation/auth.ts`, `src/messages/fr.json`, `src/messages/en.json`.
+
+### Vérifié
+
+- `npm run verify:db` sur le projet Supabase hébergé : **250/250 contrôles réussis** — trigger `handle_new_user()`, matrice RLS des 23 tables (anon, deux `free` distincts, `pro`, `business`, `admin`, compte sans données), fonctions `is_admin()`/`has_role()`, visibilité Premium, contraintes de validation, `record_article_view()` (3 vues valides, empreinte invalide rejetée, brouillon ignoré), refus des écritures directes réservées au serveur, CRUD admin, nettoyage complet vérifié.
+- Parcours E2E navigateur (Chrome headless, build de production local sur port 3100, Supabase hébergé) : **111/111 contrôles réussis** — redirections canoniques FR/EN, garde d'accès `307` avec `suivant`, validations, notices, anti open redirect (`https://`, `//`, `/\`, autre langue, `javascript:`), cookies `HttpOnly`/`SameSite` sans vérificateur PKCE résiduel, callback `token_hash` (confirmation d'inscription et récupération), réinitialisation (réutilisation refusée, sessions révoquées, ancien mot de passe refusé, nouveau accepté), déconnexion, échappement XSS d'un nom affiché, en-têtes de sécurité, libellés FR/EN, absence de débordement horizontal de 360 à 1440 px, aucune erreur console.
+- `npm run lint`, `npm run typecheck`, `npm run build` réussis.
+- `GET /api/v1/health` : `200`, `version: "0.3.0"`, `Cache-Control: no-store`.
+- `npm audit` : 0 vulnérabilité.
+
+### Non réalisé à ce stade
+
+- Envoi réel d'e-mails d'inscription et de réinitialisation : dépend de la configuration **Authentication > URL Configuration** et d'un **SMTP personnalisé** dans le Dashboard Supabase (le service intégré renvoie `429 over_email_send_rate_limit`). Les parcours de liens ont été validés via `generateLink` de l'API admin ; le flux PKCE `?code=` est implémenté mais non testé de bout en bout sans e-mail réel.
+- Pas de limitation de débit applicative par IP sur les Server Actions (Phase 11), pas de CSP à nonce (Phase 11).
+- Aucune page de contenu (actualités, catégories, vulnérabilités) : Phase 4 ; aucune intégration IA (Phase 5), n8n (Phase 6), administration (Phase 7), paiements Stripe (Phase 9), PWA (Phase 10) ni déploiement public (Phase 12).
 
 ## [0.2.0] — 2026-12-16 — Phase 2 : identité visuelle et interface
 

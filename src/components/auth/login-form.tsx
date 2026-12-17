@@ -29,13 +29,7 @@ type LoginFormProps = {
   initialNotice?: AuthNotice | null;
 };
 
-export function LoginForm({
-  locale,
-  next,
-  messages,
-  unavailable,
-  initialNotice,
-}: LoginFormProps) {
+export function LoginForm({ locale, next, messages, unavailable, initialNotice }: LoginFormProps) {
   const [state, formAction] = useActionState(loginAction, initialState);
 
   const fieldErrors = state.status === "error" ? state.fieldErrors : undefined;
@@ -43,15 +37,10 @@ export function LoginForm({
     fieldErrors && Object.entries(fieldErrors).some(([field]) => field !== "form"),
   );
   const topErrorCode =
-    state.status === "error"
-      ? (fieldErrors?.form ?? (hasFieldError ? null : state.code))
-      : null;
-  const notice: AuthNotice | null =
-    state.status === "idle" && initialNotice ? initialNotice : null;
+    state.status === "error" ? (fieldErrors?.form ?? (hasFieldError ? null : state.code)) : null;
+  const notice: AuthNotice | null = state.status === "idle" && initialNotice ? initialNotice : null;
   const emailError = fieldErrors?.email ? messages.feedback[fieldErrors.email] : null;
-  const passwordError = fieldErrors?.password
-    ? messages.feedback[fieldErrors.password]
-    : null;
+  const passwordError = fieldErrors?.password ? messages.feedback[fieldErrors.password] : null;
   const emailValue = state.status === "error" ? (state.values?.email ?? "") : "";
 
   return (
@@ -66,9 +55,7 @@ export function LoginForm({
         </FormAlert>
       ) : null}
       {topErrorCode ? <FormAlert tone="error">{messages.feedback[topErrorCode]}</FormAlert> : null}
-      {notice ? (
-        <FormAlert tone={notice.tone}>{messages.feedback[notice.code]}</FormAlert>
-      ) : null}
+      {notice ? <FormAlert tone={notice.tone}>{messages.feedback[notice.code]}</FormAlert> : null}
 
       <fieldset disabled={unavailable} className="min-w-0 space-y-4 border-0 p-0">
         <div className="space-y-1.5">
@@ -95,10 +82,7 @@ export function LoginForm({
         </div>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor="login-password"
-            className="text-foreground/90 block text-sm font-medium"
-          >
+          <label htmlFor="login-password" className="text-foreground/90 block text-sm font-medium">
             {messages.fields.password}
           </label>
           <PasswordInput
@@ -123,16 +107,13 @@ export function LoginForm({
         </div>
       </fieldset>
 
-      <div className="flex flex-col gap-3 border-t border-line/60 pt-5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <div className="border-line/60 flex flex-col gap-3 border-t pt-5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <Link href={authPath(locale, "forgotPassword")} className={linkClassName}>
           {messages.login.forgotLink}
         </Link>
         <p className="text-muted">
           {messages.login.noAccount}{" "}
-          <Link
-            href={withNextParam(authPath(locale, "signup"), next)}
-            className={linkClassName}
-          >
+          <Link href={withNextParam(authPath(locale, "signup"), next)} className={linkClassName}>
             {messages.login.signupLink}
           </Link>
         </p>

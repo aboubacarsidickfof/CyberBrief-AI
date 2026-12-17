@@ -40,13 +40,7 @@ export const AUTH_FEEDBACK_CODES = [
 
 export type AuthErrorCode = (typeof AUTH_FEEDBACK_CODES)[number];
 
-export const AUTH_FIELDS = [
-  "displayName",
-  "email",
-  "password",
-  "confirmPassword",
-  "form",
-] as const;
+export const AUTH_FIELDS = ["displayName", "email", "password", "confirmPassword", "form"] as const;
 
 export type AuthField = (typeof AUTH_FIELDS)[number];
 

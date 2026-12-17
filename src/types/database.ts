@@ -22,7 +22,8 @@ export type TranslationStatus = "draft" | "pending_review" | "published" | "reje
 
 export type SourceKind = "rss" | "gmail" | "api" | "vendor" | "official" | "manual";
 
-export type IngestStatus = "received" | "processing" | "processed" | "duplicate" | "failed" | "rejected";
+export type IngestStatus =
+  "received" | "processing" | "processed" | "duplicate" | "failed" | "rejected";
 
 export type AutomationStatus = "running" | "success" | "partial" | "failed";
 
@@ -37,11 +38,7 @@ export type SubscriptionStatus =
   | "paused";
 
 export type NotificationType =
-  | "new_article"
-  | "critical_vulnerability"
-  | "daily_digest"
-  | "weekly_digest"
-  | "system";
+  "new_article" | "critical_vulnerability" | "daily_digest" | "weekly_digest" | "system";
 
 export type AlertFrequency = "instant" | "daily" | "weekly";
 

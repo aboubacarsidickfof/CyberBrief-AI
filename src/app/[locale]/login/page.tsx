@@ -22,10 +22,7 @@ export async function generateMetadata({
   return privatePageMetadata(dict.auth.login.title, dict.auth.login.subtitle);
 }
 
-export default async function LoginPage({
-  params,
-  searchParams,
-}: PageProps<"/[locale]/login">) {
+export default async function LoginPage({ params, searchParams }: PageProps<"/[locale]/login">) {
   const { locale } = await params;
 
   if (!isLocale(locale)) {

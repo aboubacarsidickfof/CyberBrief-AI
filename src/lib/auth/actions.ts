@@ -43,9 +43,7 @@ function readString(formData: FormData, key: string): string {
 function echoValues(email: string, displayName?: string): AuthFormValues {
   return {
     email: email.trim().slice(0, 254),
-    ...(displayName !== undefined
-      ? { displayName: displayName.trim().slice(0, 80) }
-      : {}),
+    ...(displayName !== undefined ? { displayName: displayName.trim().slice(0, 80) } : {}),
   };
 }
 
@@ -78,10 +76,7 @@ function isRateLimited(error: SupabaseAuthErrorLike): boolean {
   );
 }
 
-function buildAuthCallbackUrl(
-  locale: "fr" | "en",
-  nextPath: string | undefined,
-): string {
+function buildAuthCallbackUrl(locale: "fr" | "en", nextPath: string | undefined): string {
   const safeNext = sanitizeNextPath(nextPath, locale) ?? authPath(locale, "dashboard");
   const callbackUrl = new URL(authCallbackPath(locale), `${getSiteUrl()}/`);
   callbackUrl.searchParams.set("next", safeNext);
@@ -221,9 +216,7 @@ export async function loginAction(
     return { status: "error", code: failure, values: rawValues };
   }
 
-  const target =
-    sanitizeNextPath(next, locale) ??
-    authPath(locale, "dashboard");
+  const target = sanitizeNextPath(next, locale) ?? authPath(locale, "dashboard");
 
   redirect(target);
 }
