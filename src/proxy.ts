@@ -1,33 +1,120 @@
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { authPath, isProtectedPath } from "@/lib/auth/paths";
 import { isLocale, LOCALE_COOKIE_NAME, negotiateLocale, type Locale } from "@/lib/i18n/config";
+import { getSupabasePublicConfig } from "@/lib/supabase/config";
+import type { Database } from "@/types/database";
 
 /**
- * Proxy (ex-middleware en Next.js 16) — résolution de la langue.
+ * Proxy (ex-middleware en Next.js 16).
  *
- * Rôle : rediriger toute requête sans préfixe de langue vers `/{locale}/...`.
- *   1. Cookie `NEXT_LOCALE` (choix explicite de l'utilisateur) ;
- *   2. En-tête `Accept-Language` du navigateur ;
- *   3. Langue par défaut (`fr`).
- *
- * Ce proxy gère uniquement le routage i18n. L'authentification et les
- * autorisations seront vérifiées côté serveur (layout, actions, routes API),
- * jamais uniquement ici.
+ * 1. Résolution de la langue : redirige toute requête sans préfixe de langue
+ *    vers `/{locale}/...` (cookie `NEXT_LOCALE`, puis `Accept-Language`, puis
+ *    français par défaut).
+ * 2. Rafraîchissement de la session Supabase : les cookies de session sont
+ *    mis à jour sur la réponse (et la requête transmise en aval) lorsque
+ *    nécessaire. Les en-têtes anti-cache renvoyés par `@supabase/ssr` sont
+ *    propagés.
+ * 3. Garde optimiste de l'espace personnel : sans session valide, redirection
+ *    immédiate vers la connexion. L'autorisation réelle reste vérifiée côté
+ *    serveur (DAL) dans chaque page et chaque Server Action.
  */
-export function proxy(request: NextRequest): NextResponse {
+export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   const firstSegment = pathname.split("/")[1];
 
-  // Chemin déjà préfixé par une langue supportée : on laisse passer.
-  if (firstSegment && isLocale(firstSegment)) {
-    return NextResponse.next();
+  // Chemin sans langue supportée : redirection localisée.
+  if (!firstSegment || !isLocale(firstSegment)) {
+    const locale = resolvePreferredLocale(request);
+    const url = request.nextUrl.clone();
+    url.pathname = pathname === "/" ? `/${locale}` : `/${locale}${pathname}`;
+    return NextResponse.redirect(url);
   }
 
-  const locale = resolvePreferredLocale(request);
-  const url = request.nextUrl.clone();
-  url.pathname = pathname === "/" ? `/${locale}` : `/${locale}${pathname}`;
+  const locale: Locale = firstSegment;
+  let response = NextResponse.next({ request });
+  const config = getSupabasePublicConfig();
 
-  return NextResponse.redirect(url);
+  if (!config) {
+    return response;
+  }
+
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token"));
+
+  if (!hasAuthCookie) {
+    if (isProtectedPath(pathname)) {
+      return NextResponse.redirect(buildLoginRedirect(request, locale));
+    }
+
+    return response;
+  }
+
+  const supabase = createServerClient<Database>(config.url, config.publishableKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet, headers) {
+        for (const { name, value } of cookiesToSet) {
+          request.cookies.set(name, value);
+        }
+
+        response = NextResponse.next({ request });
+
+        for (const { name, value, options } of cookiesToSet) {
+          response.cookies.set(name, value, options);
+        }
+
+        for (const [key, value] of Object.entries(headers)) {
+          response.headers.set(key, value);
+        }
+      },
+    },
+  });
+
+  let userId: string | null = null;
+
+  try {
+    const { data } = await supabase.auth.getClaims();
+    const subject = data?.claims?.sub;
+    userId = typeof subject === "string" ? subject : null;
+  } catch {
+    userId = null;
+  }
+
+  if (isProtectedPath(pathname) && !userId) {
+    const redirectResponse = NextResponse.redirect(buildLoginRedirect(request, locale));
+    copyAuthState(response, redirectResponse);
+    return redirectResponse;
+  }
+
+  return response;
+}
+
+function buildLoginRedirect(request: NextRequest, locale: Locale): URL {
+  const url = request.nextUrl.clone();
+  url.pathname = authPath(locale, "login");
+  url.search = "";
+  url.searchParams.set("suivant", `${request.nextUrl.pathname}${request.nextUrl.search}`);
+  return url;
+}
+
+/** Reporte les cookies de session rafraîchis et les en-têtes anti-cache sur une redirection. */
+function copyAuthState(source: NextResponse, target: NextResponse): void {
+  for (const setCookie of source.headers.getSetCookie()) {
+    target.headers.append("set-cookie", setCookie);
+  }
+
+  for (const header of ["cache-control", "expires", "pragma"]) {
+    const value = source.headers.get(header);
+
+    if (value) {
+      target.headers.set(header, value);
+    }
+  }
 }
 
 function resolvePreferredLocale(request: NextRequest): Locale {

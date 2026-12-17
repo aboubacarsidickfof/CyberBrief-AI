@@ -1,0 +1,4 @@
+-- CyberBrief AI — seed local.
+-- Les données de référence réelles (langues, 12 catégories et leurs traductions)
+-- sont créées par les migrations versionnées dans `supabase/migrations/`.
+-- Aucune donnée fictive (article, source, CVE, utilisateur) n'est insérée ici.

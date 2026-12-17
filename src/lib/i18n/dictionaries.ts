@@ -6,6 +6,9 @@ import en from "@/messages/en.json";
 import fr from "@/messages/fr.json";
 
 import { isLocale, type Locale } from "./config";
+import type { Dictionary } from "./types";
+
+export type { Dictionary };
 
 /**
  * Dictionnaires d'interface (chaînes statiques de l'application).
@@ -14,9 +17,7 @@ import { isLocale, type Locale } from "./config";
 const dictionaries = {
   fr,
   en,
-} satisfies Record<Locale, typeof fr>;
-
-export type Dictionary = typeof fr;
+} satisfies Record<Locale, Dictionary>;
 
 /**
  * Retourne le dictionnaire de la langue demandée.

@@ -1,0 +1,145 @@
+import "server-only";
+
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
+import { LoginForm, type AuthNotice } from "@/components/auth/login-form";
+import { ResetPasswordForm } from "@/components/auth/reset-password-form";
+import { SignUpForm } from "@/components/auth/signup-form";
+import { buttonVariants } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth/dal";
+import { authPath, sanitizeNextPath } from "@/lib/auth/paths";
+import type { Locale } from "@/lib/i18n/config";
+import type { AuthMessages } from "@/lib/i18n/types";
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+type ContentProps = {
+  locale: Locale;
+  searchParams: Promise<SearchParams>;
+  messages: AuthMessages;
+  unavailable: boolean;
+};
+
+function readParam(params: SearchParams, key: string): string | undefined {
+  const value = params[key];
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** Paramètres d'état acceptés sur la page de connexion. */
+const loginNotices: Record<string, AuthNotice> = {
+  "mot-de-passe-modifie": { code: "password_updated", tone: "success" },
+  "email-confirme": { code: "email_confirmed", tone: "success" },
+  "lien-invalide": { code: "invalid_or_expired_link", tone: "error" },
+  deconnexion: { code: "signed_out", tone: "info" },
+};
+
+export async function LoginContent({
+  locale,
+  searchParams,
+  messages,
+  unavailable,
+}: ContentProps) {
+  const query = await searchParams;
+  const next = sanitizeNextPath(readParam(query, "suivant"), locale) ?? undefined;
+  const user = await getCurrentUser();
+
+  if (user) {
+    redirect(next ?? authPath(locale, "dashboard"));
+  }
+
+  const noticeKey = readParam(query, "etat");
+  const initialNotice = noticeKey ? (loginNotices[noticeKey] ?? null) : null;
+
+  return (
+    <LoginForm
+      locale={locale}
+      next={next}
+      messages={messages}
+      unavailable={unavailable}
+      initialNotice={initialNotice}
+    />
+  );
+}
+
+export async function SignUpContent({
+  locale,
+  searchParams,
+  messages,
+  unavailable,
+}: ContentProps) {
+  const query = await searchParams;
+  const next = sanitizeNextPath(readParam(query, "suivant"), locale) ?? undefined;
+  const user = await getCurrentUser();
+
+  if (user) {
+    redirect(next ?? authPath(locale, "dashboard"));
+  }
+
+  return <SignUpForm locale={locale} next={next} messages={messages} unavailable={unavailable} />;
+}
+
+export async function ForgotPasswordContent({
+  locale,
+  messages,
+  unavailable,
+}: Omit<ContentProps, "searchParams">) {
+  const user = await getCurrentUser();
+
+  if (user) {
+    redirect(authPath(locale, "dashboard"));
+  }
+
+  return <ForgotPasswordForm locale={locale} messages={messages} unavailable={unavailable} />;
+}
+
+export async function ResetPasswordContent({
+  locale,
+  messages,
+  unavailable,
+}: Omit<ContentProps, "searchParams">) {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <h2 className="text-foreground text-lg font-semibold">
+            {messages.resetPassword.invalidTitle}
+          </h2>
+          <p className="text-muted mt-1.5 text-sm leading-relaxed">
+            {messages.resetPassword.invalidText}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <Link
+            href={authPath(locale, "forgotPassword")}
+            className={buttonVariants({ size: "lg", className: "w-full" })}
+          >
+            {messages.resetPassword.requestNewLink}
+          </Link>
+          <Link
+            href={authPath(locale, "login")}
+            className={buttonVariants({
+              variant: "secondary",
+              size: "lg",
+              className: "w-full",
+            })}
+          >
+            {messages.resetPassword.backToLogin}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <ResetPasswordForm
+      locale={locale}
+      email={user.email}
+      messages={messages}
+      unavailable={unavailable}
+    />
+  );
+}

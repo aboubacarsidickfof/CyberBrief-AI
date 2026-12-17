@@ -18,7 +18,11 @@
     "platform": "Platform",
     "news": "News",
     "categories": "Categories",
-    "method": "Method"
+    "method": "Method",
+    "login": "Log in",
+    "signup": "Create account",
+    "dashboard": "Dashboard",
+    "logout": "Sign out"
   },
   "home": {
     "hero": {
@@ -210,6 +214,115 @@
         "AI costs tracked and capped monthly"
       ]
     }
+  },
+  "auth": {
+    "common": {
+      "backHome": "Back to home",
+      "loading": "Checking your session…",
+      "unavailableTitle": "Authentication unavailable",
+      "unavailableText": "The authentication service is not configured in this environment. Set the Supabase variables in .env.local (see .env.example).",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
+    },
+    "fields": {
+      "displayName": "Display name (optional)",
+      "displayNameHint": "Between 2 and 80 characters. Used in your personal area.",
+      "email": "Email address",
+      "password": "Password",
+      "passwordHint": "At least 12 characters, including one uppercase letter, one lowercase letter and one digit.",
+      "confirmPassword": "Confirm password"
+    },
+    "feedback": {
+      "generic": "An unexpected error occurred. Please try again shortly.",
+      "unavailable": "The authentication service is unavailable in this environment.",
+      "required": "This field is required.",
+      "invalid_email": "Enter a valid email address.",
+      "display_name_invalid": "Display name must be between 2 and 80 characters.",
+      "password_too_short": "Password must be at least 12 characters long.",
+      "password_too_long": "Password is too long (72 bytes maximum).",
+      "password_too_weak": "Add at least one uppercase letter, one lowercase letter and one digit.",
+      "password_reuse": "Choose a password different from your current one.",
+      "password_mismatch": "The two passwords do not match.",
+      "invalid_credentials": "Incorrect email address or password.",
+      "email_not_confirmed": "Confirm your email address before signing in (check your inbox).",
+      "rate_limited": "Too many attempts. Please wait a few minutes before trying again.",
+      "signup_check_email": "Account created. If the address is valid, a confirmation email has just been sent. Click the link inside to activate your account.",
+      "reset_email_sent": "If an account is associated with this address, a reset link has just been sent by email.",
+      "password_updated": "Your password has been updated. You can now sign in with your new password.",
+      "email_confirmed": "Your email address is confirmed. You can now sign in.",
+      "invalid_or_expired_link": "This link is invalid or has expired. Request a new link if needed.",
+      "signed_out": "You have been signed out securely."
+    },
+    "login": {
+      "eyebrow": "Member area",
+      "title": "Sign in",
+      "subtitle": "Access your personalised cybersecurity intelligence.",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "forgotLink": "Forgot password?",
+      "noAccount": "No account yet?",
+      "signupLink": "Create an account"
+    },
+    "signup": {
+      "eyebrow": "Create an account",
+      "title": "Join CyberBrief AI",
+      "subtitle": "A free account to follow the threats that matter to you.",
+      "submit": "Create my account",
+      "submitting": "Creating account…",
+      "hasAccount": "Already have an account?",
+      "loginLink": "Sign in",
+      "freeNote": "Free plan, no credit card required. Pro and Business plans will be available later."
+    },
+    "forgotPassword": {
+      "eyebrow": "Account recovery",
+      "title": "Forgot password",
+      "subtitle": "Enter your email address: if an account matches it, you will receive a reset link.",
+      "submit": "Send reset link",
+      "submitting": "Sending…",
+      "remembered": "Remember your password?",
+      "loginLink": "Sign in"
+    },
+    "resetPassword": {
+      "eyebrow": "Account security",
+      "title": "New password",
+      "subtitle": "Choose a strong password for your account.",
+      "submit": "Update password",
+      "submitting": "Updating…",
+      "accountLabel": "Account",
+      "invalidTitle": "Invalid link",
+      "invalidText": "This password reset link is invalid or has expired.",
+      "requestNewLink": "Request a new link",
+      "backToLogin": "Back to sign in"
+    },
+    "roles": {
+      "visitor": "Visitor",
+      "free": "Free",
+      "pro": "Pro",
+      "business": "Business",
+      "admin": "Administrator"
+    }
+  },
+  "dashboard": {
+    "metadataTitle": "Dashboard",
+    "eyebrow": "Personal area",
+    "title": "Dashboard",
+    "greeting": "Hello",
+    "defaultName": "member",
+    "subtitle": "Your account is active. This page is a preview: the full dashboard will be built in Phase 8.",
+    "accountTitle": "Account",
+    "emailLabel": "Email address",
+    "roleLabel": "Plan",
+    "memberSinceLabel": "Member since",
+    "sessionTitle": "Session",
+    "sessionText": "You are signed in with a secure Supabase session. Signing out revokes this session.",
+    "logout": "Sign out",
+    "comingTitle": "Coming soon",
+    "comingItems": [
+      "Bookmarks and reading history",
+      "Alerts and preferences",
+      "Pro or Business subscription"
+    ],
+    "homeLink": "Back to home"
   },
   "footer": {
     "rights": "All rights reserved.",

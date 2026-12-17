@@ -18,7 +18,11 @@
     "platform": "Plateforme",
     "news": "Actualités",
     "categories": "Catégories",
-    "method": "Méthode"
+    "method": "Méthode",
+    "login": "Connexion",
+    "signup": "Créer un compte",
+    "dashboard": "Tableau de bord",
+    "logout": "Se déconnecter"
   },
   "home": {
     "hero": {
@@ -210,6 +214,115 @@
         "Coûts IA suivis et plafonnés mensuellement"
       ]
     }
+  },
+  "auth": {
+    "common": {
+      "backHome": "Retour à l'accueil",
+      "loading": "Vérification de la session…",
+      "unavailableTitle": "Authentification indisponible",
+      "unavailableText": "Le service d'authentification n'est pas configuré sur cet environnement. Renseignez les variables Supabase dans .env.local (voir .env.example).",
+      "showPassword": "Afficher le mot de passe",
+      "hidePassword": "Masquer le mot de passe"
+    },
+    "fields": {
+      "displayName": "Nom affiché (facultatif)",
+      "displayNameHint": "Entre 2 et 80 caractères. Utilisé dans votre espace personnel.",
+      "email": "Adresse e-mail",
+      "password": "Mot de passe",
+      "passwordHint": "12 caractères minimum, dont une majuscule, une minuscule et un chiffre.",
+      "confirmPassword": "Confirmer le mot de passe"
+    },
+    "feedback": {
+      "generic": "Une erreur inattendue s'est produite. Réessayez dans quelques instants.",
+      "unavailable": "Le service d'authentification est indisponible sur cet environnement.",
+      "required": "Ce champ est obligatoire.",
+      "invalid_email": "Saisissez une adresse e-mail valide.",
+      "display_name_invalid": "Le nom affiché doit contenir entre 2 et 80 caractères.",
+      "password_too_short": "Le mot de passe doit contenir au moins 12 caractères.",
+      "password_too_long": "Le mot de passe est trop long (72 octets maximum).",
+      "password_too_weak": "Ajoutez au moins une majuscule, une minuscule et un chiffre.",
+      "password_reuse": "Choisissez un mot de passe différent de l'actuel.",
+      "password_mismatch": "Les deux mots de passe ne correspondent pas.",
+      "invalid_credentials": "Adresse e-mail ou mot de passe incorrect.",
+      "email_not_confirmed": "Confirmez votre adresse e-mail avant de vous connecter (vérifiez votre boîte de réception).",
+      "rate_limited": "Trop de tentatives. Patientez quelques minutes avant de réessayer.",
+      "signup_check_email": "Compte créé. Si l'adresse est valide, un e-mail de confirmation vient d'être envoyé. Cliquez sur le lien qu'il contient pour activer votre compte.",
+      "reset_email_sent": "Si un compte est associé à cette adresse, un e-mail contenant un lien de réinitialisation vient d'être envoyé.",
+      "password_updated": "Votre mot de passe a été mis à jour. Vous pouvez vous connecter avec votre nouveau mot de passe.",
+      "email_confirmed": "Votre adresse e-mail est confirmée. Vous pouvez vous connecter.",
+      "invalid_or_expired_link": "Ce lien est invalide ou a expiré. Demandez un nouveau lien si nécessaire.",
+      "signed_out": "Vous avez été déconnecté en toute sécurité."
+    },
+    "login": {
+      "eyebrow": "Espace membre",
+      "title": "Connexion",
+      "subtitle": "Accédez à votre veille cybersécurité personnalisée.",
+      "submit": "Se connecter",
+      "submitting": "Connexion…",
+      "forgotLink": "Mot de passe oublié ?",
+      "noAccount": "Pas encore de compte ?",
+      "signupLink": "Créer un compte"
+    },
+    "signup": {
+      "eyebrow": "Créer un compte",
+      "title": "Rejoindre CyberBrief AI",
+      "subtitle": "Un compte gratuit pour suivre les menaces qui comptent pour vous.",
+      "submit": "Créer mon compte",
+      "submitting": "Création du compte…",
+      "hasAccount": "Vous avez déjà un compte ?",
+      "loginLink": "Se connecter",
+      "freeNote": "Offre gratuite, sans carte bancaire. Les offres Pro et Business seront disponibles ultérieurement."
+    },
+    "forgotPassword": {
+      "eyebrow": "Récupération",
+      "title": "Mot de passe oublié",
+      "subtitle": "Indiquez votre adresse e-mail : si un compte y est associé, vous recevrez un lien de réinitialisation.",
+      "submit": "Envoyer le lien",
+      "submitting": "Envoi…",
+      "remembered": "Vous vous souvenez de votre mot de passe ?",
+      "loginLink": "Se connecter"
+    },
+    "resetPassword": {
+      "eyebrow": "Sécurité du compte",
+      "title": "Nouveau mot de passe",
+      "subtitle": "Choisissez un mot de passe robuste pour votre compte.",
+      "submit": "Mettre à jour le mot de passe",
+      "submitting": "Mise à jour…",
+      "accountLabel": "Compte",
+      "invalidTitle": "Lien invalide",
+      "invalidText": "Ce lien de réinitialisation est invalide ou a expiré.",
+      "requestNewLink": "Demander un nouveau lien",
+      "backToLogin": "Retour à la connexion"
+    },
+    "roles": {
+      "visitor": "Visiteur",
+      "free": "Gratuit",
+      "pro": "Pro",
+      "business": "Business",
+      "admin": "Administrateur"
+    }
+  },
+  "dashboard": {
+    "metadataTitle": "Tableau de bord",
+    "eyebrow": "Espace personnel",
+    "title": "Tableau de bord",
+    "greeting": "Bonjour",
+    "defaultName": "membre",
+    "subtitle": "Votre compte est actif. Cette page est un aperçu : le tableau de bord complet sera construit en Phase 8.",
+    "accountTitle": "Compte",
+    "emailLabel": "Adresse e-mail",
+    "roleLabel": "Formule",
+    "memberSinceLabel": "Membre depuis",
+    "sessionTitle": "Session",
+    "sessionText": "Vous êtes connecté avec une session sécurisée Supabase. La déconnexion invalide cette session.",
+    "logout": "Se déconnecter",
+    "comingTitle": "Prochainement",
+    "comingItems": [
+      "Favoris et historique de lecture",
+      "Alertes et préférences",
+      "Abonnement Pro ou Business"
+    ],
+    "homeLink": "Retour à l'accueil"
   },
   "footer": {
     "rights": "Tous droits réservés.",
