@@ -9,7 +9,10 @@
     "skipToContent": "Skip to content",
     "backHome": "Back to home",
     "notFoundTitle": "Page not found",
-    "notFoundText": "The page you requested does not exist or has been moved."
+    "notFoundText": "The page you requested does not exist or has been moved.",
+    "home": "Home",
+    "breadcrumbLabel": "Breadcrumb",
+    "newTab": "(new tab)"
   },
   "navigation": {
     "label": "Main navigation",
@@ -19,10 +22,12 @@
     "news": "News",
     "categories": "Categories",
     "method": "Method",
+    "search": "Search",
     "login": "Log in",
     "signup": "Create account",
     "dashboard": "Dashboard",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "vulnerabilities": "Vulnerabilities"
   },
   "home": {
     "hero": {
@@ -115,7 +120,8 @@
       "emptyTitle": "No articles published yet",
       "emptyText": "The feed will appear as soon as real sources are connected and the first analyses have been reviewed and approved by a human.",
       "flow": ["Source collection", "Analysis and human review", "Publication"],
-      "emptyFootnote": "No demo data is shown in its place."
+      "emptyFootnote": "No demo data is shown in its place.",
+      "viewAll": "All news"
     },
     "categories": {
       "eyebrow": "Covered domains",
@@ -332,5 +338,193 @@
     "languageTitle": "Language",
     "languageNote": "Interface available in French and English.",
     "baseline": "Cyber Intelligence. Simplified."
+  },
+  "news": {
+    "metadataTitle": "News",
+    "eyebrow": "News centre",
+    "title": "Cybersecurity news, analysed and reviewed",
+    "description": "Clear, sourced briefs on the vulnerabilities, threats and incidents that matter. Every publication is reviewed and approved by a human before going live.",
+    "filters": {
+      "searchLabel": "Search",
+      "searchPlaceholder": "Topic, vendor, threat…",
+      "categoryLabel": "Category",
+      "allCategories": "All categories",
+      "criticalityLabel": "Criticality",
+      "allCriticalities": "All criticalities",
+      "submit": "Filter",
+      "reset": "Reset",
+      "label": "News filters",
+      "clear": "Clear search"
+    },
+    "criticality": {
+      "label": "Criticality",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "card": {
+      "readMore": "Read the brief",
+      "featured": "Featured",
+      "premium": "Premium",
+      "originalVersion": "Original version",
+      "sourcePrefix": "Source"
+    },
+    "list": {
+      "resultsOne": "article",
+      "resultsMany": "articles",
+      "emptyTitle": "No articles published yet",
+      "emptyText": "The feed will appear as soon as the first analyses have been reviewed and approved by a human.",
+      "emptyFilteredTitle": "No articles match these criteria",
+      "emptyFilteredText": "Broaden your search or reset the filters to see every publication.",
+      "unavailableTitle": "News temporarily unavailable",
+      "unavailableText": "The content could not be loaded. Please try again shortly.",
+      "loading": "Loading news…",
+      "previous": "Previous",
+      "next": "Next",
+      "paginationLabel": "News pagination",
+      "backToNews": "All news",
+      "pageOf": "Page {page} of {total}"
+    }
+  },
+  "vulnerabilities": {
+    "metadataTitle": "Vulnerabilities",
+    "eyebrow": "Vulnerability centre",
+    "title": "Tracked vulnerabilities",
+    "description": "Records from official sources (NVD, CISA KEV, vendor advisories): severity, CVSS score and exploitation status, with no invented data.",
+    "filters": {
+      "severityLabel": "Severity",
+      "allSeverities": "All",
+      "exploitedLabel": "Exploitation status",
+      "exploitedAll": "All",
+      "exploitedOnly": "Exploited in the wild",
+      "productLabel": "Affected product",
+      "productPlaceholder": "e.g. Apache, Ivanti, Windows…",
+      "submit": "Filter",
+      "reset": "Reset",
+      "label": "Vulnerability filters",
+      "exploitedNo": "Not exploited in the wild"
+    },
+    "severity": {
+      "label": "Severity",
+      "none": "None",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "card": {
+      "exploitedBadge": "Exploited in the wild",
+      "cvssLabel": "CVSS",
+      "viewDetails": "View record",
+      "publishedLabel": "Published on"
+    },
+    "list": {
+      "resultsOne": "vulnerability",
+      "resultsMany": "vulnerabilities",
+      "emptyTitle": "No vulnerabilities published yet",
+      "emptyText": "Vulnerabilities from official sources will appear here once collection is active.",
+      "emptyFilteredTitle": "No vulnerabilities match these filters",
+      "emptyFilteredText": "Adjust or reset the filters to broaden the results.",
+      "unavailableTitle": "Vulnerabilities temporarily unavailable",
+      "unavailableText": "The content could not be loaded. Please try again shortly.",
+      "loading": "Loading vulnerabilities…",
+      "previous": "Previous",
+      "next": "Next",
+      "paginationLabel": "Vulnerability pagination",
+      "backToList": "All vulnerabilities",
+      "pageOf": "Page {page} of {total}"
+    },
+    "detail": {
+      "breadcrumbHome": "Home",
+      "breadcrumbList": "Vulnerabilities",
+      "descriptionTitle": "Description",
+      "affectedProductsTitle": "Affected products",
+      "affectedVersionsTitle": "Affected versions",
+      "remediationTitle": "Remediation",
+      "patchesTitle": "Patches",
+      "referencesTitle": "Official sources",
+      "none": "Not provided",
+      "severityLabel": "Severity",
+      "cvssLabel": "CVSS score",
+      "cvssVectorLabel": "CVSS vector",
+      "exploitedLabel": "Exploited in the wild",
+      "exploitedYes": "Yes",
+      "exploitedNo": "No",
+      "publishedLabel": "Published on",
+      "updatedLabel": "Last updated",
+      "sourceNote": "Data from official sources, without automated interpretation.",
+      "unavailableTitle": "Record temporarily unavailable",
+      "unavailableText": "The content could not be loaded. Please try again shortly.",
+      "loading": "Loading record…",
+      "backToList": "All vulnerabilities"
+    }
+  },
+  "categories": {
+    "metadataTitle": "Categories",
+    "eyebrow": "Covered domains",
+    "title": "Browse by category",
+    "description": "Twelve domains to follow the threats and shifts that matter to your organisation.",
+    "explore": "Explore category",
+    "loading": "Loading categories…",
+    "emptyTitle": "Categories temporarily unavailable",
+    "emptyText": "The category list could not be loaded. Please try again shortly.",
+    "emptyArticlesTitle": "No articles in this category",
+    "emptyArticlesText": "Reviewed publications in this domain will appear here as soon as they are available.",
+    "backToCategories": "All categories",
+    "loadingArticles": "Loading articles…",
+    "listEmptyTitle": "No categories available yet",
+    "listEmptyText": "Coverage domains will appear here as soon as they are published.",
+    "articlesLabel": "Category articles"
+  },
+  "search": {
+    "metadataTitle": "Search",
+    "eyebrow": "Search",
+    "title": "Search the news",
+    "description": "Search published briefs by keyword: topic, vendor, threat or reference.",
+    "inputLabel": "Search terms",
+    "placeholder": "e.g. ransomware, firewall, CVE…",
+    "submit": "Search",
+    "promptTitle": "What are you looking for?",
+    "promptText": "Enter one or more keywords to search published news.",
+    "resultsTitle": "Search results",
+    "noResultsTitle": "No results",
+    "noResultsText": "No published article matches your search. Try broader terms.",
+    "emptyQuery": "Enter search terms.",
+    "clear": "Clear search",
+    "resultsFor": "Results for “{query}”"
+  },
+  "article": {
+    "breadcrumbHome": "Home",
+    "breadcrumbNews": "News",
+    "backToNews": "All news",
+    "publishedOn": "Published on",
+    "readingTimeSuffix": "min read",
+    "sourceLabel": "Source",
+    "originalSource": "Open original source",
+    "originalVersionNotice": "Original version ({language}) — the translation in your language has not been published yet.",
+    "originalLanguages": {
+      "fr": "French",
+      "en": "English"
+    },
+    "summaryTitle": "Summary",
+    "confirmedFactsTitle": "Confirmed facts",
+    "hypothesesTitle": "Hypotheses and points to verify",
+    "technicalAnalysisTitle": "Technical analysis",
+    "impactTitle": "Potential impacts",
+    "audiencesTitle": "Affected audiences",
+    "recommendationsTitle": "Defensive recommendations",
+    "deepAnalysisTitle": "Deep analysis",
+    "deepAnalysisLockedTitle": "Deep analysis is reserved for Pro and Business plans",
+    "deepAnalysisLockedText": "The summary and technical analysis remain available. Deep analysis will unlock with the Pro and Business plans, coming soon.",
+    "glossaryTitle": "Glossary",
+    "referencesTitle": "References",
+    "relatedTitle": "Related reading",
+    "unavailableTitle": "Article temporarily unavailable",
+    "unavailableText": "The content could not be loaded. Please try again shortly.",
+    "loading": "Loading article…",
+    "updatedOn": "Updated on",
+    "imageCreditPrefix": "Credit",
+    "imageAltPrefix": "Article illustration:"
   }
 }

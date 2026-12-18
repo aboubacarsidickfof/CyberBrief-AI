@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { authPath, isProtectedPath } from "@/lib/auth/paths";
+import { canonicalContentPath } from "@/lib/content/paths";
 import { isLocale, LOCALE_COOKIE_NAME, negotiateLocale, type Locale } from "@/lib/i18n/config";
 import { getSupabaseCookieOptions, getSupabasePublicConfig } from "@/lib/supabase/config";
 import type { Database } from "@/types/database";
@@ -33,6 +34,17 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   }
 
   const locale: Locale = firstSegment;
+
+  // Slug de section de mauvaise langue : redirection canonique en conservant
+  // la query string (filtres, recherche, pagination).
+  const canonicalPath = canonicalContentPath(locale, pathname);
+
+  if (canonicalPath) {
+    const url = request.nextUrl.clone();
+    url.pathname = canonicalPath;
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
   const config = getSupabasePublicConfig();
 

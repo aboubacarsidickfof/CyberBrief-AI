@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { HeaderAuth, type HeaderAuthLabels } from "@/components/auth/header-auth";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader, type NavItem } from "@/components/layout/site-header";
+import { categoriesPath, newsPath, searchPath, vulnerabilitiesPath } from "@/lib/content/paths";
 import { isLocale, localeOpenGraph, locales, localizedPath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getSiteUrl, siteConfig } from "@/lib/site";
@@ -88,8 +89,10 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
 
   const navItems: NavItem[] = [
     { href: localizedPath(locale, "/#plateforme"), label: dict.navigation.platform },
-    { href: localizedPath(locale, "/#actualites"), label: dict.navigation.news },
-    { href: localizedPath(locale, "/#categories"), label: dict.navigation.categories },
+    { href: newsPath(locale), label: dict.navigation.news },
+    { href: categoriesPath(locale), label: dict.navigation.categories },
+    { href: vulnerabilitiesPath(locale), label: dict.navigation.vulnerabilities },
+    { href: searchPath(locale), label: dict.navigation.search },
     { href: localizedPath(locale, "/#methode"), label: dict.navigation.method },
   ];
 

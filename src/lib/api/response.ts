@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+
+/**
+ * Réponses JSON de l'API `/api/v1`.
+ *
+ * Enveloppe d'erreur : `{ error: { code, message, details? } }` (voir API.md).
+ * `Cache-Control: no-store` par défaut : les réponses peuvent dépendre de la
+ * session (visibilité Premium selon le rôle) et ne doivent jamais être mises
+ * en cache par un intermédiaire.
+ */
+
+export const API_CACHE_CONTROL = "no-store";
+
+export function apiJson(body: unknown, status = 200, headers?: HeadersInit): NextResponse {
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("Cache-Control", API_CACHE_CONTROL);
+  return NextResponse.json(body, { status, headers: responseHeaders });
+}
+
+export type ApiErrorDetail = { path: string; message: string };
+
+export function apiError(
+  status: number,
+  code: string,
+  message: string,
+  details?: unknown,
+): NextResponse {
+  return apiJson(
+    {
+      error: {
+        code,
+        message,
+        ...(details !== undefined ? { details } : {}),
+      },
+    },
+    status,
+  );
+}
+
+/** `400 validation_error` : paramètres de requête invalides (détail par champ). */
+export function apiValidationError(details: ApiErrorDetail[]): NextResponse {
+  return apiError(400, "validation_error", "Invalid request parameters.", details);
+}
+
+/** `404 not_found` : ressource absente ou non publiée. */
+export function apiNotFound(message = "The requested resource was not found."): NextResponse {
+  return apiError(404, "not_found", message);
+}
+
+/** `503 service_unavailable` : configuration ou base indisponible (détail non divulgué). */
+export function apiServiceUnavailable(): NextResponse {
+  return apiError(503, "service_unavailable", "The content service is temporarily unavailable.");
+}

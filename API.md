@@ -2,28 +2,29 @@
 
 API JSON versionnée sous `/api/v1`, destinée à n8n, aux intégrations et à la future application mobile (React Native / Expo). L'interface web utilise principalement les Server Components et Server Actions ; l'API est réservée aux flux externes.
 
-> **Statut : un seul endpoint JSON est implémenté (Phases 1–3) : `GET /api/v1/health`.** La Phase 3 n'a ajouté aucun endpoint `/api/v1` : l'authentification passe par des Server Actions et le callback de navigation `/{locale}/auth/callback` (voir [ARCHITECTURE.md](ARCHITECTURE.md) § 5). Les autres endpoints ci-dessous sont planifiés et documentés à titre de contrat cible.
+> **Statut : Phases 1 à 4 livrées.** Sont implémentés `GET /api/v1/health` et les endpoints publics de lecture du centre de contenu (`/api/v1/articles`, `/api/v1/articles/:slug`, `/api/v1/categories`, `/api/v1/vulnerabilities`, `/api/v1/vulnerabilities/:cveId`). Les autres endpoints ci-dessous sont planifiés et documentés à titre de contrat cible.
 
 ---
 
 ## 1. Conventions
 
-| Sujet                                 | Convention                                                                                                                                      |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Préfixe                               | `/api/v1` (versionnement par URL)                                                                                                               |
-| Format                                | JSON UTF-8 (`Content-Type: application/json`)                                                                                                   |
-| Dates                                 | ISO 8601 UTC (`2026-12-16T22:46:00.930Z`)                                                                                                       |
-| Authentification utilisateur / mobile | `Authorization: Bearer <access_token>` (JWT Supabase), vérifié côté serveur                                                                     |
-| Authentification machine (n8n)        | En-têtes `X-CyberBrief-Timestamp` + `X-CyberBrief-Signature` (HMAC SHA-256 du corps brut et de l'horodatage), tolérance anti-rejeu de 5 minutes |
-| Erreurs                               | `{ "error": { "code": "…", "message": "…", "details": … } }`                                                                                    |
-| Rate limiting                         | Par IP / par jeton sur les routes exposées (Phase 11)                                                                                           |
-| Cache                                 | `Cache-Control: no-store` par défaut pour les réponses personnalisées                                                                           |
+| Sujet                                 | Convention                                                                                                                                                                                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Préfixe                               | `/api/v1` (versionnement par URL)                                                                                                                                                                                                                                              |
+| Format                                | JSON UTF-8 (`Content-Type: application/json`)                                                                                                                                                                                                                                  |
+| Dates                                 | ISO 8601 UTC (`2026-12-16T22:46:00.930Z`)                                                                                                                                                                                                                                      |
+| Authentification utilisateur / mobile | Lecture publique sans jeton. Pour les rôles Pro/Business/Admin, la session Supabase (cookies) est lue côté serveur afin de débloquer l'analyse approfondie et la visibilité Premium. Le flux `Authorization: Bearer <access_token>` reste planifié pour le futur client mobile |
+| Authentification machine (n8n)        | En-têtes `X-CyberBrief-Timestamp` + `X-CyberBrief-Signature` (HMAC SHA-256 du corps brut et de l'horodatage), tolérance anti-rejeu de 5 minutes (Phase 6)                                                                                                                      |
+| Enveloppe de succès                   | Liste : `{ "data": [...], "pagination": { "page", "limit", "total", "totalPages" }, "meta"?: { … } }` — Détail / catégories : `{ "data": …, "meta"?: { … } }`                                                                                                                  |
+| Erreurs                               | `{ "error": { "code": "…", "message": "…", "details"?: … } }`                                                                                                                                                                                                                  |
+| Rate limiting                         | Par IP / par jeton sur les routes exposées (Phase 11)                                                                                                                                                                                                                          |
+| Cache                                 | `Cache-Control: no-store` sur toutes les réponses `/api/v1` (les réponses peuvent dépendre de la session)                                                                                                                                                                      |
 
-Codes d'erreur prévus : `400 validation_error`, `401 unauthorized`, `403 forbidden`, `404 not_found`, `409 duplicate`, `413 payload_too_large`, `429 rate_limited`, `500 internal_error`.
+Codes d'erreur utilisés : `400 validation_error`, `404 not_found`, `503 service_unavailable`. Codes prévus pour les phases suivantes : `401 unauthorized`, `403 forbidden`, `409 duplicate`, `413 payload_too_large`, `429 rate_limited`, `500 internal_error`.
 
 ---
 
-## 2. Endpoint implémenté
+## 2. Endpoints implémentés
 
 ### `GET /api/v1/health`
 
@@ -35,24 +36,118 @@ Sonde de disponibilité, sans authentification, exécutée à chaque requête (`
 {
   "status": "ok",
   "service": "CyberBrief AI",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "timestamp": "2026-12-16T22:46:00.930Z"
 }
 ```
 
----
+### `GET /api/v1/articles`
+
+Liste paginée des **articles publiés** (`status = 'published'`), localisés dans la langue demandée. Les lignes sont filtrées par la RLS selon la session courante (un article Premium n'est visible que pour les rôles autorisés). La recherche `q` combine le plein texte `search_vector` et les correspondances dans les traductions publiées (titre et résumé) de la locale demandée.
+
+| Paramètre     | Type / valeurs                                    | Défaut   | Règles                                                              |
+| ------------- | ------------------------------------------------- | -------- | ------------------------------------------------------------------- |
+| `locale`      | `fr` \| `en`                                      | `fr`     | —                                                                   |
+| `category`    | slug de catégorie (`^[a-z0-9]+(?:-[a-z0-9]+)*$`)  | —        | 400 `validation_error` si invalide                                  |
+| `criticality` | `low` \| `medium` \| `high` \| `critical`         | —        | —                                                                   |
+| `q`           | texte                                             | —        | 120 caractères maximum, normalisé (espaces/contrôles)               |
+| `sort`        | `recent` \| `oldest`                              | `recent` | tri sur `published_at` puis `id`                                    |
+| `from` / `to` | date ISO `YYYY-MM-DD` ou datetime ISO avec fuseau | —        | date seule interprétée en UTC (début / fin de journée), `from ≤ to` |
+| `page`        | entier                                            | `1`      | 1 à 10000                                                           |
+| `limit`       | entier                                            | `20`     | 1 à 50                                                              |
+
+**Réponse `200 OK`**
+
+```json
+{
+  "data": [
+    {
+      "id": "…",
+      "slug": "…",
+      "path": "/fr/actualites/…",
+      "title": "…",
+      "summary": "…",
+      "criticality": "high",
+      "isFeatured": false,
+      "isPremium": false,
+      "originalLocale": "fr",
+      "contentLocale": "fr",
+      "isFallback": false,
+      "imageUrl": null,
+      "source": { "name": "…", "url": "https://…" },
+      "categories": [{ "slug": "…", "name": "…", "icon": "…" }],
+      "publishedAt": "2026-12-16T08:00:00+00:00"
+    }
+  ],
+  "pagination": { "page": 1, "limit": 20, "total": 1, "totalPages": 1 },
+  "meta": { "locale": "fr" }
+}
+```
+
+### `GET /api/v1/articles/:slug`
+
+Fiche complète d'un article publié dans la langue demandée (`?locale=fr|en`, défaut `fr`). Si la traduction publiée n'existe pas, l'article original est renvoyé avec `isFallback: true` et `contentLocale` égal à la langue originale. `availableLocales` liste les langues disponibles (langue originale + traductions publiées). `contentLocale` vaut toujours `fr` ou `en` et le contenu localisé est prioritaire pour l'affichage.
+
+L'analyse approfondie (`deepAnalysis`) n'est renvoyée que pour les rôles **Pro, Business et Admin** (session Supabase lue côté serveur) ; pour les autres, `deepAnalysis` vaut `null` et `deepAnalysisLocked` vaut `true` lorsqu'une analyse existe. Les champs internes (`validated_by`, `search_vector`, etc.) ne sont jamais exposés.
+
+**Réponse `200 OK`** : `{ "data": { …mêmes champs que la liste…, "technicalAnalysis", "deepAnalysis", "deepAnalysisLocked", "confirmedFacts", "hypotheses", "potentialImpacts", "affectedAudiences", "defensiveRecommendations", "glossary", "references", "readingMinutes", "publishedAt", "updatedAt", "imageCredit", "availableLocales" }, "meta": { "locale": "fr" } }`.
+
+- `404 not_found` : slug invalide, article inexistant, non publié ou masqué par la RLS.
+- `400 validation_error` : `locale` invalide.
+- `503 service_unavailable` : base indisponible.
+
+### `GET /api/v1/categories`
+
+Catégories éditoriales actives (`is_active = true`), triées par `sort_order`, traduites dans la langue demandée (`?locale=fr|en`, défaut `fr`). Pas de pagination.
+
+**Réponse `200 OK`**
+
+```json
+{
+  "data": [
+    {
+      "slug": "vulnerabilities",
+      "name": "Vulnérabilités",
+      "icon": "Bug",
+      "color": null,
+      "description": "…"
+    }
+  ],
+  "meta": { "locale": "fr" }
+}
+```
+
+### `GET /api/v1/vulnerabilities`
+
+Liste paginée des vulnérabilités enregistrées dans `public.vulnerabilities` (lecture publique via la RLS, écriture réservée aux administrateurs).
+
+| Paramètre           | Type / valeurs                                      | Défaut   | Règles                                                               |
+| ------------------- | --------------------------------------------------- | -------- | -------------------------------------------------------------------- |
+| `severity`          | `none` \| `low` \| `medium` \| `high` \| `critical` | —        | —                                                                    |
+| `exploited_in_wild` | `true` \| `false`                                   | —        | —                                                                    |
+| `product`           | texte                                               | —        | 80 caractères maximum, recherche plein texte sur `affected_products` |
+| `sort`              | `recent` \| `oldest`                                | `recent` | tri sur `published_at` puis `cve_id`                                 |
+| `from` / `to`       | date ISO ou datetime ISO avec fuseau                | —        | même règles que `/api/v1/articles`                                   |
+| `page`              | entier                                              | `1`      | 1 à 10000                                                            |
+| `limit`             | entier                                              | `20`     | 1 à 50                                                               |
+
+**Réponse `200 OK`** : `{ "data": [ { "cveId", "title", "description", "cvssScore", "severity", "exploitedInWild", "publishedAt", "lastModifiedAt" } ], "pagination": { "page", "limit", "total", "totalPages" } }`.
+
+### `GET /api/v1/vulnerabilities/:cveId`
+
+Fiche complète d'une vulnérabilité enregistrée. L'identifiant CVE est normalisé en majuscules ; un format invalide ou une CVE absente renvoie `404 not_found`.
+
+**Réponse `200 OK`** : `{ "data": { …résumé…, "cvssVector", "affectedProducts", "affectedVersions", "remediation", "patches", "officialSources", "updatedAt" } }` où `patches` et `officialSources` sont des listes `{ "label", "url" }`.
+
+### Erreurs communes
+
+Toutes les réponses d'erreur suivent `{ "error": { "code", "message", "details"? } }` avec `Cache-Control: no-store` :
+
+- `400 validation_error` : paramètre invalide, avec `details: [{ "path", "message" }]` ;
+- `404 not_found` : slug invalide, article inexistant, non publié ou masqué par la RLS (pour les vulnérabilités : CVE invalide ou absente).
+- `503 service_unavailable` : configuration Supabase absente ou base momentanément indisponible (détail interne non divulgué).
 
 ## 3. Endpoints planifiés (contrat cible)
-
-### Public / lecture (Phase 4 — tables et RLS déjà en place)
-
-| Méthode | Route                            | Description                                                                                                        | Accès                                                                 |
-| ------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| `GET`   | `/api/v1/articles`               | Liste paginée : `?locale=fr&category=ransomwares&criticality=critical&from=…&to=…&q=…&sort=recent&page=1&limit=20` | Articles `published` uniquement ; résumés selon le plan               |
-| `GET`   | `/api/v1/articles/:slug`         | Article localisé + traductions disponibles                                                                         | `published` uniquement ; analyses approfondies réservées Pro/Business |
-| `GET`   | `/api/v1/categories`             | Catégories actives et traduites                                                                                    | Public                                                                |
-| `GET`   | `/api/v1/vulnerabilities`        | Liste filtrable (`severity`, `exploited_in_wild`, `product`, `from`, `to`)                                         | Public                                                                |
-| `GET`   | `/api/v1/vulnerabilities/:cveId` | Fiche CVE (NVD, CISA, éditeur)                                                                                     | Public                                                                |
 
 ### Authentification (implémentée hors `/api/v1` en Phase 3)
 
@@ -114,4 +209,7 @@ Corps d'ingestion (indicatif) :
 - Toute entrée est validée par Zod ; les tailles de corps sont limitées.
 - Les réponses ne contiennent jamais de secret, de champ interne (`validated_by`, `admin_logs`) ni de contenu non publié.
 - Les erreurs internes sont journalisées côté serveur et renvoyées génériquement au client.
-- `/api/v1/health` est le seul endpoint actif et ne divulgue aucune donnée sensible.
+- `/api/v1/health` et les cinq endpoints de lecture publique sont actifs ; ils ne divulguent aucune donnée sensible (ni clé, ni colonne interne, ni contenu non publié). Toutes les réponses portent `Cache-Control: no-store`.
+- Les requêtes de contenu filtrent explicitement `status = 'published'` en plus de la RLS ; les articles Premium et l'analyse approfondie restent contrôlés par la RLS et le rôle serveur.
+- Les paramètres d'URL de l'API sont validés strictement par Zod (`src/lib/validation/content.ts`) avant toute requête base ; les valeurs invalides renvoient `400 validation_error` sans atteindre PostgreSQL.
+- Les erreurs de requête sont journalisées côté serveur (code uniquement) et renvoyées génériquement (`503 service_unavailable`).

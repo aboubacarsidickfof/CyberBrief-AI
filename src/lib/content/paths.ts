@@ -1,0 +1,197 @@
+import { authPath, authRoutes, type AuthRouteKey } from "@/lib/auth/paths";
+import { isLocale, localizedPath, type Locale } from "@/lib/i18n/config";
+
+/**
+ * Routes publiques du centre de contenu, déclinées par langue.
+ *
+ * Les slugs sont localisés (FR / EN) ; les slugs de mauvaise langue sont
+ * redirigés vers le slug canonique de la langue courante par les pages.
+ * Ce module est pur (utilisable côté serveur, proxy et composants clients).
+ */
+export const contentRoutes = {
+  news: { fr: "/actualites", en: "/news" },
+  categories: { fr: "/categories", en: "/categories" },
+  search: { fr: "/recherche", en: "/search" },
+  vulnerabilities: { fr: "/vulnerabilites", en: "/vulnerabilities" },
+} as const;
+
+export type ContentRouteKey = keyof typeof contentRoutes;
+
+/** Chemin d'une section publique dans la langue demandée (ex. `/fr/actualites`). */
+export function contentPath(locale: Locale, key: ContentRouteKey): string {
+  return localizedPath(locale, contentRoutes[key][locale]);
+}
+
+export function newsPath(locale: Locale): string {
+  return contentPath(locale, "news");
+}
+
+export function categoriesPath(locale: Locale): string {
+  return contentPath(locale, "categories");
+}
+
+export function searchPath(locale: Locale): string {
+  return contentPath(locale, "search");
+}
+
+export function vulnerabilitiesPath(locale: Locale): string {
+  return contentPath(locale, "vulnerabilities");
+}
+
+/** Fiche article : `/fr/actualites/<slug>` ou `/en/news/<slug>`. */
+export function articlePath(locale: Locale, slug: string): string {
+  return `${newsPath(locale)}/${encodeURIComponent(slug)}`;
+}
+
+/** Page catégorie : `/fr/categories/<slug>` ou `/en/categories/<slug>`. */
+export function categoryPath(locale: Locale, slug: string): string {
+  return `${categoriesPath(locale)}/${encodeURIComponent(slug)}`;
+}
+
+/** URL d'une page catégorie avec pagination (`?page=…`). */
+export function categoryListHref(locale: Locale, slug: string, page?: number): string {
+  return appendQuery(categoryPath(locale, slug), {
+    page: page && page > 1 ? page : undefined,
+  });
+}
+
+/** Fiche vulnérabilité : `/fr/vulnerabilites/CVE-…` ou `/en/vulnerabilities/CVE-…`. */
+export function vulnerabilityPath(locale: Locale, cveId: string): string {
+  return `${vulnerabilitiesPath(locale)}/${encodeURIComponent(cveId)}`;
+}
+
+export type ArticleListHrefFilters = {
+  q?: string;
+  category?: string;
+  criticality?: string;
+  page?: number;
+};
+
+/** URL de la liste d'actualités avec filtres et pagination (paramètres omis si vides). */
+export function newsListHref(locale: Locale, filters: ArticleListHrefFilters = {}): string {
+  return appendQuery(newsPath(locale), {
+    q: filters.q,
+    category: filters.category,
+    criticality: filters.criticality,
+    page: filters.page && filters.page > 1 ? filters.page : undefined,
+  });
+}
+
+export type VulnerabilityListHrefFilters = {
+  severity?: string;
+  exploited?: "true" | "false";
+  product?: string;
+  page?: number;
+};
+
+/** URL de la liste de vulnérabilités avec filtres et pagination. */
+export function vulnerabilitiesListHref(
+  locale: Locale,
+  filters: VulnerabilityListHrefFilters = {},
+): string {
+  return appendQuery(vulnerabilitiesPath(locale), {
+    severity: filters.severity,
+    exploited: filters.exploited,
+    product: filters.product,
+    page: filters.page && filters.page > 1 ? filters.page : undefined,
+  });
+}
+
+/** URL de recherche (`?q=…&page=…`). */
+export function searchHref(locale: Locale, filters: { q?: string; page?: number } = {}): string {
+  return appendQuery(searchPath(locale), {
+    q: filters.q,
+    page: filters.page && filters.page > 1 ? filters.page : undefined,
+  });
+}
+
+function appendQuery(base: string, values: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined || value === "") {
+      continue;
+    }
+
+    params.set(key, String(value));
+  }
+
+  const query = params.toString();
+  return query ? `${base}?${query}` : base;
+}
+
+/**
+ * Retourne le chemin canonique d'une route de contenu lorsque le slug de
+ * section n'est pas celui de la langue courante (ex. `/fr/news` → `/fr/actualites`),
+ * ou `null` si le chemin est déjà canonique ou hors du centre de contenu.
+ * Utilisé par le proxy pour rediriger tôt en conservant les paramètres de requête.
+ */
+export function canonicalContentPath(locale: Locale, pathname: string): string | null {
+  const segments = pathname.split("/").filter(Boolean);
+
+  if (segments.length < 2 || segments[0] !== locale) {
+    return null;
+  }
+
+  const section = segments[1];
+  const tail = segments.slice(2);
+  let canonicalSection: string | null = null;
+
+  for (const key of Object.keys(contentRoutes) as ContentRouteKey[]) {
+    const route = contentRoutes[key];
+    const candidates = [route.fr.slice(1), route.en.slice(1)];
+
+    if (section && candidates.includes(section)) {
+      canonicalSection = route[locale].slice(1);
+      break;
+    }
+  }
+
+  if (!canonicalSection) {
+    return null;
+  }
+
+  const canonical = `/${locale}/${[canonicalSection, ...tail].join("/")}`;
+  return canonical === pathname ? null : canonical;
+}
+
+/**
+ * (actualités, article, catégorie, recherche, vulnérabilité, authentification).
+ * Utilisé par le sélecteur de langue de l'en-tête ; retourne l'accueil de la
+ * langue cible pour toute route inconnue.
+ */
+export function switchLocalePath(pathname: string, target: Locale): string {
+  const segments = pathname.split("/").filter(Boolean);
+  const rawLocale = segments[0];
+
+  if (!rawLocale || !isLocale(rawLocale) || segments.length < 2) {
+    return localizedPath(target);
+  }
+
+  const section = segments[1] ?? "";
+  const tail = segments.slice(2);
+
+  if (section === "actualites" || section === "news") {
+    return tail[0] ? articlePath(target, tail[0]) : newsPath(target);
+  }
+
+  if (section === "categories") {
+    return tail[0] ? categoryPath(target, tail[0]) : categoriesPath(target);
+  }
+
+  if (section === "recherche" || section === "search") {
+    return searchPath(target);
+  }
+
+  if (section === "vulnerabilites" || section === "vulnerabilities") {
+    return tail[0] ? vulnerabilityPath(target, tail[0]) : vulnerabilitiesPath(target);
+  }
+
+  for (const key of Object.keys(authRoutes) as AuthRouteKey[]) {
+    if (section === authRoutes[key][rawLocale].slice(1)) {
+      return authPath(target, key);
+    }
+  }
+
+  return localizedPath(target);
+}

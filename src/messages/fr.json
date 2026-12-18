@@ -9,7 +9,10 @@
     "skipToContent": "Aller au contenu",
     "backHome": "Retour à l'accueil",
     "notFoundTitle": "Page introuvable",
-    "notFoundText": "La page demandée n'existe pas ou a été déplacée."
+    "notFoundText": "La page demandée n'existe pas ou a été déplacée.",
+    "home": "Accueil",
+    "breadcrumbLabel": "Fil d'Ariane",
+    "newTab": "(nouvel onglet)"
   },
   "navigation": {
     "label": "Navigation principale",
@@ -19,10 +22,12 @@
     "news": "Actualités",
     "categories": "Catégories",
     "method": "Méthode",
+    "search": "Recherche",
     "login": "Connexion",
     "signup": "Créer un compte",
     "dashboard": "Tableau de bord",
-    "logout": "Se déconnecter"
+    "logout": "Se déconnecter",
+    "vulnerabilities": "Vulnérabilités"
   },
   "home": {
     "hero": {
@@ -115,7 +120,8 @@
       "emptyTitle": "Aucune actualité publiée pour le moment",
       "emptyText": "Le flux s'affichera dès que les sources réelles seront connectées et que les premières analyses auront été relues et validées par un humain.",
       "flow": ["Collecte des sources", "Analyse et revue humaine", "Publication"],
-      "emptyFootnote": "Aucune donnée de démonstration n'est affichée à la place."
+      "emptyFootnote": "Aucune donnée de démonstration n'est affichée à la place.",
+      "viewAll": "Toutes les actualités"
     },
     "categories": {
       "eyebrow": "Domaines couverts",
@@ -332,5 +338,193 @@
     "languageTitle": "Langue",
     "languageNote": "Interface disponible en français et en anglais.",
     "baseline": "Cyber Intelligence. Simplified."
+  },
+  "news": {
+    "metadataTitle": "Actualités",
+    "eyebrow": "Centre d'actualités",
+    "title": "L'actualité cybersécurité, analysée et validée",
+    "description": "Des briefs clairs et sourcés sur les vulnérabilités, les menaces et les incidents qui comptent. Chaque publication est relue et validée par un humain avant sa mise en ligne.",
+    "filters": {
+      "searchLabel": "Recherche",
+      "searchPlaceholder": "Sujet, éditeur, menace…",
+      "categoryLabel": "Catégorie",
+      "allCategories": "Toutes les catégories",
+      "criticalityLabel": "Criticité",
+      "allCriticalities": "Toutes les criticités",
+      "submit": "Filtrer",
+      "reset": "Réinitialiser",
+      "label": "Filtres des actualités",
+      "clear": "Effacer la recherche"
+    },
+    "criticality": {
+      "label": "Criticité",
+      "low": "Faible",
+      "medium": "Moyenne",
+      "high": "Élevée",
+      "critical": "Critique"
+    },
+    "card": {
+      "readMore": "Lire le brief",
+      "featured": "À la une",
+      "premium": "Premium",
+      "originalVersion": "Version originale",
+      "sourcePrefix": "Source"
+    },
+    "list": {
+      "resultsOne": "article",
+      "resultsMany": "articles",
+      "emptyTitle": "Aucune actualité publiée pour le moment",
+      "emptyText": "Le flux s'affichera dès que les premières analyses auront été relues et validées par un humain.",
+      "emptyFilteredTitle": "Aucun article ne correspond à ces critères",
+      "emptyFilteredText": "Élargissez votre recherche ou réinitialisez les filtres pour voir toutes les publications.",
+      "unavailableTitle": "Actualités momentanément indisponibles",
+      "unavailableText": "Le contenu n'a pas pu être chargé. Réessayez dans quelques instants.",
+      "loading": "Chargement des actualités…",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "paginationLabel": "Pagination des actualités",
+      "backToNews": "Toutes les actualités",
+      "pageOf": "Page {page} sur {total}"
+    }
+  },
+  "vulnerabilities": {
+    "metadataTitle": "Vulnérabilités",
+    "eyebrow": "Centre de vulnérabilités",
+    "title": "Vulnérabilités suivies",
+    "description": "Fiches issues de sources officielles (NVD, CISA KEV, avis éditeurs) : sévérité, score CVSS et statut d'exploitation, sans donnée inventée.",
+    "filters": {
+      "severityLabel": "Sévérité",
+      "allSeverities": "Toutes",
+      "exploitedLabel": "Exploitation active",
+      "exploitedAll": "Toutes",
+      "exploitedOnly": "Exploitées dans la nature",
+      "productLabel": "Produit concerné",
+      "productPlaceholder": "Ex. Apache, Ivanti, Windows…",
+      "submit": "Filtrer",
+      "reset": "Réinitialiser",
+      "label": "Filtres des vulnérabilités",
+      "exploitedNo": "Non exploitées dans la nature"
+    },
+    "severity": {
+      "label": "Sévérité",
+      "none": "Aucune",
+      "low": "Faible",
+      "medium": "Moyenne",
+      "high": "Élevée",
+      "critical": "Critique"
+    },
+    "card": {
+      "exploitedBadge": "Exploitée dans la nature",
+      "cvssLabel": "CVSS",
+      "viewDetails": "Voir la fiche",
+      "publishedLabel": "Publiée le"
+    },
+    "list": {
+      "resultsOne": "vulnérabilité",
+      "resultsMany": "vulnérabilités",
+      "emptyTitle": "Aucune vulnérabilité publiée pour le moment",
+      "emptyText": "Les vulnérabilités issues des sources officielles apparaîtront ici dès que la collecte sera active.",
+      "emptyFilteredTitle": "Aucune vulnérabilité ne correspond à ces filtres",
+      "emptyFilteredText": "Modifiez ou réinitialisez les filtres pour élargir les résultats.",
+      "unavailableTitle": "Vulnérabilités momentanément indisponibles",
+      "unavailableText": "Le contenu n'a pas pu être chargé. Réessayez dans quelques instants.",
+      "loading": "Chargement des vulnérabilités…",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "paginationLabel": "Pagination des vulnérabilités",
+      "backToList": "Toutes les vulnérabilités",
+      "pageOf": "Page {page} sur {total}"
+    },
+    "detail": {
+      "breadcrumbHome": "Accueil",
+      "breadcrumbList": "Vulnérabilités",
+      "descriptionTitle": "Description",
+      "affectedProductsTitle": "Produits concernés",
+      "affectedVersionsTitle": "Versions concernées",
+      "remediationTitle": "Remédiation",
+      "patchesTitle": "Correctifs",
+      "referencesTitle": "Sources officielles",
+      "none": "Non communiqué",
+      "severityLabel": "Sévérité",
+      "cvssLabel": "Score CVSS",
+      "cvssVectorLabel": "Vecteur CVSS",
+      "exploitedLabel": "Exploitée dans la nature",
+      "exploitedYes": "Oui",
+      "exploitedNo": "Non",
+      "publishedLabel": "Publiée le",
+      "updatedLabel": "Mise à jour le",
+      "sourceNote": "Données issues de sources officielles, sans interprétation automatique.",
+      "unavailableTitle": "Fiche momentanément indisponible",
+      "unavailableText": "Le contenu n'a pas pu être chargé. Réessayez dans quelques instants.",
+      "loading": "Chargement de la fiche…",
+      "backToList": "Toutes les vulnérabilités"
+    }
+  },
+  "categories": {
+    "metadataTitle": "Catégories",
+    "eyebrow": "Domaines couverts",
+    "title": "Explorer par catégorie",
+    "description": "Douze domaines pour suivre les menaces et les évolutions qui concernent votre organisation.",
+    "explore": "Explorer la catégorie",
+    "loading": "Chargement des catégories…",
+    "emptyTitle": "Catégories momentanément indisponibles",
+    "emptyText": "La liste des catégories n'a pas pu être chargée. Réessayez dans quelques instants.",
+    "emptyArticlesTitle": "Aucun article dans cette catégorie",
+    "emptyArticlesText": "Les publications validées dans ce domaine apparaîtront ici dès qu'elles seront disponibles.",
+    "backToCategories": "Toutes les catégories",
+    "loadingArticles": "Chargement des articles…",
+    "listEmptyTitle": "Aucune catégorie disponible pour le moment",
+    "listEmptyText": "Les domaines de veille seront affichés dès qu'ils seront publiés.",
+    "articlesLabel": "Articles de la catégorie"
+  },
+  "search": {
+    "metadataTitle": "Recherche",
+    "eyebrow": "Recherche",
+    "title": "Rechercher dans les actualités",
+    "description": "Interrogez les briefs publiés par mots-clés : sujet, éditeur, menace ou référence.",
+    "inputLabel": "Termes de recherche",
+    "placeholder": "Ex. ransomware, pare-feu, CVE…",
+    "submit": "Rechercher",
+    "promptTitle": "Que cherchez-vous ?",
+    "promptText": "Saisissez un ou plusieurs mots-clés pour interroger les actualités publiées.",
+    "resultsTitle": "Résultats de recherche",
+    "noResultsTitle": "Aucun résultat",
+    "noResultsText": "Aucun article publié ne correspond à votre recherche. Essayez des termes plus généraux.",
+    "emptyQuery": "Saisissez des termes de recherche.",
+    "clear": "Effacer la recherche",
+    "resultsFor": "Résultats pour « {query} »"
+  },
+  "article": {
+    "breadcrumbHome": "Accueil",
+    "breadcrumbNews": "Actualités",
+    "backToNews": "Toutes les actualités",
+    "publishedOn": "Publié le",
+    "readingTimeSuffix": "min de lecture",
+    "sourceLabel": "Source",
+    "originalSource": "Consulter la source originale",
+    "originalVersionNotice": "Version originale ({language}) — la traduction dans votre langue n'est pas encore publiée.",
+    "originalLanguages": {
+      "fr": "français",
+      "en": "anglais"
+    },
+    "summaryTitle": "Résumé",
+    "confirmedFactsTitle": "Faits confirmés",
+    "hypothesesTitle": "Hypothèses et points à confirmer",
+    "technicalAnalysisTitle": "Analyse technique",
+    "impactTitle": "Impacts potentiels",
+    "audiencesTitle": "Publics concernés",
+    "recommendationsTitle": "Recommandations défensives",
+    "deepAnalysisTitle": "Analyse approfondie",
+    "deepAnalysisLockedTitle": "Analyse approfondie réservée aux offres Pro et Business",
+    "deepAnalysisLockedText": "Le résumé et l'analyse technique restent accessibles. L'analyse approfondie sera débloquée avec les offres Pro et Business, disponibles prochainement.",
+    "glossaryTitle": "Glossaire",
+    "referencesTitle": "Références",
+    "relatedTitle": "À lire également",
+    "unavailableTitle": "Article momentanément indisponible",
+    "unavailableText": "Le contenu n'a pas pu être chargé. Réessayez dans quelques instants.",
+    "loading": "Chargement de l'article…",
+    "updatedOn": "Mis à jour le",
+    "imageCreditPrefix": "Crédit",
+    "imageAltPrefix": "Illustration de l'article :"
   }
 }

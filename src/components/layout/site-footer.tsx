@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Wordmark } from "@/components/brand/wordmark";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { categoriesPath, newsPath, searchPath, vulnerabilitiesPath } from "@/lib/content/paths";
 import { localizedPath, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 
@@ -14,8 +15,10 @@ type SiteFooterProps = {
 export function SiteFooter({ locale, dict }: SiteFooterProps) {
   const exploreLinks = [
     { href: localizedPath(locale, "/#plateforme"), label: dict.navigation.platform },
-    { href: localizedPath(locale, "/#actualites"), label: dict.navigation.news },
-    { href: localizedPath(locale, "/#categories"), label: dict.navigation.categories },
+    { href: newsPath(locale), label: dict.navigation.news },
+    { href: categoriesPath(locale), label: dict.navigation.categories },
+    { href: vulnerabilitiesPath(locale), label: dict.navigation.vulnerabilities },
+    { href: searchPath(locale), label: dict.navigation.search },
     { href: localizedPath(locale, "/#methode"), label: dict.navigation.method },
   ];
 

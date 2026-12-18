@@ -4,6 +4,51 @@ Toutes les modifications notables de CyberBrief AI sont documentées dans ce fic
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.4.0] — 2026-12-17 — Phase 4 : centre de contenu localisé et API publique
+
+### Ajouté
+
+- **Pages publiques localisées FR/EN** (`src/app/[locale]/*`, vues partagées dans `src/components/content/*`) :
+  - actualités `/fr/actualites` et `/en/news` (liste paginée, filtres catégorie, criticité, période, tri) et fiche article `/fr/actualites/:slug` / `/en/news/:slug` (contenu localisé ou repli sur l'original signalé, faits confirmés, hypothèses, impacts, publics concernés, recommandations défensives, glossaire, références, articles associés, analyse approfondie verrouillée hors rôles Pro/Business/Admin) ;
+  - recherche `/fr/recherche` et `/en/search` (`?q=`, plein texte + traductions publiées, `noindex`) ;
+  - catégories `/fr/categories` et `/en/categories`, fiche catégorie `/fr/categories/:slug` et `/en/categories/:slug` ;
+  - vulnérabilités `/fr/vulnerabilites` et `/en/vulnerabilities` (filtres sévérité, exploitation active, produit, période, tri) et fiche CVE `/fr/vulnerabilites/:cveId` / `/en/vulnerabilities/:cveId` (CVSS, vecteur, produits/versions, remédiation, correctifs, sources officielles).
+  - Formulaires de filtres GET natifs, pagination, squelettes de chargement, états vides honnêtes et panneaux d'indisponibilité ; aucune donnée fictive.
+- **Redirections canoniques** : `canonicalContentPath()` dans `src/lib/content/paths.ts` et branchement dans `src/proxy.ts` ; les slugs de mauvaise langue (`/fr/news` → `/fr/actualites`, `/en/actualites` → `/en/news`, `/en/recherche` → `/en/search`, `/fr/vulnerabilities` → `/fr/vulnerabilites`, y compris sous-chemins) redirigent en 307 vers le slug canonique en conservant la chaîne de requête.
+- **Couche serveur** (`src/server/queries/*`) : requêtes RLS par requête (`news.ts`, `categories.ts`, `vulnerabilities.ts`), filtrage explicite `status = 'published'` pour les articles, localisation via `article_translations` avec repli original, recherche plein texte `search_vector` + traductions, détection de doublons/associations, états `ok` / `not_found` / `unavailable`.
+- **Validation et contenus** (`src/lib/validation/content.ts`, `src/lib/content/*`) : schémas Zod stricts des paramètres d'API (`safeParseQuery`) et parseurs tolérants des filtres de pages, validation des dates UTC, slugs, identifiants CVE, pagination ; lecture défensive des champs `jsonb` (`structure.ts` : URL `https://` uniquement, listes plafonnées, textes nettoyés) et formatage (`format.ts`).
+- **SEO** (`src/lib/seo.ts`) : métadonnées `canonical`, `hreflang` (`fr`, `en`, `x-default`), Open Graph et Twitter par page ; `noindex` sur la recherche et les 404.
+- **API publique `/api/v1`** (`src/app/api/v1/*`, `src/lib/api/*`) :
+  - `GET /api/v1/articles` (filtres `locale`, `category`, `criticality`, `q`, `from`, `to`, `sort`, `page`, `limit`) ;
+  - `GET /api/v1/articles/:slug` (`?locale=`, analyse approfondie selon le rôle serveur, `availableLocales`, `deepAnalysisLocked`) ;
+  - `GET /api/v1/categories` (`?locale=`) ;
+  - `GET /api/v1/vulnerabilities` (`severity`, `exploited_in_wild`, `product`, `from`, `to`, `sort`, `page`, `limit`) ;
+  - `GET /api/v1/vulnerabilities/:cveId` (identifiant insensible à la casse) ;
+  - enveloppes `{ data, pagination?, meta? }`, erreurs `{ error: { code, message, details? } }` (`400 validation_error`, `404 not_found`, `503 service_unavailable`), `Cache-Control: no-store`, `await connection()` dans chaque handler, sérialiseurs sans champs internes.
+- **Navigation et contenus FR/EN** : liens du centre de contenu dans l'en-tête et le pied de page, métadonnées de layout restaurées, traductions FR/EN complètes des nouvelles pages (`src/messages/fr.json`, `src/messages/en.json`).
+
+### Modifié
+
+- `package.json` : version `0.4.0`.
+- `src/app/[locale]/layout.tsx`, `src/components/layout/site-footer.tsx` : navigation vers les pages de contenu, métadonnées.
+- `src/proxy.ts` : redirection canonique des slugs de contenu avant la suite du pipeline (session, i18n).
+- `src/messages/fr.json`, `src/messages/en.json` : libellés de contenu, filtres, états vides, erreurs et SEO.
+- Documentation : `README.md`, `ARCHITECTURE.md`, `API.md`, `SECURITY.md`, `CHANGELOG.md`.
+
+### Vérifié
+
+- `GET /api/v1/health` : `200`, `version: "0.4.0"`, `Cache-Control: no-store`.
+- Redirections de slugs par le proxy (307, query string conservée) vérifiées sur 7 cas FR/EN (listes, recherche, vulnérabilités, sous-chemins).
+- Scénario de bout en bout sur build de production avec données de test temporaires (2 articles FR/EN dont un repli, traduction EN, catégorie, leurre Premium, 1 CVE, utilisateur) puis nettoyage complet : **58/58 contrôles réussis** — listes, fiches, repli de langue, verrouillage Premium, catégories, recherche FR/EN, filtres, fiche CVE, API (enveloppes, filtres, recherche, tri, rôles, champs internes, `no-store`), niveaux `400`/`404`/`503`.
+- Pages sans données publiées : états vides honnêtes, `canonical`/`hreflang` corrects, recherche en `noindex` ; fiches absentes streamées en HTTP 200 avec interface 404 localisée et `noindex` (comportement Cache Components documenté).
+- `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build` réussis (78 pages générées, routes `/api/v1/*` dynamiques).
+
+### Non réalisé à ce stade
+
+- Aucune publication éditoriale réelle dans la base hébergée (les pages et l'API renvoient des états vides).
+- Pas de cache serveur `use cache` sur le contenu ni de revalidation par tags (pourra être ajouté avec l'administration).
+- Aucune intégration IA (Phase 5), automatisation n8n (Phase 6), administration (Phase 7), paiements Stripe (Phase 9), PWA (Phase 10) ni déploiement public (Phase 12).
+
 ## [0.3.0] — 2026-12-17 — Phase 3 : base de données et authentification
 
 ### Ajouté

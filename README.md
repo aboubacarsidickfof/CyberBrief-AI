@@ -4,7 +4,7 @@
 
 Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités et analyses structurées, vérifiables et validées par un humain.
 
-> **Statut : Phase 3 livrée (base de données et authentification), en attente de validation.** Le schéma PostgreSQL (23 tables, RLS), l'authentification Supabase (connexion, inscription, mot de passe oublié, réinitialisation, déconnexion) et l'espace personnel minimal sont en place et vérifiés. Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
+> **Statut : Phase 4 livrée (centre de contenu localisé et API publique), en attente de validation.** Le centre de contenu FR/EN (actualités, catégories, recherche, vulnérabilités) et les endpoints publics `/api/v1` de lecture sont en place au-dessus du schéma Supabase et de la RLS. Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
 
 ---
 
@@ -15,7 +15,8 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 - [Scripts npm](#scripts-npm)
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
-- [Routes disponibles (Phases 1–3)](#routes-disponibles-phases-13)
+- [Routes disponibles (Phases 1–4)](#routes-disponibles-phases-14)
+- [Centre de contenu et API publique (Phase 4)](#centre-de-contenu-et-api-publique-phase-4)
 - [Base de données et authentification (Phase 3)](#base-de-données-et-authentification-phase-3)
 - [Identité visuelle et design system (Phase 2)](#identité-visuelle-et-design-system-phase-2)
 - [Documentation](#documentation)
@@ -128,14 +129,18 @@ cyberbrief-ai/
 │  │  │  ├─ layout.tsx          # Layout racine (header/footer, en-tête auth, polices)
 │  │  │  ├─ page.tsx            # Accueil bilingue
 │  │  │  ├─ not-found.tsx       # 404 localisée
-│  │  │  ├─ connexion|login/    # Connexion (FR / EN)
-│  │  │  ├─ inscription|signup/ # Inscription (FR / EN)
+│  │  │  ├─ actualites|news/     # Actualités et fiche article (FR / EN)
+│  │  │  ├─ recherche|search/    # Recherche plein texte (FR / EN)
+│  │  │  ├─ categories/          # Catégories et fiche catégorie
+│  │  │  ├─ vulnerabilites|vulnerabilities/  # Vulnérabilités et fiche CVE (FR / EN)
+│  │  │  ├─ connexion|login/     # Connexion (FR / EN)
+│  │  │  ├─ inscription|signup/  # Inscription (FR / EN)
 │  │  │  ├─ mot-de-passe-oublie|forgot-password/
 │  │  │  ├─ reinitialiser-mot-de-passe|reset-password/
 │  │  │  ├─ tableau-de-bord|dashboard/  # Espace personnel protégé
 │  │  │  └─ auth/callback/route.ts      # Retour des liens Supabase (code PKCE ou token_hash)
-│  │  ├─ api/v1/health/         # Sonde de disponibilité
-│  │  ├─ global-not-found.tsx   # 404 globale bilingue (URL sans route)
+│  │  ├─ api/v1/                 # health + articles, articles/[slug], categories, vulnerabilities, vulnerabilities/[cveId]
+│  │  ├─ global-not-found.tsx    # 404 globale bilingue (URL sans route)
 │  │  ├─ globals.css            # Design system : jetons, utilitaires, animations
 │  │  ├─ favicon.ico            # Favicon multi-tailles (16/32/48/256)
 │  │  ├─ icon.png               # Icône d'application 256 px
@@ -143,21 +148,26 @@ cyberbrief-ai/
 │  ├─ components/
 │  │  ├─ auth/                  # Formulaires, champs, alertes, en-tête auth, déconnexion
 │  │  ├─ brand/                 # LogoMark (symbole) et Wordmark
+│  │  ├─ content/               # Vues et composants du centre de contenu (listes, fiches, filtres, pagination)
 │  │  ├─ dashboard/             # Contenu protégé et squelette de chargement
 │  │  ├─ home/                  # Sections de la page d'accueil
 │  │  ├─ i18n/                  # Sélecteur de langue
 │  │  ├─ layout/                # SiteHeader (menu mobile) et SiteFooter
 │  │  └─ ui/                    # Button, Badge, SectionHeading
 │  ├─ lib/
+│  │  ├─ api/                   # Enveloppes JSON, erreurs et sérialiseurs publics (response.ts, serializers.ts)
 │  │  ├─ auth/                  # paths.ts, actions.ts, dal.ts, metadata.ts
+│  │  ├─ content/               # Chemins localisés (paths.ts), formatage et structures (format.ts, structure.ts)
 │  │  ├─ i18n/                  # Locales, négociation, dictionnaires
 │  │  ├─ supabase/              # config.ts, client.ts, server.ts, admin.ts (server-only)
-│  │  ├─ validation/            # auth.ts (schémas Zod et codes d'erreur)
+│  │  ├─ validation/            # auth.ts, content.ts (schémas Zod et filtres d'URL)
 │  │  ├─ env.ts                 # Variables publiques validées
 │  │  ├─ env.server.ts          # Secrets serveur validés (server-only)
+│  │  ├─ seo.ts                 # Canonical, hreflang, Open Graph / Twitter
 │  │  ├─ site.ts                # Nom, slogan, version, URL absolue
 │  │  └─ utils.ts               # cn() : clsx + tailwind-merge
 │  ├─ messages/                 # fr.json, en.json (interface)
+│  ├─ server/queries/           # Requêtes RLS sur contenu publié (news, categories, vulnerabilities)
 │  ├─ types/database.ts         # Types de la base (schéma public)
 │  └─ proxy.ts                  # i18n, rafraîchissement de session, garde optimiste
 ├─ supabase/
@@ -172,25 +182,49 @@ cyberbrief-ai/
 
 ---
 
-## Routes disponibles (Phases 1–3)
+## Routes disponibles (Phases 1–4)
 
-| Route                                                            | Méthode | Comportement                                                                                                                                     |
-| ---------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/`                                                              | GET     | Redirection 307 vers `/{locale}` : cookie `NEXT_LOCALE` > `Accept-Language` > `fr`                                                               |
-| `/fr`, `/en`                                                     | GET     | Page d'accueil localisée (design system, sections réelles), pré-rendue statiquement                                                              |
-| `/fr/...`, `/en/...` (inconnu)                                   | GET     | 404 rendue côté serveur (page bilingue, statut HTTP 404)                                                                                         |
-| `/api/v1/health`                                                 | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.3.0","timestamp":"..."}`, `Cache-Control: no-store`                                       |
-| `/fr/connexion`, `/en/login`                                     | GET     | Connexion (noindex). Un utilisateur connecté est redirigé vers son tableau de bord ou le `suivant` validé. Notices `?etat=`                      |
-| `/fr/inscription`, `/en/signup`                                  | GET     | Inscription (noindex) : nom affiché facultatif, e-mail, mot de passe et confirmation                                                             |
-| `/fr/mot-de-passe-oublie`, `/en/forgot-password`                 | GET     | Demande de réinitialisation (noindex), réponse générique anti-énumération                                                                        |
-| `/fr/reinitialiser-mot-de-passe`, `/en/reset-password`           | GET     | Formulaire de nouveau mot de passe (noindex) si session de récupération valide, sinon panneau « Lien invalide »                                  |
-| `/fr/tableau-de-bord`, `/en/dashboard`                           | GET     | Espace personnel protégé (noindex) : salutation, e-mail, rôle, ancienneté, déconnexion. Sans session → 307 vers la connexion                     |
-| `/fr/auth/callback`, `/en/auth/callback`                         | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide` |
-| Slugs de mauvaise langue (`/fr/login`, `/en/tableau-de-bord`, …) | GET     | Redirection 307 vers le slug canonique de la langue courante (`/fr/connexion`, `/en/dashboard`, …)                                               |
+| Route                                                     | Méthode | Comportement                                                                                                                                                           |
+| --------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                                       | GET     | Redirection 307 vers `/{locale}` : cookie `NEXT_LOCALE` > `Accept-Language` > `fr`                                                                                     |
+| `/fr`, `/en`                                              | GET     | Page d'accueil localisée (design system, sections réelles), pré-rendue statiquement                                                                                    |
+| `/fr/...`, `/en/...` (inconnu)                            | GET     | 404 localisée rendue côté serveur                                                                                                                                      |
+| `/fr/actualites`, `/en/news`                              | GET     | Liste paginée et filtrable des articles publiés (`?category=`, `?criticality=`, `?from=`, `?to=`, `?sort=`, `?page=`), états vides honnêtes                            |
+| `/fr/actualites/:slug`, `/en/news/:slug`                  | GET     | Fiche article localisée (traduction publiée ou repli sur l'original), analyse approfondie verrouillée pour les non-abonnés, `noindex` si absente                       |
+| `/fr/recherche`, `/en/search`                             | GET     | Recherche (`?q=`) dans les articles publiés et leurs traductions publiées, `noindex`                                                                                   |
+| `/fr/categories`, `/en/categories`                        | GET     | Catégories actives localisées ; `/fr/categories/:slug` liste les articles publiés de la catégorie                                                                      |
+| `/fr/vulnerabilites`, `/en/vulnerabilities`               | GET     | Liste paginée et filtrable des vulnérabilités enregistrées (`?severity=`, `?exploited=`, `?product=`, `?from=`, `?to=`, `?sort=`, `?page=`)                            |
+| `/fr/vulnerabilites/:cveId`, `/en/vulnerabilities/:cveId` | GET     | Fiche CVE (CVSS, produits, remédiation, correctifs, sources) ; format invalide ou CVE absente → 404 localisée                                                          |
+| `/api/v1/health`                                          | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.4.0","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
+| `/api/v1/articles`                                        | GET     | Liste paginée d'articles publiés localisés (`locale`, `category`, `criticality`, `q`, `from`, `to`, `sort`, `page`, `limit`)                                           |
+| `/api/v1/articles/:slug`                                  | GET     | Fiche article localisée (`?locale=`), analyse approfondie selon le rôle, `availableLocales`                                                                            |
+| `/api/v1/categories`                                      | GET     | Catégories actives localisées (`?locale=`)                                                                                                                             |
+| `/api/v1/vulnerabilities`                                 | GET     | Liste paginée de vulnérabilités enregistrées (`severity`, `exploited_in_wild`, `product`, `from`, `to`, `sort`, `page`, `limit`)                                       |
+| `/api/v1/vulnerabilities/:cveId`                          | GET     | Fiche CVE (identifiant insensible à la casse), `404 not_found` sinon                                                                                                   |
+| `/fr/connexion`, `/en/login`                              | GET     | Connexion (noindex). Un utilisateur connecté est redirigé vers son tableau de bord ou le `suivant` validé. Notices `?etat=`                                            |
+| `/fr/inscription`, `/en/signup`                           | GET     | Inscription (noindex) : nom affiché facultatif, e-mail, mot de passe et confirmation                                                                                   |
+| `/fr/mot-de-passe-oublie`, `/en/forgot-password`          | GET     | Demande de réinitialisation (noindex), réponse générique anti-énumération                                                                                              |
+| `/fr/reinitialiser-mot-de-passe`, `/en/reset-password`    | GET     | Formulaire de nouveau mot de passe (noindex) si session de récupération valide, sinon panneau « Lien invalide »                                                        |
+| `/fr/tableau-de-bord`, `/en/dashboard`                    | GET     | Espace personnel protégé (noindex) : salutation, e-mail, rôle, ancienneté, déconnexion. Sans session → 307 vers la connexion                                           |
+| `/fr/auth/callback`, `/en/auth/callback`                  | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
+| Slugs de mauvaise langue                                  | GET     | Redirection 307 vers le slug canonique de la langue courante en conservant la query string (`/fr/news` → `/fr/actualites`, `/en/tableau-de-bord` → `/en/dashboard`, …) |
 
 Assets de marque servis : `/favicon.ico` (16/32/48/256 px), `/icon.png` (256 px), `/apple-icon.png` (180 px), `/og-image.png` (1200×630).
 
 En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-DNS-Prefetch-Control`, et `Strict-Transport-Security` en production. L'en-tête `X-Powered-By` est désactivé.
+
+---
+
+## Centre de contenu et API publique (Phase 4)
+
+- **Pages publiques localisées** : chaque section existe sous ses deux slugs (`/fr/actualites` ↔ `/en/news`, `/fr/recherche` ↔ `/en/search`, `/fr/vulnerabilites` ↔ `/en/vulnerabilities`, `/fr/categories` ↔ `/en/categories`), avec fiches `[slug]` pour les articles et catégories et `[cveId]` pour les vulnérabilités. Le slug de mauvaise langue redirige en 307 vers le slug canonique en conservant la chaîne de requête (redirection effectuée tôt dans `src/proxy.ts` via `canonicalContentPath()`).
+- **Filtres natifs GET** : les listes utilisent des formulaires GET sans JavaScript (`category`, `criticality`, `severity`, `exploited`, `product`, `q`, `from`, `to`, `sort`, `page`), validés par Zod (`src/lib/validation/content.ts`). Les filtres invalides retombent sur des valeurs sûres (aucun 500).
+- **Requêtes RLS** : `src/server/queries/{news,categories,vulnerabilities}.ts` créent un client Supabase serveur par requête, filtrent explicitement `status = 'published'` et s'appuient sur la RLS pour le contenu Premium (les requêtes d'articles filtrent explicitement `status = 'published'`) ; les vulnérabilités sont lues via la RLS publique. Les articles sont localisés via `article_translations` (repli sur la version originale signalé « Version originale »). Les données de contenu absentes produisent des états vides honnêtes ; aucune donnée n'est inventée.
+- **Fiche article** : faits confirmés, hypothèses, impacts, publics concernés, recommandations défensives, glossaire, références et liens sources rendus en texte et avec `rel="noopener noreferrer nofollow"` pour les liens externes. L'analyse approfondie (`deep_analysis`) n'est affichée qu'aux rôles **Pro / Business / Admin** ; les autres voient un encart de verrouillage.
+- **Rendu et cache** : les coquilles de page restent pré-rendues ; les lectures dynamiques (base) sont encapsulées dans `<Suspense>` avec squelettes dédiés. Conséquence documentée de Cache Components : un `notFound()` déclenché pendant le flux de données renvoie un statut HTTP 200 avec l'interface 404 localisée et `<meta name="robots" content="noindex">`.
+- **SEO** : `src/lib/seo.ts` génère `canonical`, `hreflang` (`fr`, `en`, `x-default`) et Open Graph par page ; les pages de recherche et les 404 sont en `noindex`.
+- **API publique `/api/v1`** : `GET /api/v1/articles`, `/articles/:slug`, `/categories`, `/vulnerabilities`, `/vulnerabilities/:cveId` (voir [API.md](API.md)). Enveloppes JSON stables, erreurs `400 validation_error` / `404 not_found` / `503 service_unavailable`, `Cache-Control: no-store`, `await connection()` dans chaque handler. L'analyse approfondie n'est renvoyée qu'aux rôles autorisés (session Supabase lue côté serveur).
+- **Vérifications Phase 4** : build de production (78 pages statiques + routes dynamiques), redirections de slugs avec conservation des requêtes, pages/API avec données réelles temporaires (articles FR/EN, repli de langue, leurre Premium, CVE, filtres et recherche), validations `400`, ressources absentes `404 not_found`, nettoyage complet des données de test. Détail dans [SECURITY.md](SECURITY.md) § 5 et [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -230,7 +264,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 - L'envoi réel d'e-mails (confirmation d'inscription, réinitialisation) dépend de la configuration **URL Configuration** et d'un **SMTP personnalisé** dans le Dashboard Supabase ; sans cela, l'inscription publique peut être refusée par le quota d'e-mails intégré. Les parcours de liens ont été validés via `generateLink` de l'API admin.
 - Pas encore de limitation de débit applicative par IP sur les Server Actions (le service Auth Supabase applique ses propres limites ; un rate limiting applicatif est prévu en Phase 11).
-- Pas encore de pages d'administration, de contenu éditorial, d'IA, de paiements ni de PWA : Phases 4 à 12.
+- Pas encore de contenu éditorial publié en base (les pages affichent des états vides honnêtes) ni d'IA, de paiements ou de PWA : Phases 5, 6, 9 à 12.
 
 ---
 
@@ -242,7 +276,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Authentification** : composants dédiés dans `src/components/auth/` (champs accessibles, affichage/masquage du mot de passe, alertes `role="alert"` / `role="status"`, bouton de soumission avec état en attente), contenu protégé dans `src/components/dashboard/`.
 - **Mouvement** : animations d'apparition et défilement fluide activés uniquement si `prefers-reduced-motion` ne les désactive pas.
 - **Accessibilité** : lien d'évitement, focus visibles, contrastes AA (Lighthouse accessibilité 100 en Phase 2), `aria-*` sur le menu mobile, erreurs de champs reliées en `aria-describedby` / `aria-invalid`, structure de titres hiérarchisée.
-- **Contenu** : la page d'accueil ne décrit que des éléments réels du produit ; le centre de news affiche un état vide explicite (« Publications à venir ») tant qu'aucun article validé n'existe. Les douze catégories de la base sont `vulnerabilities`, `ransomware-malware`, `threat-actors`, `network`, `cloud`, `application`, `supply-chain`, `ai`, `data-privacy`, `industrial`, `regulation`, `incident-response` (libellés FR/EN en base) ; leurs pages dédiées viendront en Phase 4.
+- **Contenu** : la page d'accueil ne décrit que des éléments réels du produit ; le centre de news affiche un état vide explicite (« Publications à venir ») tant qu'aucun article validé n'existe. Les douze catégories de la base sont `vulnerabilities`, `ransomware-malware`, `threat-actors`, `network`, `cloud`, `application`, `supply-chain`, `ai`, `data-privacy`, `industrial`, `regulation`, `incident-response` (libellés FR/EN en base) ; Leurs pages dédiées sont en place depuis la Phase 4 (`/fr/categories` et `/en/categories`).
 
 ---
 
@@ -252,7 +286,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | ---------------------------------- | --------------------------------------------------------------------------- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture applicative, rendu, i18n, authentification, IA, automatisation |
 | [DATABASE.md](DATABASE.md)         | Schéma PostgreSQL réel, relations, index, politiques RLS, vérification      |
-| [SECURITY.md](SECURITY.md)         | Mesures en place (Phases 1–3), résultats des tests, contrôles planifiés     |
+| [SECURITY.md](SECURITY.md)         | Mesures en place (Phases 1–4), résultats des tests, contrôles planifiés     |
 | [API.md](API.md)                   | Conventions et endpoints `/api/v1`                                          |
 | [DEPLOYMENT.md](DEPLOYMENT.md)     | Environnements, Supabase hébergé, Auth URLs / SMTP, dépannage               |
 | [CHANGELOG.md](CHANGELOG.md)       | Journal des modifications                                                   |
@@ -265,8 +299,8 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | ----- | ----------------------------------- | ------------------------------------- |
 | 1     | Architecture et initialisation      | **Terminée**                          |
 | 2     | Identité visuelle et interface      | **Terminée**                          |
-| 3     | Base de données et authentification | **Livrée — en attente de validation** |
-| 4     | Système d'actualités                | Planifiée                             |
+| 3     | Base de données et authentification | **Terminée**                          |
+| 4     | Système d'actualités                | **Livrée — en attente de validation** |
 | 5     | Intelligence artificielle           | Planifiée                             |
 | 6     | Automatisation n8n                  | Planifiée                             |
 | 7     | Administration                      | Planifiée                             |
