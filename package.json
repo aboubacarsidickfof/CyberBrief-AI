@@ -1,6 +1,6 @@
 {
   "name": "cyberbrief-ai",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "engines": {
     "node": ">=20.9.0"
@@ -15,7 +15,8 @@
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run typecheck && npm run build",
     "verify:db": "node scripts/verify-database.mjs",
-    "verify:ai": "tsx scripts/verify-ai.mts"
+    "verify:ai": "tsx scripts/verify-ai.mts",
+    "verify:automation": "tsx scripts/verify-automation.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

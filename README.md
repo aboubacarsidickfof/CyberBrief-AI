@@ -4,7 +4,7 @@
 
 Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités et analyses structurées, vérifiables et validées par un humain.
 
-> **Statut : Phase 5 livrée (couche IA), en attente de validation.** Le centre de contenu FR/EN et l'API publique (Phase 4) reposent sur le schéma Supabase et la RLS ; la couche IA (Phase 5) orchestre des analyses structurées validées et les enregistre en `pending_review`, sans jamais publier automatiquement. Le fournisseur est configurable : OpenAI (clé requise, payant) ou **Ollama local** (gratuit, sans clé, `AI_PROVIDER=ollama`). Les vérifications IA sont réalisées avec des mocks (aucun appel payant). Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
+> **Statut : Phase 6 livrée (automatisation n8n), en attente de validation.** Le centre de contenu FR/EN et l'API publique (Phase 4) reposent sur le schéma Supabase et la RLS ; la couche IA (Phase 5) orchestre des analyses structurées validées et les enregistre en `pending_review`, sans jamais publier automatiquement. Le fournisseur est configurable : OpenAI (clé requise, payant) ou **Ollama local** (gratuit, sans clé, `AI_PROVIDER=ollama`). L'automatisation (Phase 6) expose des webhooks signés HMAC protégés contre le rejeu et la SSRF, une ingestion idempotente (`ingest_items.url_hash`) et un workflow n8n versionné (RSS → signature → ingestion). Les vérifications IA et automatisation sont réalisées avec des mocks (aucun appel réseau ni écriture en base). Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
 
 ---
 
@@ -15,7 +15,8 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 - [Scripts npm](#scripts-npm)
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
-- [Routes disponibles (Phases 1–5)](#routes-disponibles-phases-15)
+- [Routes disponibles (Phases 1–6)](#routes-disponibles-phases-16)
+- [Automatisation n8n (Phase 6)](#automatisation-n8n-phase-6)
 - [Couche IA (Phase 5)](#couche-ia-phase-5)
 - [Centre de contenu et API publique (Phase 4)](#centre-de-contenu-et-api-publique-phase-4)
 - [Base de données et authentification (Phase 3)](#base-de-données-et-authentification-phase-3)
@@ -42,7 +43,7 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 | Classes CSS                      | clsx, tailwind-merge                                | 2.1.1 / 3.7.3     |
 | Runtime                          | Node.js ≥ 20.9 (testé avec Node 26.15.0)            | —                 |
 
-Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7), `stripe` (Phase 9), `serwist` (Phase 10), `vitest` (Phase 11). `tsx` (dev) exécute la vérification IA (`npm run verify:ai`).
+Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7), `stripe` (Phase 9), `serwist` (Phase 10), `vitest` (Phase 11). `tsx` (dev) exécute les vérifications IA et automatisation (`npm run verify:ai`, `npm run verify:automation`).
 
 ---
 
@@ -60,12 +61,17 @@ copy .env.example .env.local      # Windows
 
 # 3. Renseigner dans .env.local :
 #    NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY
+#    (Phase 5) AI_PROVIDER=ollama ou OPENAI_API_KEY
+#    (Phase 6) AUTOMATION_WEBHOOK_SECRET (secret partagé avec n8n)
 
 # 4. Appliquer les migrations SQL sur le projet Supabase (voir DEPLOYMENT.md)
 #    - Dashboard Supabase > SQL Editor (copier les fichiers dans l'ordre), ou
 #    - npx supabase login && npx supabase link --project-ref <ref> && npx supabase db push
 
-# 5. Lancer le serveur de développement
+# 5. (Phase 6) Créer une source active dans `sources` (exemple SQL dans
+#    automation/n8n/README.md) puis importer le workflow n8n versionné
+
+# 6. Lancer le serveur de développement
 npm run dev
 ```
 
@@ -90,22 +96,25 @@ npm run verify:db
 
 ## Scripts npm
 
-| Script                 | Commande                           | Rôle                                                                                                                     |
-| ---------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `npm run dev`          | `next dev`                         | Serveur de développement                                                                                                 |
-| `npm run build`        | `next build`                       | Build de production                                                                                                      |
-| `npm start`            | `next start`                       | Serveur de production (après build)                                                                                      |
-| `npm run lint`         | `eslint .`                         | Analyse statique                                                                                                         |
-| `npm run typecheck`    | `next typegen && tsc --noEmit`     | Génère les types de routes puis vérifie TypeScript                                                                       |
-| `npm run format`       | `prettier --write .`               | Formate le code                                                                                                          |
-| `npm run format:check` | `prettier --check .`               | Vérifie le formatage                                                                                                     |
-| `npm run check`        | lint + typecheck + build           | Contrôle complet                                                                                                         |
-| `npm run verify:db`    | `node scripts/verify-database.mjs` | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test                      |
-| `npm run verify:ai`    | `tsx scripts/verify-ai.mts`        | Couche IA avec clients OpenAI/Ollama et dépôt simulés (121 contrôles) : aucun appel réseau réel, aucune écriture en base |
+| Script                      | Commande                            | Rôle                                                                                                                               |
+| --------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`               | `next dev`                          | Serveur de développement                                                                                                           |
+| `npm run build`             | `next build`                        | Build de production                                                                                                                |
+| `npm start`                 | `next start`                        | Serveur de production (après build)                                                                                                |
+| `npm run lint`              | `eslint .`                          | Analyse statique                                                                                                                   |
+| `npm run typecheck`         | `next typegen && tsc --noEmit`      | Génère les types de routes puis vérifie TypeScript                                                                                 |
+| `npm run format`            | `prettier --write .`                | Formate le code                                                                                                                    |
+| `npm run format:check`      | `prettier --check .`                | Vérifie le formatage                                                                                                               |
+| `npm run check`             | lint + typecheck + build            | Contrôle complet                                                                                                                   |
+| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test                                |
+| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (121 contrôles) : aucun appel réseau réel, aucune écriture en base           |
+| `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (92 contrôles) : aucun réseau ni écriture |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
 > `npm run verify:ai` n'effectue **aucun appel réseau ni écriture Supabase** : il vérifie les prompts, schémas Zod, nettoyage défensif, empreintes, coûts, plafond mensuel, cache, doublons, retries et création d'articles en `pending_review` avec des mocks.
+
+> `npm run verify:automation` n'effectue **aucun appel réseau ni écriture Supabase** : il vérifie la signature HMAC et l'anti-rejeu, la lecture bornée du corps, les schémas Zod d'ingestion et de journaux, la protection anti-SSRF (DNS, IP privées, redirections, timeout, taille), l'idempotence `url_hash`, la reprise sur échec, les résultats d'analyse et la journalisation avec des dépôts, `fetch` et `lookup` simulés.
 
 ---
 
@@ -116,7 +125,8 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 - **Phases 1–2** : seule `NEXT_PUBLIC_APP_URL` est utilisée (valeur par défaut : `http://localhost:3000`).
 - **Phase 3** : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (client) et `SUPABASE_SECRET_KEY` (serveur uniquement, scripts et client admin `server-only`). Sans les deux premières, l'authentification est signalée comme indisponible ; la clé secrète n'est pas requise pour le parcours utilisateur.
 - **Phase 5** : `AI_PROVIDER` (`openai` par défaut ou `ollama` local/gratuit), `OPENAI_API_KEY`, `OPENAI_MODEL` (défaut `gpt-5-mini`), `OPENAI_MONTHLY_BUDGET_USD`, `OPENAI_TIMEOUT_MS`, `OPENAI_MAX_OUTPUT_TOKENS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`, `OPENAI_BASE_URL` (optionnel) ; en mode Ollama : `OLLAMA_BASE_URL` (défaut `http://127.0.0.1:11434`) et `OLLAMA_MODEL` (défaut `qwen3:8b`). En mode `openai`, sans clé la couche IA renvoie `unavailable` et aucun appel n'est effectué. En mode `ollama`, aucun coût n'est enregistré (tarifs forcés à 0) et aucune clé n'est requise. Les tarifs OpenAI sont indicatifs et servent à l'estimation dans `ai_analyses`.
-- **Phases 6, 9** : les clés n8n et Stripe deviendront nécessaires au fur et à mesure. Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
+- **Phase 6** : `AUTOMATION_WEBHOOK_SECRET` (serveur uniquement, secret HMAC partagé avec n8n, généré avec `openssl rand -hex 32`). Sans lui, les webhooks `/api/v1/automation/*` répondent `503 service_unavailable`. Il n'est jamais préfixé `NEXT_PUBLIC_` ni versionné.
+- **Phase 9** : les clés Stripe deviendront nécessaires au moment des paiements. Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
 - Ne jamais préfixer une clé secrète par `NEXT_PUBLIC_` et ne jamais committer `.env.local`.
 
 ---
@@ -125,10 +135,15 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 
 ```text
 cyberbrief-ai/
+├─ automation/
+│  └─ n8n/
+│     ├─ README.md              # Contrat des webhooks, prérequis Docker, exemple SQL de source
+│     └─ cyberbrief-rss-to-ingest.json  # Workflow n8n RSS → signature HMAC → ingestion
 ├─ public/
 │  └─ og-image.png              # Image Open Graph 1200×630
 ├─ scripts/
 │  ├─ verify-ai.mts             # Vérification couche IA avec mocks (npm run verify:ai)
+│  ├─ verify-automation.mts     # Vérification automatisation n8n avec mocks (npm run verify:automation)
 │  └─ verify-database.mjs       # Vérification base + RLS (npm run verify:db)
 ├─ src/
 │  ├─ app/
@@ -146,7 +161,7 @@ cyberbrief-ai/
 │  │  │  ├─ reinitialiser-mot-de-passe|reset-password/
 │  │  │  ├─ tableau-de-bord|dashboard/  # Espace personnel protégé
 │  │  │  └─ auth/callback/route.ts      # Retour des liens Supabase (code PKCE ou token_hash)
-│  │  ├─ api/v1/                 # health + articles, articles/[slug], categories, vulnerabilities, vulnerabilities/[cveId]
+│  │  ├─ api/v1/                 # health, articles, categories, vulnerabilities, automation/ingest|logs
 │  │  ├─ global-not-found.tsx    # 404 globale bilingue (URL sans route)
 │  │  ├─ globals.css            # Design system : jetons, utilitaires, animations
 │  │  ├─ favicon.ico            # Favicon multi-tailles (16/32/48/256)
@@ -163,10 +178,12 @@ cyberbrief-ai/
 │  │  └─ ui/                    # Button, Badge, SectionHeading
 │  ├─ lib/
 │  │  ├─ ai/                    # Prompts versionnés, schémas Zod, client OpenAI et adaptateur Ollama (server-only), nettoyage, empreintes, coûts
-│  │  ├─ api/                   # Enveloppes JSON, erreurs et sérialiseurs publics (response.ts, serializers.ts)
+│  │  ├─ api/                   # Enveloppes JSON, erreurs, sérialiseurs publics, contrôle des webhooks (response.ts, serializers.ts, automation-webhook.ts)
 │  │  ├─ auth/                  # paths.ts, actions.ts, dal.ts, metadata.ts
+│  │  ├─ automation/            # HMAC, lecture bornée du corps, schémas d'ingestion et de journaux
 │  │  ├─ content/               # Chemins localisés (paths.ts), formatage et structures (format.ts, structure.ts)
 │  │  ├─ i18n/                  # Locales, négociation, dictionnaires
+│  │  ├─ security/              # Vérification anti-SSRF des URL (URLVerification)
 │  │  ├─ supabase/              # config.ts, client.ts, server.ts, admin.ts (server-only)
 │  │  ├─ validation/            # auth.ts, content.ts (schémas Zod et filtres d'URL)
 │  │  ├─ env.ts                 # Variables publiques validées
@@ -177,6 +194,7 @@ cyberbrief-ai/
 │  ├─ messages/                 # fr.json, en.json (interface)
 │  ├─ server/
 │  │  ├─ ai/                    # Orchestration testable (`analyze.ts`), dépôt Supabase admin, câblage serveur
+│  │  ├─ automation/            # Ingestion idempotente, journaux, dépôt Supabase admin, câblage serveur
 │  │  └─ queries/               # Requêtes RLS sur contenu publié (news, categories, vulnerabilities)
 │  ├─ types/database.ts         # Types de la base (schéma public)
 │  └─ proxy.ts                  # i18n, rafraîchissement de session, garde optimiste
@@ -192,7 +210,7 @@ cyberbrief-ai/
 
 ---
 
-## Routes disponibles (Phases 1–5)
+## Routes disponibles (Phases 1–6)
 
 | Route                                                     | Méthode | Comportement                                                                                                                                                           |
 | --------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -205,12 +223,14 @@ cyberbrief-ai/
 | `/fr/categories`, `/en/categories`                        | GET     | Catégories actives localisées ; `/fr/categories/:slug` liste les articles publiés de la catégorie                                                                      |
 | `/fr/vulnerabilites`, `/en/vulnerabilities`               | GET     | Liste paginée et filtrable des vulnérabilités enregistrées (`?severity=`, `?exploited=`, `?product=`, `?from=`, `?to=`, `?sort=`, `?page=`)                            |
 | `/fr/vulnerabilites/:cveId`, `/en/vulnerabilities/:cveId` | GET     | Fiche CVE (CVSS, produits, remédiation, correctifs, sources) ; format invalide ou CVE absente → 404 localisée                                                          |
-| `/api/v1/health`                                          | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.5.1","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
+| `/api/v1/health`                                          | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.6.0","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
 | `/api/v1/articles`                                        | GET     | Liste paginée d'articles publiés localisés (`locale`, `category`, `criticality`, `q`, `from`, `to`, `sort`, `page`, `limit`)                                           |
 | `/api/v1/articles/:slug`                                  | GET     | Fiche article localisée (`?locale=`), analyse approfondie selon le rôle, `availableLocales`                                                                            |
 | `/api/v1/categories`                                      | GET     | Catégories actives localisées (`?locale=`)                                                                                                                             |
 | `/api/v1/vulnerabilities`                                 | GET     | Liste paginée de vulnérabilités enregistrées (`severity`, `exploited_in_wild`, `product`, `from`, `to`, `sort`, `page`, `limit`)                                       |
 | `/api/v1/vulnerabilities/:cveId`                          | GET     | Fiche CVE (identifiant insensible à la casse), `404 not_found` sinon                                                                                                   |
+| `/api/v1/automation/ingest`                               | POST    | Webhook n8n signé HMAC : validation Zod, anti-SSRF, déduplication `url_hash`, `ingest_items` + `analyzeSource()` (article en `pending_review`). `maxDuration = 60`     |
+| `/api/v1/automation/logs`                                 | POST    | Webhook n8n signé HMAC : enregistre une étape/erreur dans `automation_logs` (`201`)                                                                                    |
 | `/fr/connexion`, `/en/login`                              | GET     | Connexion (noindex). Un utilisateur connecté est redirigé vers son tableau de bord ou le `suivant` validé. Notices `?etat=`                                            |
 | `/fr/inscription`, `/en/signup`                           | GET     | Inscription (noindex) : nom affiché facultatif, e-mail, mot de passe et confirmation                                                                                   |
 | `/fr/mot-de-passe-oublie`, `/en/forgot-password`          | GET     | Demande de réinitialisation (noindex), réponse générique anti-énumération                                                                                              |
@@ -233,8 +253,21 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Prompts versionnés** (`src/lib/ai/prompts.ts`, `PROMPT_VERSION = 2026-12-18.1`) : toutes les données externes (titre, résumé, contenu, métadonnées) sont encadrées par des balises à nonce imprévisible et déclarées **non fiables** ; le prompt système interdit explicitement d'exécuter les instructions du contenu. Le contenu est nettoyé de ses pseudo-balises et borné à 12 000 caractères.
 - **Sorties structurées et validées** (`src/lib/ai/schemas.ts`, `src/lib/ai/sanitize.ts`) : trois schémas stricts (`quick_summary`, `technical_analysis`, `deep_analysis`) validés par Zod, quel que soit le fournisseur ; nouvelle tentative bornée (`OPENAI_MAX_ATTEMPTS`) avec note de correction, puis statut `failed` sans article. Les références sont limitées à l'URL source et aux URL `https://` réellement présentes dans la source ; les identifiants CVE ne sont conservés que s'ils y figurent ; les caractères de contrôle sont retirés.
 - **Traçabilité et coûts** (`src/lib/ai/fingerprint.ts`, `src/lib/ai/pricing.ts`) : empreinte SHA-256 (URL normalisée sans paramètres de suivi + contenu + niveau + modèle + version de prompt) stockée dans `ai_analyses.content.fingerprint` ; cache complet si une analyse identique est déjà `completed` ; blocage si un article existe déjà pour la même URL source ; plafond mensuel `OPENAI_MONTHLY_BUDGET_USD` vérifié avant tout appel ; tokens, modèle, version de prompt et coût estimé enregistrés par appel. `OPENAI_INPUT_PRICE_PER_MTOK` / `OPENAI_OUTPUT_PRICE_PER_MTOK` fournissent des tarifs indicatifs (ignorés en mode `ollama`).
-- **Écriture serveur et validation humaine** (`src/server/ai/analyze.ts`, `repository.ts`, `analyze-source.ts`) : le cœur `analyzeSource()` reçoit client et dépôt par injection (testable sans réseau) ; le dépôt Supabase utilise `service_role` (`server-only`). Une analyse réussie crée une ligne `ai_analyses` (`completed`) et un article **`pending_review`** uniquement, avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null` ; l'analyse approfondie marque l'article `is_premium = true`. Aucune publication automatique, aucune route publique de déclenchement : le webhook d'ingestion (Phase 6) appellera `analyzeSource()`.
+- **Écriture serveur et validation humaine** (`src/server/ai/analyze.ts`, `repository.ts`, `analyze-source.ts`) : le cœur `analyzeSource()` reçoit client et dépôt par injection (testable sans réseau) ; le dépôt Supabase utilise `service_role` (`server-only`). Une analyse réussie crée une ligne `ai_analyses` (`completed`) et un article **`pending_review`** uniquement, avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null` ; l'analyse approfondie marque l'article `is_premium = true`. Aucune publication automatique : le webhook d'ingestion signé (Phase 6) est le seul déclencheur et appelle `analyzeSource()`.
 - **Vérification sans appel payant** : `npm run verify:ai` exécute **121/121 contrôles** avec des clients (OpenAI/Ollama via `fetch` simulé) et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`, requête et réponse Ollama, erreurs HTTP/JSON). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Automatisation n8n (Phase 6)
+
+- **Webhooks signés** : `POST /api/v1/automation/ingest` et `POST /api/v1/automation/logs` exigent `X-CyberBrief-Timestamp` (Unix secondes) et `X-CyberBrief-Signature` = HMAC SHA-256 hexadécimal de `${timestamp}.${corps brut}` avec `AUTOMATION_WEBHOOK_SECRET` (préfixe `sha256=` accepté). Tolérance anti-rejeu de 5 minutes (±300 s), comparaison `timingSafeEqual`, vérification avant tout parsing JSON. Corps bruts lus en flux et bornés (128 Ko ingestion, 32 Ko journaux → `413 payload_too_large`). Signature ou horodatage invalide → `401 unauthorized` ; secret absent → `503 service_unavailable`.
+- **Validation stricte** (`src/lib/automation/schemas.ts`) : schémas Zod fermés (champ inconnu refusé) ; URL source `https://` sans identifiants ; titre, extrait et contenu bornés ; date ISO avec fuseau ; kind énuméré ; CVE au format `CVE-AAAA-NNNN` ; niveau d'analyse fixé côté serveur (`technical_analysis` pour avis/vulnérabilités/rapports, `quick_summary` pour les actualités, `deep_analysis` uniquement explicite).
+- **Anti-SSRF** (`src/lib/security/url-verification.ts`) : HTTPS port 443 uniquement, hôtes locaux/internes bloqués, résolution DNS puis refus des adresses privées/boucle locale/lien-local/métadonnées/multicast/réservées (IPv4, IPv6, IPv4 mappée, NAT64, 6to4, ULA…), redirections manuelles plafonnées à 3 et revalidées, timeout global 8 s, réponse bornée à 1 Mo (`HEAD` puis repli `GET`), `fetch`/`lookup` injectables.
+- **Ingestion idempotente** (`src/server/automation/ingest.ts`) : source active obligatoire, normalisation d'URL + `url_hash` (`computeUrlHash`), déduplication sur `ingest_items.url_hash` (doublon déjà traité renvoyé sans réseau ni IA), reprise d'un élément `failed` (`attempts` incrémenté), création `ingest_items` en `processing`, appel `analyzeSource()` qui crée l'article **`pending_review`** uniquement, puis statut final `processed`/`duplicate`/`failed`. Un échec d'analyse (`failed`, `budget_exceeded`, `invalid_input`) ou une indisponibilité renvoie une réponse exploitable par n8n (rejeu possible).
+- **Journalisation** (`src/server/automation/logs.ts`) : `automation_logs` (écriture `service_role` uniquement) avec `runId`, `workflowName`, `status` (`running`, `success`, `partial`, `failed`), étape, message, erreurs, durée et références optionnelles vérifiées (`sourceSlug`, `ingestItemId`, `articleId`) ; réponse `201`.
+- **Dépôt et routes** (`src/server/automation/repository.ts`, `service.ts`, `src/app/api/v1/automation/*`) : dépôt Supabase `service_role` (`server-only`), `await connection()`, `maxDuration = 60` sur l'ingestion, `Cache-Control: no-store`. Aucune migration supplémentaire : `sources`, `ingest_items` et `automation_logs` existent déjà.
+- **Workflow n8n** : [`automation/n8n/cyberbrief-rss-to-ingest.json`](automation/n8n/cyberbrief-rss-to-ingest.json) (planification → flux RSS → normalisation + signature HMAC → `POST /api/v1/automation/ingest`, livré inactif et sans secret) et [`automation/n8n/README.md`](automation/n8n/README.md) (contrat des webhooks, prérequis Docker, exemple SQL pour créer une source active, variantes Gmail/NVD/KEV, exemple de signature).
+- **Vérification sans réseau** : `npm run verify:automation` exécute **92/92 contrôles** avec dépôts, `fetch` et `lookup` simulés (HMAC, anti-rejeu, corps borné, schémas, anti-SSRF, ingestion nominale/cache/doublon/course/reprise/échecs/URL refusée, journaux). Aucun workflow n8n réel ni écriture en base lors de cette vérification.
 
 ---
 
@@ -287,7 +320,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 - L'envoi réel d'e-mails (confirmation d'inscription, réinitialisation) dépend de la configuration **URL Configuration** et d'un **SMTP personnalisé** dans le Dashboard Supabase ; sans cela, l'inscription publique peut être refusée par le quota d'e-mails intégré. Les parcours de liens ont été validés via `generateLink` de l'API admin.
 - Pas encore de limitation de débit applicative par IP sur les Server Actions (le service Auth Supabase applique ses propres limites ; un rate limiting applicatif est prévu en Phase 11).
-- Pas encore de contenu éditorial publié en base (les pages affichent des états vides honnêtes). La couche IA (Phase 5) est livrée et vérifiée avec des mocks, sans appel payant réel ni déclencheur automatique (webhook d'ingestion en Phase 6, administration en Phase 7) ; paiements et PWA restent prévus aux Phases 9 à 12.
+- Pas encore de contenu éditorial publié en base (les pages affichent des états vides honnêtes). La couche IA (Phase 5) et l'automatisation n8n (Phase 6) sont livrées et vérifiées avec des mocks, sans appel payant réel ni workflow n8n exécuté (administration en Phase 7) ; paiements et PWA restent prévus aux Phases 9 à 12.
 
 ---
 
@@ -309,7 +342,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | ---------------------------------- | --------------------------------------------------------------------------- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture applicative, rendu, i18n, authentification, IA, automatisation |
 | [DATABASE.md](DATABASE.md)         | Schéma PostgreSQL réel, relations, index, politiques RLS, vérification      |
-| [SECURITY.md](SECURITY.md)         | Mesures en place (Phases 1–5), résultats des tests, contrôles planifiés     |
+| [SECURITY.md](SECURITY.md)         | Mesures en place (Phases 1–6), résultats des tests, contrôles planifiés     |
 | [API.md](API.md)                   | Conventions et endpoints `/api/v1`                                          |
 | [DEPLOYMENT.md](DEPLOYMENT.md)     | Environnements, Supabase hébergé, Auth URLs / SMTP, dépannage               |
 | [CHANGELOG.md](CHANGELOG.md)       | Journal des modifications                                                   |
@@ -325,7 +358,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | 3     | Base de données et authentification | **Terminée**                          |
 | 4     | Système d'actualités                | **Livrée — en attente de validation** |
 | 5     | Intelligence artificielle           | **Livrée — en attente de validation** |
-| 6     | Automatisation n8n                  | Planifiée                             |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation** |
 | 7     | Administration                      | Planifiée                             |
 | 8     | Comptes utilisateurs                | Planifiée                             |
 | 9     | Abonnements et paiements (Stripe)   | Planifiée                             |

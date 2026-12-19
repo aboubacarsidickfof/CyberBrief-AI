@@ -1,0 +1,123 @@
+{
+  "name": "CyberBrief — RSS vers ingestion",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Toutes les 30 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-560, 0]
+    },
+    {
+      "parameters": {
+        "url": "https://www.cert.ssi.gouv.fr/feed/",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Flux RSS (à adapter)",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [-320, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst secret = $env.AUTOMATION_WEBHOOK_SECRET;\nconst appUrl = String($env.CYBERBRIEF_APP_URL || 'http://localhost:3000').replace(/\\/+$/, '');\nconst sourceSlug = $env.CYBERBRIEF_SOURCE_SLUG || 'cert-fr';\n\nif (!secret) {\n  throw new Error('AUTOMATION_WEBHOOK_SECRET manquant dans l’environnement n8n');\n}\n\nreturn items.map((item) => {\n  const entry = item.json;\n  const link = typeof entry.link === 'string' ? entry.link : (entry.link && entry.link.href) || '';\n  const payload = {\n    sourceSlug,\n    externalId: entry.guid || entry.id || link,\n    url: link,\n    title: entry.title || '',\n    excerpt: typeof entry.contentSnippet === 'string' ? entry.contentSnippet.slice(0, 2000) : '',\n    ...(entry.isoDate ? { publishedAt: entry.isoDate } : {}),\n    originalLocale: 'fr',\n    kind: 'advisory',\n    analysisLevel: 'technical_analysis',\n  };\n  const rawBody = JSON.stringify(payload);\n  const timestamp = String(Math.floor(Date.now() / 1000));\n  const signature = crypto\n    .createHmac('sha256', secret)\n    .update(`${timestamp}.${rawBody}`)\n    .digest('hex');\n\n  return {\n    json: {\n      rawBody,\n      headers: {\n        'Content-Type': 'application/json',\n        'X-CyberBrief-Timestamp': timestamp,\n        'X-CyberBrief-Signature': signature,\n      },\n      targetUrl: `${appUrl}/api/v1/automation/ingest`,\n      provenance: {\n        title: payload.title,\n        url: payload.url,\n        externalId: payload.externalId,\n      },\n    },\n  };\n});"
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Normaliser et signer (HMAC)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.targetUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-CyberBrief-Timestamp",
+              "value": "={{ $json.headers['X-CyberBrief-Timestamp'] }}"
+            },
+            {
+              "name": "X-CyberBrief-Signature",
+              "value": "={{ $json.headers['X-CyberBrief-Signature'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "POST /api/v1/automation/ingest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 0]
+    }
+  ],
+  "connections": {
+    "Toutes les 30 minutes": {
+      "main": [
+        [
+          {
+            "node": "Flux RSS (à adapter)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flux RSS (à adapter)": {
+      "main": [
+        [
+          {
+            "node": "Normaliser et signer (HMAC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normaliser et signer (HMAC)": {
+      "main": [
+        [
+          {
+            "node": "POST /api/v1/automation/ingest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a1000000-0000-4000-8000-000000000010",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "tags": []
+}

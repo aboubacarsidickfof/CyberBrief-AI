@@ -42,6 +42,16 @@ export function apiValidationError(details: ApiErrorDetail[]): NextResponse {
   return apiError(400, "validation_error", "Invalid request parameters.", details);
 }
 
+/** `401 unauthorized` : webhook sans signature valide ou horodatage hors tolérance. */
+export function apiUnauthorized(message = "Invalid or missing webhook signature."): NextResponse {
+  return apiError(401, "unauthorized", message);
+}
+
+/** `413 payload_too_large` : corps de requête au-delà de la limite autorisée. */
+export function apiPayloadTooLarge(): NextResponse {
+  return apiError(413, "payload_too_large", "Request body is too large.");
+}
+
 /** `404 not_found` : ressource absente ou non publiée. */
 export function apiNotFound(message = "The requested resource was not found."): NextResponse {
   return apiError(404, "not_found", message);

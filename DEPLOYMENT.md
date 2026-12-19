@@ -1,6 +1,6 @@
 # Déploiement — CyberBrief AI
 
-> **Statut : aucun déploiement public n'a encore été réalisé (Phase 12).** Les Phases 3 à 5 utilisent un **projet Supabase hébergé** comme base de données et service d'authentification, avec l'application exécutée localement (développement et build de production local). La couche IA (Phase 5) est vérifiée avec des mocks ; aucune clé OpenAI payante n'est nécessaire pour le build. Le déploiement public (GitHub → Vercel + Supabase + n8n) reste prévu en Phase 12, après validation des phases fonctionnelles.
+> **Statut : aucun déploiement public n'a encore été réalisé (Phase 12).** Les Phases 3 à 6 utilisent un **projet Supabase hébergé** comme base de données et service d'authentification, avec l'application exécutée localement (développement et build de production local). La couche IA (Phase 5) et l'automatisation n8n (Phase 6) sont vérifiées avec des mocks ; aucune clé OpenAI payante n'est nécessaire pour le build et aucun workflow n8n réel n'a encore été exécuté. Le déploiement public (GitHub → Vercel + Supabase + n8n) reste prévu en Phase 12, après validation des phases fonctionnelles.
 
 ---
 
@@ -56,7 +56,7 @@ Voir [`.env.example`](.env.example). Récapitulatif :
 | `OPENAI_OUTPUT_PRICE_PER_MTOK`         | Serveur     | 5                                                          | Tarif indicatif de sortie en USD par million de tokens (défaut 2) — à aligner sur le modèle                                                          |
 | `OLLAMA_BASE_URL`                      | Serveur     | 5                                                          | URL du serveur Ollama local (défaut `http://127.0.0.1:11434`, API native `/api/chat`)                                                                |
 | `OLLAMA_MODEL`                         | Serveur     | 5                                                          | Modèle Ollama installé localement (défaut `qwen3:8b`)                                                                                                |
-| `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6                                                          | Secret HMAC partagé avec n8n (`openssl rand -hex 32`)                                                                                                |
+| `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6 (**active** pour les webhooks)                           | Secret HMAC partagé avec n8n (`openssl rand -hex 32`) ; sans lui les webhooks `/api/v1/automation/*` répondent `503`                                 |
 | `STRIPE_SECRET_KEY`                    | **Serveur** | 9                                                          | Clé secrète Stripe                                                                                                                                   |
 | `STRIPE_WEBHOOK_SECRET`                | **Serveur** | 9                                                          | Secret de signature du webhook Stripe                                                                                                                |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`   | Publique    | 9                                                          | Clé publique Stripe                                                                                                                                  |
@@ -64,7 +64,8 @@ Voir [`.env.example`](.env.example). Récapitulatif :
 Règles : ne jamais committer `.env.local` ; ne jamais préfixer un secret par `NEXT_PUBLIC_` ; saisir les valeurs de production directement dans Vercel / Supabase.
 
 - **Authentification des utilisateurs** : seules `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` sont nécessaires au parcours utilisateur. Sans elles, l'application démarre mais les formulaires d'authentification sont désactivés avec un message d'indisponibilité.
-- `SUPABASE_SECRET_KEY` n'est **pas** utilisée par le parcours utilisateur ; elle sert à `npm run verify:db`, aux scripts d'administration, au dépôt de la couche IA (`src/server/ai/repository.ts`) et aux futurs webhooks.
+- `SUPABASE_SECRET_KEY` n'est **pas** utilisée par le parcours utilisateur ; elle sert à `npm run verify:db`, aux scripts d'administration, au dépôt de la couche IA (`src/server/ai/repository.ts`), au dépôt de l'automatisation (`src/server/automation/repository.ts`) et aux futurs webhooks.
+- `AUTOMATION_WEBHOOK_SECRET` est partagé entre l'application (`.env.local`, puis Vercel en Phase 12) et n8n. Il doit être identique des deux côtés et ne jamais être versionné ; en son absence, les webhooks répondent `503 service_unavailable`. Détail des variables et du calcul de signature : [`automation/n8n/README.md`](automation/n8n/README.md).
 - `OPENAI_API_KEY` n'est lue que par `src/lib/ai/client.ts` (`server-only`) ; `npm run verify:ai` n'en a pas besoin (mocks uniquement). Avant la première activation réelle, aligner `OPENAI_INPUT_PRICE_PER_MTOK` et `OPENAI_OUTPUT_PRICE_PER_MTOK` sur la grille tarifaire du modèle choisi.
 - **Mode Ollama local (gratuit)** : installer Ollama, télécharger un modèle (`ollama pull qwen3:8b`), puis renseigner `AI_PROVIDER=ollama`, `OLLAMA_MODEL=qwen3:8b` et éventuellement `OLLAMA_BASE_URL` dans `.env.local`. Aucune clé OpenAI n'est requise ; les tarifs sont forcés à `0`. Le serveur Ollama doit rester accessible uniquement en local (ne pas exposer le port 11434 publiquement).
 - `NEXT_PUBLIC_APP_URL` est lue à la compilation pour `public` : après modification, reconstruire (`npm run build`) ou relancer `npm run dev`. En HTTPS, les cookies de session deviennent automatiquement `Secure`.
@@ -144,7 +145,7 @@ npm run dev
 ```
 
 - Application : http://localhost:3000 (redirige vers `/fr` ou `/en`).
-- Santé : http://localhost:3000/api/v1/health (`version` attendue : `0.5.1`).
+- Santé : http://localhost:3000/api/v1/health (`version` attendue : `0.6.0`).
 - Vérification complète avant commit : `npm run check` (lint + typecheck + build).
 
 ### Supabase local (optionnel, Docker)
@@ -182,6 +183,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 - [ ] Variables d'environnement de production complètes, aucune clé de test.
 - [ ] `NEXT_PUBLIC_APP_URL` en HTTPS et Site URL / Redirect URLs Supabase alignés sur le domaine.
 - [ ] SMTP personnalisé configuré et testé (confirmation d'inscription, réinitialisation).
+- [ ] `AUTOMATION_WEBHOOK_SECRET` identique côté application et n8n, workflow n8n importé et testé sur un élément (sans publication automatique).
 - [ ] CSP à nonce active (Phase 11).
 - [ ] Sauvegardes vérifiées par un test de restauration.
 - [ ] Supervision de `/api/v1/health` en place.
@@ -190,10 +192,11 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 
 ## 7. n8n (Phase 6)
 
-- **Local** : conteneur Docker avec volume persistant, identifiants Gmail/OpenAI stockés dans le gestionnaire de credentials n8n.
-- **Production** : VPS dédié (Docker + HTTPS + sauvegarde des volumes), ou n8n Cloud si le coût est validé.
-- Le workflow exporté est versionné dans `automation/n8n/`.
-- Les webhooks appellent `https://<domaine>/api/v1/automation/*` avec signature HMAC.
+- **Local** : conteneur Docker avec volume persistant ; les identifiants Gmail / OpenAI restent dans le gestionnaire de credentials n8n, jamais dans le dépôt. Le workflow versionné [`automation/n8n/cyberbrief-rss-to-ingest.json`](automation/n8n/cyberbrief-rss-to-ingest.json) (livré inactif) s'importe via **Workflows → Import from File**.
+- **Production** : VPS dédié (Docker + HTTPS + sauvegarde des volumes), ou n8n Cloud si le coût est validé. Renseigner `AUTOMATION_WEBHOOK_SECRET` (identique à l'application), `CYBERBRIEF_APP_URL` et `CYBERBRIEF_SOURCE_SLUG` dans l'environnement n8n ; autoriser le module `crypto` et l'accès `$env` du nœud Code (`NODE_FUNCTION_ALLOW_BUILTIN=crypto`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`) uniquement sur une instance maîtrisée. Sur Docker Linux, ajouter `host.docker.internal:host-gateway` si n8n doit joindre l'application locale via `host.docker.internal`.
+- **Source** : créer au moins une source active (`sources.is_active = true`) avant le premier test ; exemple SQL pour CERT-FR dans [`automation/n8n/README.md`](automation/n8n/README.md). Aucune source n'est préchargée par les migrations.
+- **Webhooks** : les workflows appellent `https://<domaine>/api/v1/automation/ingest` et `/logs` avec les en-têtes `X-CyberBrief-Timestamp` et `X-CyberBrief-Signature` (HMAC SHA-256 de `${timestamp}.${corps brut}`). Le détail du contrat, les codes de réponse et un exemple de calcul de signature figurent dans [`automation/n8n/README.md`](automation/n8n/README.md).
+- **Vérification** : `npm run verify:automation` (92 contrôles, mocks uniquement). Le workflow n'a pas encore été exécuté dans un n8n réel.
 
 ---
 
@@ -208,24 +211,28 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 
 ## 9. Dépannage
 
-| Symptôme                                                                   | Cause probable                                                                                | Solution                                                                                       |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `npm run dev` : port 3000 occupé                                           | Autre processus sur le port                                                                   | `npm run dev -- -p 3001` (et adapter `NEXT_PUBLIC_APP_URL` + Redirect URLs Supabase)           |
-| `[env:client] Variables d'environnement invalides`                         | `NEXT_PUBLIC_APP_URL` mal formée dans `.env.local`                                            | Corriger l'URL (ex. `http://localhost:3000`), redémarrer                                       |
-| Formulaires d'authentification désactivés (« service indisponible »)       | `NEXT_PUBLIC_SUPABASE_URL` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` absente                  | Renseigner les deux variables dans `.env.local`, reconstruire/redémarrer                       |
-| Lien d'e-mail qui aboutit à la page d'accueil ou hors callback             | `http://localhost:3000/**` absent des Redirect URLs Supabase (repli sur la Site URL)          | Configurer **Authentication > URL Configuration** (Site URL + Redirect URLs) — voir § 4.3      |
-| `429 over_email_send_rate_limit` à l'inscription ou au mot de passe oublié | Service d'e-mail intégré Supabase saturé (quota très bas)                                     | Configurer un **SMTP personnalisé** — voir § 4.4 ; patienter avant de réessayer                |
-| `400 email_address_invalid` à l'inscription                                | Domaine d'e-mail refusé par Supabase (ex. `example.com`) ou adresse invalide                  | Utiliser une adresse réelle autorisée ; en test, créer l'utilisateur via l'API admin si besoin |
-| Callback → `?etat=lien-invalide`                                           | Lien expiré/déjà utilisé, `type` non autorisé, ou flux initié dans un autre navigateur (PKCE) | Demander un nouveau lien ; vérifier que le lien s'ouvre dans le même navigateur que la demande |
-| `AccessTokenRequiredError` avec la CLI Supabase                            | CLI non authentifiée                                                                          | `npx supabase login` puis `npx supabase link --project-ref csysfohgadnegoweagjx`               |
-| `next/root-params` introuvable ou types manquants                          | Types de routes non générés                                                                   | `npm run typecheck` (exécute `next typegen`) puis redémarrer                                   |
-| Build échoue sur le téléchargement des polices Google                      | Réseau restreint                                                                              | Autoriser `fonts.googleapis.com` / `fonts.gstatic.com` ou passer à `next/font/local`           |
-| Erreur « `dynamic` / `revalidate` not supported »                          | Option incompatible avec `cacheComponents`                                                    | Retirer l'export ; utiliser `use cache` + `cacheLife`/`cacheTag` ou `await connection()`       |
-| Boucle de redirection sur `/`                                              | Proxy non chargé ou mauvais emplacement                                                       | Vérifier que le fichier est bien `src/proxy.ts` et que le serveur a été redémarré              |
-| Boucle de redirection sur le tableau de bord                               | `NEXT_PUBLIC_SUPABASE_URL` / clé incorrecte ou projet Supabase inaccessible                   | Vérifier les clés dans `.env.local` et l'état du projet Supabase                               |
-| 404 sur une langue                                                         | Langue non supportée                                                                          | Ajouter la langue dans `src/lib/i18n/config.ts` et `messages/<code>.json`                      |
-| Erreur `server-only` à l'import d'un module serveur                        | Module importé depuis un Client Component                                                     | Déplacer l'appel dans un Server Component, une Server Action ou une Route Handler              |
-| `supabase start` échoue                                                    | Docker arrêté                                                                                 | Démarrer Docker Desktop puis relancer                                                          |
+| Symptôme                                                                   | Cause probable                                                                                | Solution                                                                                                                               |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev` : port 3000 occupé                                           | Autre processus sur le port                                                                   | `npm run dev -- -p 3001` (et adapter `NEXT_PUBLIC_APP_URL` + Redirect URLs Supabase)                                                   |
+| `[env:client] Variables d'environnement invalides`                         | `NEXT_PUBLIC_APP_URL` mal formée dans `.env.local`                                            | Corriger l'URL (ex. `http://localhost:3000`), redémarrer                                                                               |
+| Formulaires d'authentification désactivés (« service indisponible »)       | `NEXT_PUBLIC_SUPABASE_URL` ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` absente                  | Renseigner les deux variables dans `.env.local`, reconstruire/redémarrer                                                               |
+| Lien d'e-mail qui aboutit à la page d'accueil ou hors callback             | `http://localhost:3000/**` absent des Redirect URLs Supabase (repli sur la Site URL)          | Configurer **Authentication > URL Configuration** (Site URL + Redirect URLs) — voir § 4.3                                              |
+| `429 over_email_send_rate_limit` à l'inscription ou au mot de passe oublié | Service d'e-mail intégré Supabase saturé (quota très bas)                                     | Configurer un **SMTP personnalisé** — voir § 4.4 ; patienter avant de réessayer                                                        |
+| `400 email_address_invalid` à l'inscription                                | Domaine d'e-mail refusé par Supabase (ex. `example.com`) ou adresse invalide                  | Utiliser une adresse réelle autorisée ; en test, créer l'utilisateur via l'API admin si besoin                                         |
+| Callback → `?etat=lien-invalide`                                           | Lien expiré/déjà utilisé, `type` non autorisé, ou flux initié dans un autre navigateur (PKCE) | Demander un nouveau lien ; vérifier que le lien s'ouvre dans le même navigateur que la demande                                         |
+| `AccessTokenRequiredError` avec la CLI Supabase                            | CLI non authentifiée                                                                          | `npx supabase login` puis `npx supabase link --project-ref csysfohgadnegoweagjx`                                                       |
+| `next/root-params` introuvable ou types manquants                          | Types de routes non générés                                                                   | `npm run typecheck` (exécute `next typegen`) puis redémarrer                                                                           |
+| Build échoue sur le téléchargement des polices Google                      | Réseau restreint                                                                              | Autoriser `fonts.googleapis.com` / `fonts.gstatic.com` ou passer à `next/font/local`                                                   |
+| Erreur « `dynamic` / `revalidate` not supported »                          | Option incompatible avec `cacheComponents`                                                    | Retirer l'export ; utiliser `use cache` + `cacheLife`/`cacheTag` ou `await connection()`                                               |
+| Boucle de redirection sur `/`                                              | Proxy non chargé ou mauvais emplacement                                                       | Vérifier que le fichier est bien `src/proxy.ts` et que le serveur a été redémarré                                                      |
+| Boucle de redirection sur le tableau de bord                               | `NEXT_PUBLIC_SUPABASE_URL` / clé incorrecte ou projet Supabase inaccessible                   | Vérifier les clés dans `.env.local` et l'état du projet Supabase                                                                       |
+| 404 sur une langue                                                         | Langue non supportée                                                                          | Ajouter la langue dans `src/lib/i18n/config.ts` et `messages/<code>.json`                                                              |
+| Erreur `server-only` à l'import d'un module serveur                        | Module importé depuis un Client Component                                                     | Déplacer l'appel dans un Server Component, une Server Action ou une Route Handler                                                      |
+| `supabase start` échoue                                                    | Docker arrêté                                                                                 | Démarrer Docker Desktop puis relancer                                                                                                  |
+| Webhook `401 unauthorized`                                                 | Signature ou horodatage invalide/expiré, ou `AUTOMATION_WEBHOOK_SECRET` différent côté n8n    | Vérifier que le secret est identique des deux côtés, signer exactement le corps brut envoyé, synchroniser l'horloge (tolérance ±300 s) |
+| Webhook `413 payload_too_large`                                            | Corps supérieur à 128 Ko (ingestion) ou 32 Ko (journaux)                                      | Transmettre un extrait court (`excerpt`/`content` bornés), pas un message intégral                                                     |
+| Webhook `400 validation_error` (source ou URL)                             | `sourceSlug` inconnu/inactif, ou URL refusée par l'anti-SSRF                                  | Créer une source active (exemple SQL dans `automation/n8n/README.md`) et n'envoyer que des URL HTTPS publiques                         |
+| Webhook `503 service_unavailable`                                          | `AUTOMATION_WEBHOOK_SECRET` absent, Supabase injoignable ou fournisseur IA non configuré      | Renseigner le secret / la configuration IA (OpenAI ou Ollama) puis rejouer l'élément en échec                                          |
 
 ---
 
@@ -234,6 +241,8 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 ```bash
 npm run check                       # lint + typecheck + build
 npm run verify:db                   # matrice base + RLS (250 contrôles) sur la base cible de dev/staging
+npm run verify:ai                   # couche IA avec mocks (121 contrôles)
+npm run verify:automation           # automatisation n8n avec mocks (92 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

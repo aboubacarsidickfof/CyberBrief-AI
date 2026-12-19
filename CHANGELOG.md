@@ -4,6 +4,37 @@ Toutes les modifications notables de CyberBrief AI sont documentées dans ce fic
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.6.0] — 2026-12-18 — Phase 6 : automatisation n8n (webhooks signés, anti-SSRF, ingestion idempotente)
+
+### Ajouté
+
+- **Authentification des webhooks** (`src/lib/automation/hmac.ts`, `src/lib/automation/webhook.ts`) : en-têtes `X-CyberBrief-Timestamp` (Unix secondes) et `X-CyberBrief-Signature` (HMAC SHA-256 hexadécimal de `${timestamp}.${corps brut}`, préfixe `sha256=` accepté), tolérance anti-rejeu ±300 s, comparaison `timingSafeEqual` ; lecture du corps brut en flux bornée (128 Ko pour l'ingestion, 32 Ko pour les journaux, `413 payload_too_large`).
+- **Validation stricte** (`src/lib/automation/schemas.ts`) : schémas Zod fermés (aucun champ inconnu) pour l'ingestion (`sourceSlug`, `url` HTTPS sans identifiants, `title`, `excerpt`, `content` borné, `publishedAt` ISO avec fuseau, `originalLocale`, `kind`, `cveIds`, `analysisLevel` optionnel) et les journaux (`runId`, `workflowName`, `status`, références optionnelles UUID) ; niveau d'analyse par défaut `technical_analysis` pour avis/vulnérabilités/rapports et `quick_summary` pour les actualités ; `deep_analysis` uniquement sur demande explicite.
+- **Protection anti-SSRF** (`src/lib/security/url-verification.ts`) : HTTPS uniquement (port 443, sans identifiants intégrés), blocage des hôtes locaux/internes, résolution DNS puis refus de toutes les adresses privées, boucle locale, lien-local, métadonnées cloud, multicast ou réservées (IPv4/IPv6, IPv4 mappée, NAT64, 6to4, ULA…) ; redirections suivies manuellement (3 maximum) et revalidées à chaque saut ; délai global 8 s et réponse bornée à 1 Mo ; `fetch` et `lookup` injectables.
+- **Ingestion idempotente** (`src/server/automation/ingest.ts`) : source active obligatoire, normalisation d'URL et `url_hash` via `computeUrlHash`, déduplication `ingest_items.url_hash` (réponse idempotente `duplicate` sans réseau ni IA), reprise d'un élément `failed` (`attempts` incrémenté), création `ingest_items` en `processing`, appel `analyzeSource()` (article créé uniquement en `pending_review`), mise à jour finale (`processed`, `duplicate`, `failed`) et gestion de `budget_exceeded`, `invalid_input` et `unavailable`.
+- **Journalisation** (`src/server/automation/logs.ts`) : insertion dans `automation_logs` après vérification d'existence des références optionnelles (`sourceSlug`, `ingestItemId`, `articleId`) ; réponse `201`.
+- **Dépôt et câblage serveur** (`src/server/automation/repository.ts`, `service.ts`, `src/lib/api/automation-webhook.ts`) : écritures `service_role` (`server-only`) sur `sources`, `ingest_items` et `automation_logs` ; `503 service_unavailable` si le secret, le dépôt Supabase ou le fournisseur IA est indisponible.
+- **Routes API** : `POST /api/v1/automation/ingest` (`maxDuration = 60`) et `POST /api/v1/automation/logs` (`await connection()`, réponses `200`/`201`, `400 validation_error`, `401 unauthorized`, `413 payload_too_large`, `503 service_unavailable`, `Cache-Control: no-store`).
+- **Workflow n8n versionné** (`automation/n8n/cyberbrief-rss-to-ingest.json`, `automation/n8n/README.md`) : planification → flux RSS → normalisation + signature HMAC dans un nœud Code (`crypto`, `$env`) → `POST /api/v1/automation/ingest` ; livré inactif et sans secret ; prérequis Docker, exemple SQL de source et variantes Gmail/NVD/KEV documentés.
+- **Vérification dédiée** : `npm run verify:automation` (`scripts/verify-automation.mts`) — **92/92 contrôles** avec dépôts, `fetch` et `lookup` simulés (HMAC, corps borné, schémas, IP privées/publiques, redirections, DNS privé, timeout et taille, ingestion nominale/cache/doublon/course/reprise/échecs/URL refusée, journaux).
+
+### Modifié
+
+- `package.json` / `package-lock.json` : version `0.6.0`, script `verify:automation`.
+- `src/lib/api/response.ts` : `apiUnauthorized()` (`401`) et `apiPayloadTooLarge()` (`413`).
+- Documentation : `README.md`, `API.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEPLOYMENT.md`, `CHANGELOG.md`.
+
+### Vérifié
+
+- `npm run verify:automation` : **92/92 contrôles réussis** (mocks uniquement, aucun réseau ni écriture en base).
+- `npm run verify:ai` : **121/121 contrôles réussis**.
+- `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm audit` : réussis ; sonde `GET /api/v1/health` : `200`, `version: "0.6.0"`, `Cache-Control: no-store`.
+
+### Non réalisé à ce stade
+
+- Aucun workflow n8n réel exécuté, aucun secret de production configuré, aucune source créée en base (exemple SQL fourni dans `automation/n8n/README.md`) ; aucun déploiement (Phase 12).
+- Aucun appel réseau réel de vérification d'URL ni déclenchement d'IA payant ; rate limiting applicatif et CSP à nonce restent prévus en Phase 11.
+
 ## [0.5.1] — 2026-12-18 — Adaptateur Ollama local (IA gratuite, sans clé)
 
 ### Ajouté
