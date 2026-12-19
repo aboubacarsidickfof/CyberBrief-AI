@@ -4,6 +4,26 @@ Toutes les modifications notables de CyberBrief AI sont documentées dans ce fic
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.5.1] — 2026-12-18 — Adaptateur Ollama local (IA gratuite, sans clé)
+
+### Ajouté
+
+- **Fournisseur configurable** (`AI_PROVIDER=openai|ollama`, défaut `openai` pour compatibilité) dans `src/lib/env.server.ts` et `.env.example`.
+- **Adaptateur Ollama** (`src/lib/ai/ollama.ts`) : appel `POST {OLLAMA_BASE_URL}/api/chat` (`http://127.0.0.1:11434` par défaut) avec `format` JSON Schema dérivé du schéma Zod par niveau, `stream: false`, `temperature: 0`, `num_predict` borné par `OPENAI_MAX_OUTPUT_TOKENS`, timeout par `AbortSignal`, extraction de `message.content` (JSON brut ou bloc de code), tokens `prompt_eval_count`/`eval_count`, erreurs HTTP et JSON explicites.
+- **Variables serveur** : `AI_PROVIDER`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (défaut `qwen3:8b`).
+- **Câblage serveur** (`src/lib/ai/client.ts`, `src/server/ai/analyze-source.ts`) : `createConfiguredAiClient()`, `getConfiguredAiModel()`, `isAiConfigured()` ; en mode `ollama`, aucune clé requise, tarifs forcés à `0` et clé de masquage nulle. Le plafond mensuel, le cache, les doublons, les retries Zod et la création en `pending_review` restent inchangés.
+- **Vérifications** (`scripts/verify-ai.mts`) : **121/121 contrôles** avec `fetch` simulé (requête Ollama, JSON Schema strict, parsing, blocs de code, JSON invalide, erreur HTTP 404, réponse non JSON, bout en bout avec analyse et article `pending_review`).
+
+### Modifié
+
+- `package.json` / `package-lock.json` : version `0.5.1`.
+- Documentation : `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DEPLOYMENT.md`, `API.md`, `CHANGELOG.md`.
+
+### Vérifié
+
+- `npm run verify:ai` : **121/121 contrôles réussis** (aucun appel réseau réel, aucune écriture en base).
+- `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build` réussis.
+
 ## [0.5.0] — 2026-12-18 — Phase 5 : couche IA (analyses structurées, validation humaine obligatoire)
 
 ### Ajouté

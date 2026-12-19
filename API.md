@@ -36,7 +36,7 @@ Sonde de disponibilité, sans authentification, exécutée à chaque requête (`
 {
   "status": "ok",
   "service": "CyberBrief AI",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "timestamp": "2026-12-16T22:46:00.930Z"
 }
 ```

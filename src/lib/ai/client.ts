@@ -5,17 +5,20 @@ import { zodTextFormat } from "openai/helpers/zod";
 
 import { getServerEnv } from "@/lib/env.server";
 
+import { createOllamaAiClient, DEFAULT_OLLAMA_BASE_URL } from "./ollama";
 import type { AiClient } from "./types";
 
 /**
- * Client OpenAI côté serveur uniquement.
+ * Clients IA côté serveur uniquement.
  *
  * - `server-only` empêche tout import depuis un composant client.
- * - `maxRetries: 0` : les tentatives sont pilotées et journalisées par notre
- *   orchestration (bornées par `OPENAI_MAX_ATTEMPTS`).
- * - `store: false` : aucune conservation côté OpenAI au-delà de la réponse.
- * - Aucun appel n'est effectué sans `OPENAI_API_KEY`.
+ * - Fournisseur `openai` : Responses API, `maxRetries: 0` (les tentatives sont
+ *   pilotées et journalisées par notre orchestration), `store: false`, aucun
+ *   appel sans `OPENAI_API_KEY`.
+ * - Fournisseur `ollama` : API locale `/api/chat`, sans clé ni coût.
  */
+
+export type AiProvider = "openai" | "ollama";
 
 let cachedClient: { apiKey: string; baseURL: string | null; client: OpenAI } | null = null;
 
@@ -47,9 +50,22 @@ function getOpenAIClient(): OpenAI | null {
   return client;
 }
 
-/** Vrai si la couche IA est configurée (clé API présente). */
+/** Vrai si le fournisseur IA sélectionné est configuré. */
 export function isAiConfigured(): boolean {
-  return Boolean(getServerEnv().OPENAI_API_KEY);
+  const env = getServerEnv();
+
+  if (env.AI_PROVIDER === "ollama") {
+    return true;
+  }
+
+  return Boolean(env.OPENAI_API_KEY);
+}
+
+/** Modèle effectif du fournisseur sélectionné (utilisé aussi pour l'empreinte). */
+export function getConfiguredAiModel(): string {
+  const env = getServerEnv();
+
+  return env.AI_PROVIDER === "ollama" ? env.OLLAMA_MODEL : env.OPENAI_MODEL;
 }
 
 export function createOpenAIAiClient(): AiClient | null {
@@ -84,4 +100,16 @@ export function createOpenAIAiClient(): AiClient | null {
       };
     },
   };
+}
+
+export function createConfiguredAiClient(): AiClient | null {
+  const env = getServerEnv();
+
+  if (env.AI_PROVIDER === "ollama") {
+    return createOllamaAiClient({
+      baseUrl: env.OLLAMA_BASE_URL ?? DEFAULT_OLLAMA_BASE_URL,
+    });
+  }
+
+  return createOpenAIAiClient();
 }

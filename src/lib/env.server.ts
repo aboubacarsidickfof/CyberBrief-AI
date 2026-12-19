@@ -21,6 +21,12 @@ const serverEnvSchema = z.object({
   // Phase 3 — Supabase
   SUPABASE_SECRET_KEY: optionalString,
 
+  // Phase 5 — Fournisseur IA (`openai` par défaut, ou `ollama` local gratuit)
+  AI_PROVIDER: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.enum(["openai", "ollama"]).default("openai"),
+  ),
+
   // Phase 5 — OpenAI
   OPENAI_API_KEY: optionalString,
   OPENAI_MODEL: z.preprocess(
@@ -53,6 +59,13 @@ const serverEnvSchema = z.object({
     z.coerce.number().positive().max(10_000).default(25),
   ),
 
+  // Phase 5 — Ollama local (gratuit, sans clé API)
+  OLLAMA_BASE_URL: optionalUrl,
+  OLLAMA_MODEL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().min(1).max(80).default("qwen3:8b"),
+  ),
+
   // Phase 6 — Automatisation n8n
   AUTOMATION_WEBHOOK_SECRET: optionalString,
 
@@ -71,6 +84,7 @@ export function getServerEnv(): ServerEnv {
     const parsed = serverEnvSchema.safeParse({
       NODE_ENV: process.env.NODE_ENV,
       SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+      AI_PROVIDER: process.env.AI_PROVIDER,
       OPENAI_API_KEY: process.env.OPENAI_API_KEY,
       OPENAI_MODEL: process.env.OPENAI_MODEL,
       OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
@@ -80,6 +94,8 @@ export function getServerEnv(): ServerEnv {
       OPENAI_INPUT_PRICE_PER_MTOK: process.env.OPENAI_INPUT_PRICE_PER_MTOK,
       OPENAI_OUTPUT_PRICE_PER_MTOK: process.env.OPENAI_OUTPUT_PRICE_PER_MTOK,
       OPENAI_MONTHLY_BUDGET_USD: process.env.OPENAI_MONTHLY_BUDGET_USD,
+      OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL,
+      OLLAMA_MODEL: process.env.OLLAMA_MODEL,
       AUTOMATION_WEBHOOK_SECRET: process.env.AUTOMATION_WEBHOOK_SECRET,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,

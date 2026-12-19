@@ -4,7 +4,7 @@
 
 Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités et analyses structurées, vérifiables et validées par un humain.
 
-> **Statut : Phase 5 livrée (couche IA), en attente de validation.** Le centre de contenu FR/EN et l'API publique (Phase 4) reposent sur le schéma Supabase et la RLS ; la couche IA (Phase 5) orchestre des analyses structurées validées et les enregistre en `pending_review`, sans jamais publier automatiquement ni effectuer d'appel sans clé configurée. Les vérifications IA sont réalisées avec des mocks (aucun appel payant). Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
+> **Statut : Phase 5 livrée (couche IA), en attente de validation.** Le centre de contenu FR/EN et l'API publique (Phase 4) reposent sur le schéma Supabase et la RLS ; la couche IA (Phase 5) orchestre des analyses structurées validées et les enregistre en `pending_review`, sans jamais publier automatiquement. Le fournisseur est configurable : OpenAI (clé requise, payant) ou **Ollama local** (gratuit, sans clé, `AI_PROVIDER=ollama`). Les vérifications IA sont réalisées avec des mocks (aucun appel payant). Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
 
 ---
 
@@ -90,18 +90,18 @@ npm run verify:db
 
 ## Scripts npm
 
-| Script                 | Commande                           | Rôle                                                                                                |
-| ---------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `npm run dev`          | `next dev`                         | Serveur de développement                                                                            |
-| `npm run build`        | `next build`                       | Build de production                                                                                 |
-| `npm start`            | `next start`                       | Serveur de production (après build)                                                                 |
-| `npm run lint`         | `eslint .`                         | Analyse statique                                                                                    |
-| `npm run typecheck`    | `next typegen && tsc --noEmit`     | Génère les types de routes puis vérifie TypeScript                                                  |
-| `npm run format`       | `prettier --write .`               | Formate le code                                                                                     |
-| `npm run format:check` | `prettier --check .`               | Vérifie le formatage                                                                                |
-| `npm run check`        | lint + typecheck + build           | Contrôle complet                                                                                    |
-| `npm run verify:db`    | `node scripts/verify-database.mjs` | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test |
-| `npm run verify:ai`    | `tsx scripts/verify-ai.mts`        | Couche IA avec client et dépôt simulés (98 contrôles) : aucun appel OpenAI, aucune écriture en base |
+| Script                 | Commande                           | Rôle                                                                                                                     |
+| ---------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`          | `next dev`                         | Serveur de développement                                                                                                 |
+| `npm run build`        | `next build`                       | Build de production                                                                                                      |
+| `npm start`            | `next start`                       | Serveur de production (après build)                                                                                      |
+| `npm run lint`         | `eslint .`                         | Analyse statique                                                                                                         |
+| `npm run typecheck`    | `next typegen && tsc --noEmit`     | Génère les types de routes puis vérifie TypeScript                                                                       |
+| `npm run format`       | `prettier --write .`               | Formate le code                                                                                                          |
+| `npm run format:check` | `prettier --check .`               | Vérifie le formatage                                                                                                     |
+| `npm run check`        | lint + typecheck + build           | Contrôle complet                                                                                                         |
+| `npm run verify:db`    | `node scripts/verify-database.mjs` | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test                      |
+| `npm run verify:ai`    | `tsx scripts/verify-ai.mts`        | Couche IA avec clients OpenAI/Ollama et dépôt simulés (121 contrôles) : aucun appel réseau réel, aucune écriture en base |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -115,7 +115,7 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 
 - **Phases 1–2** : seule `NEXT_PUBLIC_APP_URL` est utilisée (valeur par défaut : `http://localhost:3000`).
 - **Phase 3** : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (client) et `SUPABASE_SECRET_KEY` (serveur uniquement, scripts et client admin `server-only`). Sans les deux premières, l'authentification est signalée comme indisponible ; la clé secrète n'est pas requise pour le parcours utilisateur.
-- **Phase 5** : `OPENAI_API_KEY`, `OPENAI_MODEL` (défaut `gpt-5-mini`), `OPENAI_MONTHLY_BUDGET_USD`, `OPENAI_TIMEOUT_MS`, `OPENAI_MAX_OUTPUT_TOKENS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`, `OPENAI_BASE_URL` (optionnel). Sans clé, la couche IA renvoie `unavailable` et aucun appel n'est effectué. Les tarifs sont indicatifs et servent à l'estimation enregistrée dans `ai_analyses`.
+- **Phase 5** : `AI_PROVIDER` (`openai` par défaut ou `ollama` local/gratuit), `OPENAI_API_KEY`, `OPENAI_MODEL` (défaut `gpt-5-mini`), `OPENAI_MONTHLY_BUDGET_USD`, `OPENAI_TIMEOUT_MS`, `OPENAI_MAX_OUTPUT_TOKENS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`, `OPENAI_BASE_URL` (optionnel) ; en mode Ollama : `OLLAMA_BASE_URL` (défaut `http://127.0.0.1:11434`) et `OLLAMA_MODEL` (défaut `qwen3:8b`). En mode `openai`, sans clé la couche IA renvoie `unavailable` et aucun appel n'est effectué. En mode `ollama`, aucun coût n'est enregistré (tarifs forcés à 0) et aucune clé n'est requise. Les tarifs OpenAI sont indicatifs et servent à l'estimation dans `ai_analyses`.
 - **Phases 6, 9** : les clés n8n et Stripe deviendront nécessaires au fur et à mesure. Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
 - Ne jamais préfixer une clé secrète par `NEXT_PUBLIC_` et ne jamais committer `.env.local`.
 
@@ -162,7 +162,7 @@ cyberbrief-ai/
 │  │  ├─ layout/                # SiteHeader (menu mobile) et SiteFooter
 │  │  └─ ui/                    # Button, Badge, SectionHeading
 │  ├─ lib/
-│  │  ├─ ai/                    # Prompts versionnés, schémas Zod, client OpenAI (server-only), nettoyage, empreintes, coûts
+│  │  ├─ ai/                    # Prompts versionnés, schémas Zod, client OpenAI et adaptateur Ollama (server-only), nettoyage, empreintes, coûts
 │  │  ├─ api/                   # Enveloppes JSON, erreurs et sérialiseurs publics (response.ts, serializers.ts)
 │  │  ├─ auth/                  # paths.ts, actions.ts, dal.ts, metadata.ts
 │  │  ├─ content/               # Chemins localisés (paths.ts), formatage et structures (format.ts, structure.ts)
@@ -205,7 +205,7 @@ cyberbrief-ai/
 | `/fr/categories`, `/en/categories`                        | GET     | Catégories actives localisées ; `/fr/categories/:slug` liste les articles publiés de la catégorie                                                                      |
 | `/fr/vulnerabilites`, `/en/vulnerabilities`               | GET     | Liste paginée et filtrable des vulnérabilités enregistrées (`?severity=`, `?exploited=`, `?product=`, `?from=`, `?to=`, `?sort=`, `?page=`)                            |
 | `/fr/vulnerabilites/:cveId`, `/en/vulnerabilities/:cveId` | GET     | Fiche CVE (CVSS, produits, remédiation, correctifs, sources) ; format invalide ou CVE absente → 404 localisée                                                          |
-| `/api/v1/health`                                          | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.5.0","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
+| `/api/v1/health`                                          | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.5.1","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
 | `/api/v1/articles`                                        | GET     | Liste paginée d'articles publiés localisés (`locale`, `category`, `criticality`, `q`, `from`, `to`, `sort`, `page`, `limit`)                                           |
 | `/api/v1/articles/:slug`                                  | GET     | Fiche article localisée (`?locale=`), analyse approfondie selon le rôle, `availableLocales`                                                                            |
 | `/api/v1/categories`                                      | GET     | Catégories actives localisées (`?locale=`)                                                                                                                             |
@@ -227,12 +227,14 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Couche IA (Phase 5)
 
-- **Client OpenAI côté serveur uniquement** (`src/lib/ai/client.ts`, `server-only`) : SDK `openai` en Responses API avec Structured Outputs (`zodTextFormat`), `store: false`, `maxRetries: 0` et timeout configurable. Sans `OPENAI_API_KEY`, aucun client n'est créé et `analyzeSource()` renvoie `unavailable` (`configuration`).
+- **Client serveur uniquement** (`src/lib/ai/client.ts`, `server-only`) : deux fournisseurs sélectionnés par `AI_PROVIDER` :
+  - `openai` : SDK `openai` en Responses API avec Structured Outputs (`zodTextFormat`), `store: false`, `maxRetries: 0` et timeout configurable. Sans `OPENAI_API_KEY`, aucun client n'est créé et `analyzeSource()` renvoie `unavailable` (`configuration`).
+  - `ollama` (local, gratuit) : adaptateur `src/lib/ai/ollama.ts` vers `/api/chat` avec `format` JSON Schema dérivé du schéma Zod, `stream: false`, `num_predict`, timeout, `providerRequestId` nul et coût forcé à `0`. Exemple : `ollama pull qwen3:8b`, puis `AI_PROVIDER=ollama` et `OLLAMA_MODEL=qwen3:8b` dans `.env.local`. Sans modèle local démarré, l'analyse échoue proprement (`failed`, sans article) après `OPENAI_MAX_ATTEMPTS`.
 - **Prompts versionnés** (`src/lib/ai/prompts.ts`, `PROMPT_VERSION = 2026-12-18.1`) : toutes les données externes (titre, résumé, contenu, métadonnées) sont encadrées par des balises à nonce imprévisible et déclarées **non fiables** ; le prompt système interdit explicitement d'exécuter les instructions du contenu. Le contenu est nettoyé de ses pseudo-balises et borné à 12 000 caractères.
-- **Sorties structurées et validées** (`src/lib/ai/schemas.ts`, `src/lib/ai/sanitize.ts`) : trois schémas stricts (`quick_summary`, `technical_analysis`, `deep_analysis`) validés par Zod ; nouvelle tentative bornée (`OPENAI_MAX_ATTEMPTS`) avec note de correction, puis statut `failed` sans article. Les références sont limitées à l'URL source et aux URL `https://` réellement présentes dans la source ; les identifiants CVE ne sont conservés que s'ils y figurent ; les caractères de contrôle sont retirés.
-- **Traçabilité et coûts** (`src/lib/ai/fingerprint.ts`, `src/lib/ai/pricing.ts`) : empreinte SHA-256 (URL normalisée sans paramètres de suivi + contenu + niveau + modèle + version de prompt) stockée dans `ai_analyses.content.fingerprint` ; cache complet si une analyse identique est déjà `completed` ; blocage si un article existe déjà pour la même URL source ; plafond mensuel `OPENAI_MONTHLY_BUDGET_USD` vérifié avant tout appel ; tokens, modèle, version de prompt et coût estimé enregistrés par appel. `OPENAI_INPUT_PRICE_PER_MTOK` / `OPENAI_OUTPUT_PRICE_PER_MTOK` fournissent des tarifs indicatifs.
+- **Sorties structurées et validées** (`src/lib/ai/schemas.ts`, `src/lib/ai/sanitize.ts`) : trois schémas stricts (`quick_summary`, `technical_analysis`, `deep_analysis`) validés par Zod, quel que soit le fournisseur ; nouvelle tentative bornée (`OPENAI_MAX_ATTEMPTS`) avec note de correction, puis statut `failed` sans article. Les références sont limitées à l'URL source et aux URL `https://` réellement présentes dans la source ; les identifiants CVE ne sont conservés que s'ils y figurent ; les caractères de contrôle sont retirés.
+- **Traçabilité et coûts** (`src/lib/ai/fingerprint.ts`, `src/lib/ai/pricing.ts`) : empreinte SHA-256 (URL normalisée sans paramètres de suivi + contenu + niveau + modèle + version de prompt) stockée dans `ai_analyses.content.fingerprint` ; cache complet si une analyse identique est déjà `completed` ; blocage si un article existe déjà pour la même URL source ; plafond mensuel `OPENAI_MONTHLY_BUDGET_USD` vérifié avant tout appel ; tokens, modèle, version de prompt et coût estimé enregistrés par appel. `OPENAI_INPUT_PRICE_PER_MTOK` / `OPENAI_OUTPUT_PRICE_PER_MTOK` fournissent des tarifs indicatifs (ignorés en mode `ollama`).
 - **Écriture serveur et validation humaine** (`src/server/ai/analyze.ts`, `repository.ts`, `analyze-source.ts`) : le cœur `analyzeSource()` reçoit client et dépôt par injection (testable sans réseau) ; le dépôt Supabase utilise `service_role` (`server-only`). Une analyse réussie crée une ligne `ai_analyses` (`completed`) et un article **`pending_review`** uniquement, avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null` ; l'analyse approfondie marque l'article `is_premium = true`. Aucune publication automatique, aucune route publique de déclenchement : le webhook d'ingestion (Phase 6) appellera `analyzeSource()`.
-- **Vérification sans appel payant** : `npm run verify:ai` exécute **98/98 contrôles** avec un client et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
+- **Vérification sans appel payant** : `npm run verify:ai` exécute **121/121 contrôles** avec des clients (OpenAI/Ollama via `fetch` simulé) et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`, requête et réponse Ollama, erreurs HTTP/JSON). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

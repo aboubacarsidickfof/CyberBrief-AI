@@ -44,7 +44,8 @@ Voir [`.env.example`](.env.example). Récapitulatif :
 | `NEXT_PUBLIC_SUPABASE_URL`             | Publique    | 3 (**active**)                                             | URL du projet Supabase                                                                                                                               |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publique    | 3 (**active**)                                             | Clé publishable (`sb_publishable_…`, ex-ANON_KEY)                                                                                                    |
 | `SUPABASE_SECRET_KEY`                  | **Serveur** | 3 (**active**)                                             | Clé secrète (`sb_secret_…`, ex-SERVICE_ROLE_KEY), contourne la RLS ; scripts et client admin `server-only`                                           |
-| `OPENAI_API_KEY`                       | **Serveur** | 5 (optionnelle tant que la couche IA n'est pas déclenchée) | Clé API OpenAI ; sans elle, `analyzeSource()` renvoie `unavailable` sans appel                                                                       |
+| `AI_PROVIDER`                          | Serveur     | 5                                                          | Fournisseur IA : `openai` (défaut, payant) ou `ollama` (local, gratuit)                                                                              |
+| `OPENAI_API_KEY`                       | **Serveur** | 5 (optionnelle tant que la couche IA n'est pas déclenchée) | Clé API OpenAI ; requise en mode `openai`, sans elle `analyzeSource()` renvoie `unavailable` sans appel                                              |
 | `OPENAI_MODEL`                         | Serveur     | 5                                                          | Modèle économique (défaut `gpt-5-mini`)                                                                                                              |
 | `OPENAI_BASE_URL`                      | Serveur     | 5                                                          | Point d'entrée compatible OpenAI (optionnel, proxy/passerelle)                                                                                       |
 | `OPENAI_MONTHLY_BUDGET_USD`            | Serveur     | 5                                                          | Plafond mensuel en USD (défaut 25) ; aucun appel au-delà                                                                                             |
@@ -53,6 +54,8 @@ Voir [`.env.example`](.env.example). Récapitulatif :
 | `OPENAI_MAX_ATTEMPTS`                  | Serveur     | 5                                                          | Tentatives maximales en cas de sortie invalide (défaut 2, max 3)                                                                                     |
 | `OPENAI_INPUT_PRICE_PER_MTOK`          | Serveur     | 5                                                          | Tarif indicatif d'entrée en USD par million de tokens (défaut 0,25) — à aligner sur le modèle                                                        |
 | `OPENAI_OUTPUT_PRICE_PER_MTOK`         | Serveur     | 5                                                          | Tarif indicatif de sortie en USD par million de tokens (défaut 2) — à aligner sur le modèle                                                          |
+| `OLLAMA_BASE_URL`                      | Serveur     | 5                                                          | URL du serveur Ollama local (défaut `http://127.0.0.1:11434`, API native `/api/chat`)                                                                |
+| `OLLAMA_MODEL`                         | Serveur     | 5                                                          | Modèle Ollama installé localement (défaut `qwen3:8b`)                                                                                                |
 | `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6                                                          | Secret HMAC partagé avec n8n (`openssl rand -hex 32`)                                                                                                |
 | `STRIPE_SECRET_KEY`                    | **Serveur** | 9                                                          | Clé secrète Stripe                                                                                                                                   |
 | `STRIPE_WEBHOOK_SECRET`                | **Serveur** | 9                                                          | Secret de signature du webhook Stripe                                                                                                                |
@@ -63,6 +66,7 @@ Règles : ne jamais committer `.env.local` ; ne jamais préfixer un secret par `
 - **Authentification des utilisateurs** : seules `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` sont nécessaires au parcours utilisateur. Sans elles, l'application démarre mais les formulaires d'authentification sont désactivés avec un message d'indisponibilité.
 - `SUPABASE_SECRET_KEY` n'est **pas** utilisée par le parcours utilisateur ; elle sert à `npm run verify:db`, aux scripts d'administration, au dépôt de la couche IA (`src/server/ai/repository.ts`) et aux futurs webhooks.
 - `OPENAI_API_KEY` n'est lue que par `src/lib/ai/client.ts` (`server-only`) ; `npm run verify:ai` n'en a pas besoin (mocks uniquement). Avant la première activation réelle, aligner `OPENAI_INPUT_PRICE_PER_MTOK` et `OPENAI_OUTPUT_PRICE_PER_MTOK` sur la grille tarifaire du modèle choisi.
+- **Mode Ollama local (gratuit)** : installer Ollama, télécharger un modèle (`ollama pull qwen3:8b`), puis renseigner `AI_PROVIDER=ollama`, `OLLAMA_MODEL=qwen3:8b` et éventuellement `OLLAMA_BASE_URL` dans `.env.local`. Aucune clé OpenAI n'est requise ; les tarifs sont forcés à `0`. Le serveur Ollama doit rester accessible uniquement en local (ne pas exposer le port 11434 publiquement).
 - `NEXT_PUBLIC_APP_URL` est lue à la compilation pour `public` : après modification, reconstruire (`npm run build`) ou relancer `npm run dev`. En HTTPS, les cookies de session deviennent automatiquement `Secure`.
 
 ---
@@ -140,7 +144,7 @@ npm run dev
 ```
 
 - Application : http://localhost:3000 (redirige vers `/fr` ou `/en`).
-- Santé : http://localhost:3000/api/v1/health (`version` attendue : `0.3.0`).
+- Santé : http://localhost:3000/api/v1/health (`version` attendue : `0.5.1`).
 - Vérification complète avant commit : `npm run check` (lint + typecheck + build).
 
 ### Supabase local (optionnel, Docker)

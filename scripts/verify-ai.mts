@@ -4,6 +4,13 @@ import {
   normalizeSourceUrl,
 } from "../src/lib/ai/fingerprint";
 import { estimateCostUsd } from "../src/lib/ai/pricing";
+import {
+  buildOllamaChatRequest,
+  createOllamaAiClient,
+  parseOllamaChatResponse,
+  toOllamaJsonSchema,
+  type FetchLike,
+} from "../src/lib/ai/ollama";
 import { buildSystemPrompt, buildUserPrompt, PROMPT_VERSION } from "../src/lib/ai/prompts";
 import { sanitizeAnalysisOutput } from "../src/lib/ai/sanitize";
 import {
@@ -713,6 +720,201 @@ check(
 
   check("dépôt indisponible : statut unavailable", result.status === "unavailable");
   check("dépôt indisponible : aucun appel IA", calls.length === 0);
+}
+
+// -----------------------------------------------------------------------------
+// 14. Adaptateur Ollama local (mocks fetch, sans réseau)
+// -----------------------------------------------------------------------------
+
+{
+  const ollamaRequest: AiGenerationRequest = {
+    model: "qwen3:8b",
+    systemPrompt: "Instructions système.",
+    userPrompt: "Instructions utilisateur.",
+    schema: analysisOutputSchemas.technical_analysis,
+    schemaName: "cyberbrief_analysis",
+    maxOutputTokens: 2000,
+    timeoutMs: 5000,
+  };
+  const body = buildOllamaChatRequest(ollamaRequest);
+  const schema = body.format;
+
+  check("ollama : modèle transmis", body.model === "qwen3:8b");
+  check("ollama : flux désactivé", body.stream === false);
+  check(
+    "ollama : messages système et utilisateur",
+    body.messages.length === 2 &&
+      body.messages[0]?.role === "system" &&
+      body.messages[0]?.content === "Instructions système." &&
+      body.messages[1]?.role === "user" &&
+      body.messages[1]?.content === "Instructions utilisateur.",
+  );
+  check(
+    "ollama : bornes de génération",
+    body.options.temperature === 0 && body.options.num_predict === 2000,
+  );
+  check(
+    "ollama : JSON Schema strict",
+    schema.type === "object" &&
+      schema.additionalProperties === false &&
+      Array.isArray(schema.required) &&
+      schema.required.includes("title") &&
+      schema.required.includes("cve_ids"),
+  );
+  check("ollama : métadonnée $schema retirée", !("$schema" in schema));
+  const quickSchema = toOllamaJsonSchema(analysisOutputSchemas.quick_summary);
+  const quickProperties = quickSchema.properties as Record<string, { type?: unknown }> | undefined;
+  check(
+    "ollama : schéma quick_summary impose null pour l'analyse technique",
+    quickProperties?.technical_analysis?.type === "null",
+  );
+
+  const validOllamaPayload = {
+    model: "qwen3:8b",
+    created_at: "2026-12-18T10:00:00.000Z",
+    message: {
+      role: "assistant",
+      content: JSON.stringify(validOutput("technical_analysis")),
+    },
+    prompt_eval_count: 1200,
+    eval_count: 450,
+  };
+  const parsedResponse = parseOllamaChatResponse(validOllamaPayload, "fallback");
+  check(
+    "ollama : contenu JSON parsé conforme",
+    analysisOutputSchemas.technical_analysis.safeParse(parsedResponse.parsed).success,
+  );
+  check(
+    "ollama : tokens et modèle lus",
+    parsedResponse.inputTokens === 1200 &&
+      parsedResponse.outputTokens === 450 &&
+      parsedResponse.model === "qwen3:8b",
+  );
+  const fenced = parseOllamaChatResponse(
+    {
+      ...validOllamaPayload,
+      message: {
+        content: `\`\`\`json\n${JSON.stringify(validOutput("technical_analysis"))}\n\`\`\``,
+      },
+    },
+    "fallback",
+  );
+  check(
+    "ollama : blocs de code JSON tolérés",
+    analysisOutputSchemas.technical_analysis.safeParse(fenced.parsed).success,
+  );
+  const invalidJson = parseOllamaChatResponse(
+    { ...validOllamaPayload, message: { content: "pas du JSON" } },
+    "fallback",
+  );
+  check("ollama : JSON invalide retourne parsed null", invalidJson.parsed === null);
+
+  let parseError = "";
+  try {
+    parseOllamaChatResponse({ message: { content: "x" }, error: "modèle absent" }, "fallback");
+  } catch (error) {
+    parseError = error instanceof Error ? error.message : "";
+  }
+  check("ollama : erreur explicite dans la réponse", parseError.includes("modèle absent"));
+
+  const fetchCalls: Array<{ url: string; init?: RequestInit }> = [];
+  const fakeFetch: FetchLike = async (input, init) => {
+    fetchCalls.push({ url: String(input), init });
+    return new Response(JSON.stringify(validOllamaPayload), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  const ollamaClient = createOllamaAiClient({
+    baseUrl: "http://127.0.0.1:11434/",
+    fetchImpl: fakeFetch,
+  });
+  const generation = await ollamaClient.generate(ollamaRequest);
+  const sentBody = JSON.parse(String(fetchCalls[0]?.init?.body)) as Record<string, unknown>;
+  const sentHeaders = fetchCalls[0]?.init?.headers as Record<string, string> | undefined;
+
+  check(
+    "ollama : appel POST /api/chat sans double slash",
+    fetchCalls[0]?.url === "http://127.0.0.1:11434/api/chat" &&
+      fetchCalls[0]?.init?.method === "POST",
+  );
+  check("ollama : en-tête JSON", sentHeaders?.["Content-Type"] === "application/json");
+  check(
+    "ollama : corps conforme au contrat",
+    sentBody.model === "qwen3:8b" && sentBody.stream === false && Array.isArray(sentBody.messages),
+  );
+  check("ollama : timeout transmis au fetch", fetchCalls[0]?.init?.signal instanceof AbortSignal);
+  check(
+    "ollama : résultat normalisé",
+    generation.inputTokens === 1200 &&
+      generation.outputTokens === 450 &&
+      generation.model === "qwen3:8b",
+  );
+
+  const failingOllama = createOllamaAiClient({
+    fetchImpl: async () => new Response("modèle introuvable", { status: 404 }),
+  });
+  let httpError = "";
+  try {
+    await failingOllama.generate(ollamaRequest);
+  } catch (error) {
+    httpError = error instanceof Error ? error.message : "";
+  }
+  check(
+    "ollama : erreur HTTP remontée avec détail",
+    httpError.includes("Ollama HTTP 404") && httpError.includes("modèle introuvable"),
+  );
+
+  const badJsonOllama = createOllamaAiClient({
+    fetchImpl: async () => new Response("ceci n'est pas du JSON", { status: 200 }),
+  });
+  let badJsonError = "";
+  try {
+    await badJsonOllama.generate(ollamaRequest);
+  } catch (error) {
+    badJsonError = error instanceof Error ? error.message : "";
+  }
+  check("ollama : réponse non JSON rejetée", badJsonError.includes("Réponse JSON Ollama invalide"));
+
+  const { repository, state } = createFakeRepo();
+  const e2eOllama = createOllamaAiClient({
+    baseUrl: "http://127.0.0.1:11434",
+    fetchImpl: async () =>
+      new Response(JSON.stringify(validOllamaPayload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+  });
+  const e2eResult = await analyzeSource(makeInput(), {
+    client: e2eOllama,
+    repository,
+    config: {
+      ...CONFIG,
+      model: "qwen3:8b",
+      inputPricePerMillionUsd: 0,
+      outputPricePerMillionUsd: 0,
+      apiKeyForRedaction: null,
+    },
+    now: () => FIXED_NOW,
+    nonce: () => FIXED_NONCE,
+  });
+
+  check("ollama bout en bout : statut analyzed", e2eResult.status === "analyzed");
+  check(
+    "ollama bout en bout : coût nul enregistré",
+    e2eResult.status === "analyzed" && e2eResult.estimatedCostUsd === 0,
+  );
+  check(
+    "ollama bout en bout : modèle et tokens journalisés",
+    state.analyses[0]?.model === "qwen3:8b" &&
+      state.analyses[0]?.input_tokens === 1200 &&
+      state.analyses[0]?.output_tokens === 450 &&
+      state.analyses[0]?.estimated_cost_usd === 0,
+  );
+  check(
+    "ollama bout en bout : article toujours pending_review",
+    state.articles[0]?.status === "pending_review",
+  );
 }
 
 // -----------------------------------------------------------------------------
