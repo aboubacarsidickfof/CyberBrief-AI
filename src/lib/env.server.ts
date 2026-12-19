@@ -2,7 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
-import { formatEnvIssues, optionalString } from "@/lib/env";
+import { formatEnvIssues, optionalString, optionalUrl } from "@/lib/env";
 
 /**
  * Variables d'environnement serveur (secrets).
@@ -23,6 +23,31 @@ const serverEnvSchema = z.object({
 
   // Phase 5 — OpenAI
   OPENAI_API_KEY: optionalString,
+  OPENAI_MODEL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().min(1).max(80).default("gpt-5-mini"),
+  ),
+  OPENAI_BASE_URL: optionalUrl,
+  OPENAI_TIMEOUT_MS: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().int().positive().max(120_000).default(60_000),
+  ),
+  OPENAI_MAX_OUTPUT_TOKENS: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().int().positive().max(20_000).default(6_000),
+  ),
+  OPENAI_MAX_ATTEMPTS: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().int().min(1).max(3).default(2),
+  ),
+  OPENAI_INPUT_PRICE_PER_MTOK: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().nonnegative().max(1_000).default(0.25),
+  ),
+  OPENAI_OUTPUT_PRICE_PER_MTOK: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().nonnegative().max(1_000).default(2),
+  ),
   OPENAI_MONTHLY_BUDGET_USD: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.coerce.number().positive().max(10_000).default(25),
@@ -47,6 +72,13 @@ export function getServerEnv(): ServerEnv {
       NODE_ENV: process.env.NODE_ENV,
       SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
       OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+      OPENAI_MODEL: process.env.OPENAI_MODEL,
+      OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
+      OPENAI_TIMEOUT_MS: process.env.OPENAI_TIMEOUT_MS,
+      OPENAI_MAX_OUTPUT_TOKENS: process.env.OPENAI_MAX_OUTPUT_TOKENS,
+      OPENAI_MAX_ATTEMPTS: process.env.OPENAI_MAX_ATTEMPTS,
+      OPENAI_INPUT_PRICE_PER_MTOK: process.env.OPENAI_INPUT_PRICE_PER_MTOK,
+      OPENAI_OUTPUT_PRICE_PER_MTOK: process.env.OPENAI_OUTPUT_PRICE_PER_MTOK,
       OPENAI_MONTHLY_BUDGET_USD: process.env.OPENAI_MONTHLY_BUDGET_USD,
       AUTOMATION_WEBHOOK_SECRET: process.env.AUTOMATION_WEBHOOK_SECRET,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,

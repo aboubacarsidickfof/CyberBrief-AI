@@ -2,7 +2,7 @@
 
 Ce document décrit l'architecture cible et ce qui est réellement implémenté. Les éléments marqués **(planifié, Phase N)** ne sont pas encore développés.
 
-> **Statut : Phases 1 à 4 livrées.** L'application s'appuie sur un projet Supabase hébergé (PostgreSQL + RLS + Auth), le schéma complet est appliqué, l'authentification (connexion, inscription, mot de passe oublié, réinitialisation, déconnexion, callback) est opérationnelle et le centre de contenu localisé FR/EN (actualités, catégories, recherche, vulnérabilités) avec son API publique `/api/v1` est en place.
+> **Statut : Phases 1 à 5 livrées.** L'application s'appuie sur un projet Supabase hébergé (PostgreSQL + RLS + Auth), le schéma complet est appliqué, l'authentification est opérationnelle, le centre de contenu localisé FR/EN avec son API publique `/api/v1` est en place, et la couche IA (analyse structurée via OpenAI, validation Zod, plafond mensuel, cache, écriture en `pending_review`) est implémentée et vérifiée avec des mocks. Le déclenchement automatisé (n8n) et l'administration restent prévus aux Phases 6 et 7.
 
 ---
 
@@ -80,8 +80,10 @@ Ce document décrit l'architecture cible et ce qui est réellement implémenté.
 | `src/components/dashboard/*`                                              | Contenu de l'espace personnel et squelette de chargement                                                                                        | Implémenté (Phase 3)     |
 | `src/components/brand`, `ui`, `layout`, `home`, `i18n`                    | Logo, primitives UI, en-tête/pied de page, sections d'accueil, sélecteur de langue                                                              | Implémenté (Phase 2)     |
 | `scripts/verify-database.mjs`                                             | Matrice de vérification base + RLS (`npm run verify:db`)                                                                                        | Implémenté (Phase 3)     |
+| `scripts/verify-ai.mts`                                                   | Vérification de la couche IA avec mocks (`npm run verify:ai`)                                                                                   | Implémenté (Phase 5)     |
+| `src/lib/ai/*`                                                            | Prompts versionnés, schémas Zod stricts, nettoyage défensif, empreintes, coûts, client OpenAI `server-only`                                     | Implémenté (Phase 5)     |
+| `src/server/ai/*`                                                         | Orchestration testable (`analyze.ts`), dépôt Supabase `service_role`, câblage serveur (`analyze-source.ts`)                                     | Implémenté (Phase 5)     |
 | `src/app/[locale]/admin/*`                                                | Administration                                                                                                                                  | Planifié, Phase 7        |
-| `src/lib/ai/*`                                                            | Prompts, schémas, coûts, garde-fous                                                                                                             | Planifié, Phase 5        |
 | `src/lib/security/*`                                                      | Rate-limit, HMAC, validation d'URL                                                                                                              | Planifié, Phases 6 et 11 |
 | `automation/n8n/*`                                                        | Workflows exportés                                                                                                                              | Planifié, Phase 6        |
 
@@ -224,33 +226,48 @@ Les pages n'affichent que des contenus publiés (`status = 'published'`) et resp
 
 ---
 
-## 7. Couche IA (planifié, Phase 5)
+## 7. Couche IA (Phase 5, livrée)
 
 ```text
 Contenu source (extrait + URL + métadonnées)
         │
         ▼
-[ Délimitation comme DONNÉES non fiables ]
+[ Délimitation comme DONNÉES non fiables — balises à nonce ]
         │
         ▼
-OpenAI API (côté serveur uniquement, modèle économique, max_output_tokens)
+OpenAI Responses API (serveur seul, Structured Outputs, store: false, max_output_tokens)
         │
         ▼
-JSON Schema strict ──▶ validation Zod ──▶ échec = retry borné puis statut `failed`
+JSON Schema strict ──► validation Zod ──► échec = retry borné puis statut `failed`
         │
         ▼
-ai_analyses (contenu structuré, prompt_version, modèle, tokens, coût estimé)
+Nettoyage serveur (URL autorisées, CVE citées, listes, caractères de contrôle)
         │
         ▼
-articles.status = pending_review  ──▶ notification admin ──▶ validation humaine ──▶ published
+ai_analyses.status = completed (content.fingerprint, prompt_version, modèle, tokens, coût estimé)
+        │
+        ▼
+articles.status = pending_review ──► (Phase 7) notification admin ──► validation humaine ──► published
 ```
 
-- Trois niveaux : `quick_summary`, `technical_analysis`, `deep_analysis`.
-- Sortie structurée : sujet, catégorie, titre, résumé, glossaire, conséquences, publics concernés, **faits confirmés / hypothèses / inconnues**, recommandations défensives, références.
-- Garde-fous : contenu externe délimité et déclaré non fiable ; aucune instruction du contenu n'est exécutée ; références et URL revalidées côté serveur ; aucun fait, chiffre ou CVE inventé (champ laissé `null` ou marqué non confirmé si la source ne l'étaye pas).
-- Maîtrise des coûts : pas d'appel si doublon, cache par empreinte de contenu, plafond mensuel `OPENAI_MONTHLY_BUDGET_USD`, journalisation des tokens et du coût estimé par appel.
-- Détection de doublons : hash d'URL canonique, identifiant externe (GUID), empreinte de contenu, similarité de titre (Phase 5/6).
-- Les tables `ai_analyses` et `ingest_items` existent déjà avec RLS (écriture `service_role`, lecture admin).
+- **Modules** :
+  - `src/lib/ai/schemas.ts` : schémas Zod stricts par niveau (`quick_summary`, `technical_analysis`, `deep_analysis`) compatibles JSON Schema strict, et schéma d'entrée `analyzeSourceInputSchema` (URL source `https:` obligatoire, UUID, locale, bornes).
+  - `src/lib/ai/prompts.ts` : `PROMPT_VERSION = "2026-12-18.1"`, prompt système (règles absolues, catégories fermées, barème de criticité) et prompt utilisateur encadrant toutes les données externes par `<<<DEBUT_DONNEES_NON_FIABLES:<nonce>>>>` / `<<<FIN_DONNEES_NON_FIABLES:<nonce>>>>`. Le nonce est généré côté serveur ; les pseudo-balises du contenu sont retirées et le contenu est borné à 12 000 caractères. Les tentatives suivantes ajoutent une note de correction serveur.
+  - `src/lib/ai/client.ts` (`server-only`) : SDK `openai` (`responses.parse` + `zodTextFormat`), `store: false`, `maxRetries: 0`, timeout configurable. Sans `OPENAI_API_KEY`, aucun client n'est créé.
+  - `src/lib/ai/sanitize.ts` : nettoie les textes (caractères de contrôle, longueurs, listes dédupliquées), ne conserve que les références dont l'URL `https:` figure dans l'URL source ou dans le contenu fourni, ne garde que les CVE littéralement citées dans la source, force `technical_analysis`/`deep_analysis` à `null` hors du niveau demandé et masque les secrets dans les messages d'erreur.
+  - `src/lib/ai/fingerprint.ts` : normalisation d'URL (HTTPS, sans ancre ni paramètres de suivi), empreinte SHA-256 (URL + titre + résumé + contenu + niveau + modèle + version de prompt), hash d'URL, slug d'article lisible suffixé par l'empreinte.
+  - `src/lib/ai/pricing.ts` : estimation du coût en USD à partir des tokens et des tarifs configurés (`OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`), arrondie à 6 décimales.
+  - `src/lib/ai/types.ts` : interface `AiClient` pour l'injection de dépendances.
+  - `src/server/ai/analyze.ts` : orchestration pure et testable (`analyzeSource(input, deps)`), sans import `server-only` ni accès direct à l'environnement. Résultats typés : `invalid_input`, `unavailable`, `budget_exceeded`, `cached`, `duplicate`, `failed`, `analyzed`.
+  - `src/server/ai/repository.ts` (`server-only`) : dépôt Supabase `service_role` (lecture du coût mensuel, recherche de cache via `content->>fingerprint`, recherche d'article par URL source, catégorie, slug, insertion `ai_analyses` puis `articles`, liaison article/catégorie).
+  - `src/server/ai/analyze-source.ts` (`server-only`) : câblage réel (environnement + client OpenAI + dépôt) appelé par le futur webhook d'ingestion (Phase 6).
+- **Trois niveaux** : `quick_summary` (résumé, pas d'analyse technique/approfondie), `technical_analysis` (analyse technique, pas d'analyse approfondie), `deep_analysis` (les deux ; article marqué `is_premium = true`).
+- **Sortie structurée** : titre, résumé, catégorie, criticité, analyse technique, analyse approfondie, impacts potentiels, publics concernés, recommandations défensives, **faits confirmés / hypothèses / inconnues**, glossaire, références, identifiants CVE.
+- **Maîtrise des coûts et des doublons** : aucun appel si le plafond mensuel `OPENAI_MONTHLY_BUDGET_USD` est atteint ou dépassé (somme des coûts estimés du mois, 5 000 dernières lignes), si une analyse `completed` porte déjà la même empreinte (cache), ou si un article existe déjà pour la même URL source normalisée. Les tokens, le modèle, la version de prompt et le coût estimé sont journalisés dans `ai_analyses` pour chaque tentative et chaque échec.
+- **Aucune publication automatique** : une analyse réussie crée une ligne `ai_analyses` (`completed`) puis un article `pending_review` avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null`. En cas d'échec après `OPENAI_MAX_ATTEMPTS`, seule une ligne `ai_analyses` en `failed` est écrite, sans article. Si l'insertion de l'article échoue, l'analyse est marquée `failed` avec le message d'erreur assaini.
+- **Pas de migration supplémentaire** : l'empreinte de cache est stockée dans `ai_analyses.content.fingerprint` (objet `jsonb` déjà existant) et filtrée par PostgREST via `content->>fingerprint` (vérifié sur le projet hébergé). Une colonne indexée dédiée pourra être ajoutée si le volume l'exige.
+- **Pas d'endpoint ni de déclencheur à ce stade** : aucune route publique ne lance d'analyse payante ; le futur webhook n8n (Phase 6) et l'administration (Phase 7) appelleront `analyzeSource()`. La vérification `npm run verify:ai` (98 contrôles) utilise uniquement des mocks.
+- **Détection de doublons** : hash d'URL canonique et empreinte de contenu en Phase 5 ; identifiant externe (`ingest_items.external_id`, `url_hash`) et similarité de titre seront exploités par l'ingestion en Phase 6.
 
 ---
 

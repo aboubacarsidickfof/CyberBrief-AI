@@ -193,6 +193,8 @@ Index : `(status)`, `(source_id)`, `(article_id)`, `(received_at desc)`. Écritu
 
 Index : `(article_id)`, `(ingest_item_id)`, `(status)`, `(created_at desc)`. Alimente le suivi des erreurs IA et des coûts dans l'administration ; écriture `service_role` uniquement, lecture admin.
 
+Phase 5 (sans changement de schéma) : `content` contient `{ fingerprint, output, references, cve_ids, dropped, provider_request_id }` pour une analyse `completed` (`null` pour `failed`). L'empreinte SHA-256 sert de clé de cache et est filtrée via le chemin JSON `content->>fingerprint` (vérifié sur PostgREST) ; le plafond mensuel additionne `estimated_cost_usd` des lignes du mois (au plus les 5 000 plus récentes). Une colonne dédiée indexée pourra remplacer ce filtre JSON si le volume l'exige.
+
 ### 3.11 `vulnerabilities`
 
 `id uuid PK`, `cve_id text unique not null` (`CHECK` `^CVE-[0-9]{4}-[0-9]{4,}$`), `title text`, `description text not null` (≥ 1 caractère, source officielle), `cvss_score numeric(3,1)` (entre 0 et 10, jamais calculé par IA), `cvss_vector text`, `severity cve_severity`, `exploited_in_wild boolean not null default false` (source CISA KEV), `affected_products jsonb not null default '[]'` (tableau), `affected_versions text[] not null default '{}'`, `remediation text`, `patches jsonb not null default '[]'` (tableau), `official_sources jsonb not null default '[]'` (tableau, URL obligatoires), `published_at`, `last_modified_at`, `created_at`, `updated_at` (trigger).

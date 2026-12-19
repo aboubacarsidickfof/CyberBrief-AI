@@ -1,6 +1,6 @@
 # Déploiement — CyberBrief AI
 
-> **Statut : aucun déploiement public n'a encore été réalisé (Phase 12).** La Phase 3 utilise un **projet Supabase hébergé** comme base de données et service d'authentification, avec l'application exécutée localement (développement et build de production local). Le déploiement public (GitHub → Vercel + Supabase + n8n) reste prévu en Phase 12, après validation des phases fonctionnelles.
+> **Statut : aucun déploiement public n'a encore été réalisé (Phase 12).** Les Phases 3 à 5 utilisent un **projet Supabase hébergé** comme base de données et service d'authentification, avec l'application exécutée localement (développement et build de production local). La couche IA (Phase 5) est vérifiée avec des mocks ; aucune clé OpenAI payante n'est nécessaire pour le build. Le déploiement public (GitHub → Vercel + Supabase + n8n) reste prévu en Phase 12, après validation des phases fonctionnelles.
 
 ---
 
@@ -38,23 +38,31 @@ Budget de croisière réaliste au lancement : ~50–60 $/mois + consommation IA 
 
 Voir [`.env.example`](.env.example). Récapitulatif :
 
-| Variable                               | Portée      | Phase d'activation                   | Description                                                                                                                                          |
-| -------------------------------------- | ----------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`                  | Publique    | 1 (défaut : `http://localhost:3000`) | URL canonique sans slash final ; sert aussi aux URL de callback d'authentification et à l'attribut `Secure` des cookies (HTTPS requis en production) |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Publique    | 3 (**active**)                       | URL du projet Supabase                                                                                                                               |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publique    | 3 (**active**)                       | Clé publishable (`sb_publishable_…`, ex-ANON_KEY)                                                                                                    |
-| `SUPABASE_SECRET_KEY`                  | **Serveur** | 3 (**active**)                       | Clé secrète (`sb_secret_…`, ex-SERVICE_ROLE_KEY), contourne la RLS ; scripts et client admin `server-only`                                           |
-| `OPENAI_API_KEY`                       | **Serveur** | 5                                    | Clé API OpenAI                                                                                                                                       |
-| `OPENAI_MONTHLY_BUDGET_USD`            | Serveur     | 5                                    | Plafond mensuel (défaut 25)                                                                                                                          |
-| `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6                                    | Secret HMAC partagé avec n8n (`openssl rand -hex 32`)                                                                                                |
-| `STRIPE_SECRET_KEY`                    | **Serveur** | 9                                    | Clé secrète Stripe                                                                                                                                   |
-| `STRIPE_WEBHOOK_SECRET`                | **Serveur** | 9                                    | Secret de signature du webhook Stripe                                                                                                                |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`   | Publique    | 9                                    | Clé publique Stripe                                                                                                                                  |
+| Variable                               | Portée      | Phase d'activation                                         | Description                                                                                                                                          |
+| -------------------------------------- | ----------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`                  | Publique    | 1 (défaut : `http://localhost:3000`)                       | URL canonique sans slash final ; sert aussi aux URL de callback d'authentification et à l'attribut `Secure` des cookies (HTTPS requis en production) |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Publique    | 3 (**active**)                                             | URL du projet Supabase                                                                                                                               |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publique    | 3 (**active**)                                             | Clé publishable (`sb_publishable_…`, ex-ANON_KEY)                                                                                                    |
+| `SUPABASE_SECRET_KEY`                  | **Serveur** | 3 (**active**)                                             | Clé secrète (`sb_secret_…`, ex-SERVICE_ROLE_KEY), contourne la RLS ; scripts et client admin `server-only`                                           |
+| `OPENAI_API_KEY`                       | **Serveur** | 5 (optionnelle tant que la couche IA n'est pas déclenchée) | Clé API OpenAI ; sans elle, `analyzeSource()` renvoie `unavailable` sans appel                                                                       |
+| `OPENAI_MODEL`                         | Serveur     | 5                                                          | Modèle économique (défaut `gpt-5-mini`)                                                                                                              |
+| `OPENAI_BASE_URL`                      | Serveur     | 5                                                          | Point d'entrée compatible OpenAI (optionnel, proxy/passerelle)                                                                                       |
+| `OPENAI_MONTHLY_BUDGET_USD`            | Serveur     | 5                                                          | Plafond mensuel en USD (défaut 25) ; aucun appel au-delà                                                                                             |
+| `OPENAI_TIMEOUT_MS`                    | Serveur     | 5                                                          | Timeout par appel en millisecondes (défaut 60 000, max 120 000)                                                                                      |
+| `OPENAI_MAX_OUTPUT_TOKENS`             | Serveur     | 5                                                          | Plafond de tokens de sortie par appel (défaut 6 000, max 20 000)                                                                                     |
+| `OPENAI_MAX_ATTEMPTS`                  | Serveur     | 5                                                          | Tentatives maximales en cas de sortie invalide (défaut 2, max 3)                                                                                     |
+| `OPENAI_INPUT_PRICE_PER_MTOK`          | Serveur     | 5                                                          | Tarif indicatif d'entrée en USD par million de tokens (défaut 0,25) — à aligner sur le modèle                                                        |
+| `OPENAI_OUTPUT_PRICE_PER_MTOK`         | Serveur     | 5                                                          | Tarif indicatif de sortie en USD par million de tokens (défaut 2) — à aligner sur le modèle                                                          |
+| `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6                                                          | Secret HMAC partagé avec n8n (`openssl rand -hex 32`)                                                                                                |
+| `STRIPE_SECRET_KEY`                    | **Serveur** | 9                                                          | Clé secrète Stripe                                                                                                                                   |
+| `STRIPE_WEBHOOK_SECRET`                | **Serveur** | 9                                                          | Secret de signature du webhook Stripe                                                                                                                |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`   | Publique    | 9                                                          | Clé publique Stripe                                                                                                                                  |
 
 Règles : ne jamais committer `.env.local` ; ne jamais préfixer un secret par `NEXT_PUBLIC_` ; saisir les valeurs de production directement dans Vercel / Supabase.
 
 - **Authentification des utilisateurs** : seules `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` sont nécessaires au parcours utilisateur. Sans elles, l'application démarre mais les formulaires d'authentification sont désactivés avec un message d'indisponibilité.
-- `SUPABASE_SECRET_KEY` n'est **pas** utilisée par le parcours utilisateur ; elle sert à `npm run verify:db`, aux scripts d'administration et aux futurs webhooks.
+- `SUPABASE_SECRET_KEY` n'est **pas** utilisée par le parcours utilisateur ; elle sert à `npm run verify:db`, aux scripts d'administration, au dépôt de la couche IA (`src/server/ai/repository.ts`) et aux futurs webhooks.
+- `OPENAI_API_KEY` n'est lue que par `src/lib/ai/client.ts` (`server-only`) ; `npm run verify:ai` n'en a pas besoin (mocks uniquement). Avant la première activation réelle, aligner `OPENAI_INPUT_PRICE_PER_MTOK` et `OPENAI_OUTPUT_PRICE_PER_MTOK` sur la grille tarifaire du modèle choisi.
 - `NEXT_PUBLIC_APP_URL` est lue à la compilation pour `public` : après modification, reconstruire (`npm run build`) ou relancer `npm run dev`. En HTTPS, les cookies de session deviennent automatiquement `Secure`.
 
 ---

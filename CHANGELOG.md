@@ -4,6 +4,43 @@ Toutes les modifications notables de CyberBrief AI sont documentées dans ce fic
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.5.0] — 2026-12-18 — Phase 5 : couche IA (analyses structurées, validation humaine obligatoire)
+
+### Ajouté
+
+- **Dépendances** : `openai` (`^7.79.0`) côté serveur, `tsx` (dev) pour la vérification de la couche IA.
+- **Couche IA pure et testable** (`src/lib/ai/*`) :
+  - `schemas.ts` : schémas Zod stricts par niveau (`quick_summary`, `technical_analysis`, `deep_analysis`), compatibles JSON Schema strict, et schéma d'entrée `analyzeSourceInputSchema` (URL source `https://` obligatoire, UUID, locale, bornes) ;
+  - `prompts.ts` : `PROMPT_VERSION = "2026-12-18.1"`, prompt système avec règles absolues (contenu externe non fiable, aucune invention de fait/CVE/URL, catégories fermées, barème de criticité) et prompt utilisateur encadrant toutes les données externes par des balises à **nonce aléatoire** ; pseudo-balises retirées, contenu borné à 12 000 caractères ;
+  - `client.ts` (`server-only`) : SDK OpenAI en Responses API (`responses.parse` + `zodTextFormat`), `store: false`, `maxRetries: 0`, timeout configurable ; aucun client sans `OPENAI_API_KEY` ;
+  - `sanitize.ts` : nettoyage des textes et caractères de contrôle, listes dédupliquées/plafonnées, références limitées à l'URL source et aux URL `https://` réellement présentes dans la source, identifiants CVE conservés uniquement s'ils sont cités dans la source, champs d'analyse forcés à `null` hors niveau, assainissement des messages d'erreur (clés/jetons masqués) ;
+  - `fingerprint.ts` : normalisation d'URL (HTTPS, sans ancre ni paramètres de suivi), empreinte SHA-256 de cache/déduplication, hash d'URL, slug d'article lisible suffixé par l'empreinte ;
+  - `pricing.ts` : estimation du coût en USD à partir des tokens et des tarifs configurés ;
+  - `types.ts` : interface `AiClient` pour l'injection de dépendances.
+- **Orchestration serveur** (`src/server/ai/*`) :
+  - `analyze.ts` : cœur `analyzeSource(input, deps)` indépendant du fournisseur et de la base, avec résultats typés (`invalid_input`, `unavailable`, `budget_exceeded`, `cached`, `duplicate`, `failed`, `analyzed`) ; plafond mensuel vérifié avant appel, cache par empreinte, blocage si un article existe déjà pour la même URL source, retries bornés avec note de correction, échec journalisé en `ai_analyses` (`failed`) sans article ;
+  - `repository.ts` (`server-only`) : dépôt Supabase `service_role` (coût mensuel, cache via `content->>fingerprint`, article par URL source, catégorie, slug, insertion `ai_analyses` puis `articles`, liaison article/catégorie) ;
+  - `analyze-source.ts` (`server-only`) : câblage environnement + client OpenAI + dépôt, point d'entrée pour le futur webhook d'ingestion (Phase 6) et l'administration (Phase 7).
+- **Garantie de non-publication** : un article généré est créé uniquement en statut `pending_review`, avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null` ; `is_premium = true` pour le niveau `deep_analysis` ; `original_content` tronqué à 4 000 caractères.
+- **Variables d'environnement** (`src/lib/env.server.ts`, `.env.example`) : `OPENAI_MODEL` (défaut `gpt-5-mini`), `OPENAI_BASE_URL`, `OPENAI_TIMEOUT_MS`, `OPENAI_MAX_OUTPUT_TOKENS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`, en plus de `OPENAI_API_KEY` et `OPENAI_MONTHLY_BUDGET_USD`.
+- **Vérification dédiée** : `npm run verify:ai` (`scripts/verify-ai.mts`) — **98/98 contrôles** avec client et dépôt simulés, sans appel OpenAI ni écriture en base (prompts/délimitation, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`).
+
+### Modifié
+
+- `package.json` : version `0.5.0`, script `verify:ai`.
+- Documentation : `README.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DATABASE.md`, `DEPLOYMENT.md`, `CHANGELOG.md`.
+
+### Vérifié
+
+- `npm run verify:ai` : **98/98 contrôles réussis** (mocks uniquement).
+- `npm run lint`, `npm run typecheck`, `npm run build` réussis ; `GET /api/v1/health` renvoie `version: "0.5.0"`.
+- Filtre PostgREST `content->>fingerprint` et schéma existant validés en lecture sur le projet Supabase hébergé (aucune migration nécessaire).
+
+### Non réalisé à ce stade
+
+- Aucun appel OpenAI payant réel n'a été effectué ; la couche attend la clé et l'activation explicite.
+- Aucun déclencheur automatique (webhook n8n en Phase 6) ni interface d'administration (Phase 7) ; aucune route publique ne lance d'analyse payante.
+
 ## [0.4.0] — 2026-12-17 — Phase 4 : centre de contenu localisé et API publique
 
 ### Ajouté

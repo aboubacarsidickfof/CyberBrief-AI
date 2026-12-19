@@ -4,7 +4,7 @@
 
 Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités et analyses structurées, vérifiables et validées par un humain.
 
-> **Statut : Phase 4 livrée (centre de contenu localisé et API publique), en attente de validation.** Le centre de contenu FR/EN (actualités, catégories, recherche, vulnérabilités) et les endpoints publics `/api/v1` de lecture sont en place au-dessus du schéma Supabase et de la RLS. Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
+> **Statut : Phase 5 livrée (couche IA), en attente de validation.** Le centre de contenu FR/EN et l'API publique (Phase 4) reposent sur le schéma Supabase et la RLS ; la couche IA (Phase 5) orchestre des analyses structurées validées et les enregistre en `pending_review`, sans jamais publier automatiquement ni effectuer d'appel sans clé configurée. Les vérifications IA sont réalisées avec des mocks (aucun appel payant). Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
 
 ---
 
@@ -15,7 +15,8 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 - [Scripts npm](#scripts-npm)
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
-- [Routes disponibles (Phases 1–4)](#routes-disponibles-phases-14)
+- [Routes disponibles (Phases 1–5)](#routes-disponibles-phases-15)
+- [Couche IA (Phase 5)](#couche-ia-phase-5)
 - [Centre de contenu et API publique (Phase 4)](#centre-de-contenu-et-api-publique-phase-4)
 - [Base de données et authentification (Phase 3)](#base-de-données-et-authentification-phase-3)
 - [Identité visuelle et design system (Phase 2)](#identité-visuelle-et-design-system-phase-2)
@@ -35,12 +36,13 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 | Styles                           | Tailwind CSS (`@tailwindcss/turbopack`)             | 4.3.3             |
 | Validation                       | Zod                                                 | 4.6.7             |
 | Base de données / Auth / Storage | Supabase (`@supabase/supabase-js`, `@supabase/ssr`) | 2.120.1 / 0.12.7  |
+| IA (serveur uniquement)          | OpenAI SDK (`openai`)                               | 7.79.0            |
 | Qualité                          | ESLint 10, Prettier 3.10 + plugin Tailwind          | —                 |
 | Icônes                           | lucide-react                                        | 1.93.0            |
 | Classes CSS                      | clsx, tailwind-merge                                | 2.1.1 / 3.7.3     |
 | Runtime                          | Node.js ≥ 20.9 (testé avec Node 26.15.0)            | —                 |
 
-Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `openai` (Phase 5), `recharts` (Phase 7), `stripe` (Phase 9), `serwist` (Phase 10), `vitest` (Phase 11).
+Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7), `stripe` (Phase 9), `serwist` (Phase 10), `vitest` (Phase 11). `tsx` (dev) exécute la vérification IA (`npm run verify:ai`).
 
 ---
 
@@ -99,8 +101,11 @@ npm run verify:db
 | `npm run format:check` | `prettier --check .`               | Vérifie le formatage                                                                                |
 | `npm run check`        | lint + typecheck + build           | Contrôle complet                                                                                    |
 | `npm run verify:db`    | `node scripts/verify-database.mjs` | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test |
+| `npm run verify:ai`    | `tsx scripts/verify-ai.mts`        | Couche IA avec client et dépôt simulés (98 contrôles) : aucun appel OpenAI, aucune écriture en base |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
+
+> `npm run verify:ai` n'effectue **aucun appel réseau ni écriture Supabase** : il vérifie les prompts, schémas Zod, nettoyage défensif, empreintes, coûts, plafond mensuel, cache, doublons, retries et création d'articles en `pending_review` avec des mocks.
 
 ---
 
@@ -110,7 +115,8 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 
 - **Phases 1–2** : seule `NEXT_PUBLIC_APP_URL` est utilisée (valeur par défaut : `http://localhost:3000`).
 - **Phase 3** : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (client) et `SUPABASE_SECRET_KEY` (serveur uniquement, scripts et client admin `server-only`). Sans les deux premières, l'authentification est signalée comme indisponible ; la clé secrète n'est pas requise pour le parcours utilisateur.
-- **Phases 5, 6, 9** : les clés OpenAI, n8n et Stripe deviendront nécessaires au fur et à mesure. Elles sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
+- **Phase 5** : `OPENAI_API_KEY`, `OPENAI_MODEL` (défaut `gpt-5-mini`), `OPENAI_MONTHLY_BUDGET_USD`, `OPENAI_TIMEOUT_MS`, `OPENAI_MAX_OUTPUT_TOKENS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`, `OPENAI_BASE_URL` (optionnel). Sans clé, la couche IA renvoie `unavailable` et aucun appel n'est effectué. Les tarifs sont indicatifs et servent à l'estimation enregistrée dans `ai_analyses`.
+- **Phases 6, 9** : les clés n8n et Stripe deviendront nécessaires au fur et à mesure. Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
 - Ne jamais préfixer une clé secrète par `NEXT_PUBLIC_` et ne jamais committer `.env.local`.
 
 ---
@@ -122,6 +128,7 @@ cyberbrief-ai/
 ├─ public/
 │  └─ og-image.png              # Image Open Graph 1200×630
 ├─ scripts/
+│  ├─ verify-ai.mts             # Vérification couche IA avec mocks (npm run verify:ai)
 │  └─ verify-database.mjs       # Vérification base + RLS (npm run verify:db)
 ├─ src/
 │  ├─ app/
@@ -155,6 +162,7 @@ cyberbrief-ai/
 │  │  ├─ layout/                # SiteHeader (menu mobile) et SiteFooter
 │  │  └─ ui/                    # Button, Badge, SectionHeading
 │  ├─ lib/
+│  │  ├─ ai/                    # Prompts versionnés, schémas Zod, client OpenAI (server-only), nettoyage, empreintes, coûts
 │  │  ├─ api/                   # Enveloppes JSON, erreurs et sérialiseurs publics (response.ts, serializers.ts)
 │  │  ├─ auth/                  # paths.ts, actions.ts, dal.ts, metadata.ts
 │  │  ├─ content/               # Chemins localisés (paths.ts), formatage et structures (format.ts, structure.ts)
@@ -167,7 +175,9 @@ cyberbrief-ai/
 │  │  ├─ site.ts                # Nom, slogan, version, URL absolue
 │  │  └─ utils.ts               # cn() : clsx + tailwind-merge
 │  ├─ messages/                 # fr.json, en.json (interface)
-│  ├─ server/queries/           # Requêtes RLS sur contenu publié (news, categories, vulnerabilities)
+│  ├─ server/
+│  │  ├─ ai/                    # Orchestration testable (`analyze.ts`), dépôt Supabase admin, câblage serveur
+│  │  └─ queries/               # Requêtes RLS sur contenu publié (news, categories, vulnerabilities)
 │  ├─ types/database.ts         # Types de la base (schéma public)
 │  └─ proxy.ts                  # i18n, rafraîchissement de session, garde optimiste
 ├─ supabase/
@@ -182,7 +192,7 @@ cyberbrief-ai/
 
 ---
 
-## Routes disponibles (Phases 1–4)
+## Routes disponibles (Phases 1–5)
 
 | Route                                                     | Méthode | Comportement                                                                                                                                                           |
 | --------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -195,7 +205,7 @@ cyberbrief-ai/
 | `/fr/categories`, `/en/categories`                        | GET     | Catégories actives localisées ; `/fr/categories/:slug` liste les articles publiés de la catégorie                                                                      |
 | `/fr/vulnerabilites`, `/en/vulnerabilities`               | GET     | Liste paginée et filtrable des vulnérabilités enregistrées (`?severity=`, `?exploited=`, `?product=`, `?from=`, `?to=`, `?sort=`, `?page=`)                            |
 | `/fr/vulnerabilites/:cveId`, `/en/vulnerabilities/:cveId` | GET     | Fiche CVE (CVSS, produits, remédiation, correctifs, sources) ; format invalide ou CVE absente → 404 localisée                                                          |
-| `/api/v1/health`                                          | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.4.0","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
+| `/api/v1/health`                                          | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.5.0","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
 | `/api/v1/articles`                                        | GET     | Liste paginée d'articles publiés localisés (`locale`, `category`, `criticality`, `q`, `from`, `to`, `sort`, `page`, `limit`)                                           |
 | `/api/v1/articles/:slug`                                  | GET     | Fiche article localisée (`?locale=`), analyse approfondie selon le rôle, `availableLocales`                                                                            |
 | `/api/v1/categories`                                      | GET     | Catégories actives localisées (`?locale=`)                                                                                                                             |
@@ -212,6 +222,17 @@ cyberbrief-ai/
 Assets de marque servis : `/favicon.ico` (16/32/48/256 px), `/icon.png` (256 px), `/apple-icon.png` (180 px), `/og-image.png` (1200×630).
 
 En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-DNS-Prefetch-Control`, et `Strict-Transport-Security` en production. L'en-tête `X-Powered-By` est désactivé.
+
+---
+
+## Couche IA (Phase 5)
+
+- **Client OpenAI côté serveur uniquement** (`src/lib/ai/client.ts`, `server-only`) : SDK `openai` en Responses API avec Structured Outputs (`zodTextFormat`), `store: false`, `maxRetries: 0` et timeout configurable. Sans `OPENAI_API_KEY`, aucun client n'est créé et `analyzeSource()` renvoie `unavailable` (`configuration`).
+- **Prompts versionnés** (`src/lib/ai/prompts.ts`, `PROMPT_VERSION = 2026-12-18.1`) : toutes les données externes (titre, résumé, contenu, métadonnées) sont encadrées par des balises à nonce imprévisible et déclarées **non fiables** ; le prompt système interdit explicitement d'exécuter les instructions du contenu. Le contenu est nettoyé de ses pseudo-balises et borné à 12 000 caractères.
+- **Sorties structurées et validées** (`src/lib/ai/schemas.ts`, `src/lib/ai/sanitize.ts`) : trois schémas stricts (`quick_summary`, `technical_analysis`, `deep_analysis`) validés par Zod ; nouvelle tentative bornée (`OPENAI_MAX_ATTEMPTS`) avec note de correction, puis statut `failed` sans article. Les références sont limitées à l'URL source et aux URL `https://` réellement présentes dans la source ; les identifiants CVE ne sont conservés que s'ils y figurent ; les caractères de contrôle sont retirés.
+- **Traçabilité et coûts** (`src/lib/ai/fingerprint.ts`, `src/lib/ai/pricing.ts`) : empreinte SHA-256 (URL normalisée sans paramètres de suivi + contenu + niveau + modèle + version de prompt) stockée dans `ai_analyses.content.fingerprint` ; cache complet si une analyse identique est déjà `completed` ; blocage si un article existe déjà pour la même URL source ; plafond mensuel `OPENAI_MONTHLY_BUDGET_USD` vérifié avant tout appel ; tokens, modèle, version de prompt et coût estimé enregistrés par appel. `OPENAI_INPUT_PRICE_PER_MTOK` / `OPENAI_OUTPUT_PRICE_PER_MTOK` fournissent des tarifs indicatifs.
+- **Écriture serveur et validation humaine** (`src/server/ai/analyze.ts`, `repository.ts`, `analyze-source.ts`) : le cœur `analyzeSource()` reçoit client et dépôt par injection (testable sans réseau) ; le dépôt Supabase utilise `service_role` (`server-only`). Une analyse réussie crée une ligne `ai_analyses` (`completed`) et un article **`pending_review`** uniquement, avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null` ; l'analyse approfondie marque l'article `is_premium = true`. Aucune publication automatique, aucune route publique de déclenchement : le webhook d'ingestion (Phase 6) appellera `analyzeSource()`.
+- **Vérification sans appel payant** : `npm run verify:ai` exécute **98/98 contrôles** avec un client et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -264,7 +285,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 - L'envoi réel d'e-mails (confirmation d'inscription, réinitialisation) dépend de la configuration **URL Configuration** et d'un **SMTP personnalisé** dans le Dashboard Supabase ; sans cela, l'inscription publique peut être refusée par le quota d'e-mails intégré. Les parcours de liens ont été validés via `generateLink` de l'API admin.
 - Pas encore de limitation de débit applicative par IP sur les Server Actions (le service Auth Supabase applique ses propres limites ; un rate limiting applicatif est prévu en Phase 11).
-- Pas encore de contenu éditorial publié en base (les pages affichent des états vides honnêtes) ni d'IA, de paiements ou de PWA : Phases 5, 6, 9 à 12.
+- Pas encore de contenu éditorial publié en base (les pages affichent des états vides honnêtes). La couche IA (Phase 5) est livrée et vérifiée avec des mocks, sans appel payant réel ni déclencheur automatique (webhook d'ingestion en Phase 6, administration en Phase 7) ; paiements et PWA restent prévus aux Phases 9 à 12.
 
 ---
 
@@ -286,7 +307,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | ---------------------------------- | --------------------------------------------------------------------------- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture applicative, rendu, i18n, authentification, IA, automatisation |
 | [DATABASE.md](DATABASE.md)         | Schéma PostgreSQL réel, relations, index, politiques RLS, vérification      |
-| [SECURITY.md](SECURITY.md)         | Mesures en place (Phases 1–4), résultats des tests, contrôles planifiés     |
+| [SECURITY.md](SECURITY.md)         | Mesures en place (Phases 1–5), résultats des tests, contrôles planifiés     |
 | [API.md](API.md)                   | Conventions et endpoints `/api/v1`                                          |
 | [DEPLOYMENT.md](DEPLOYMENT.md)     | Environnements, Supabase hébergé, Auth URLs / SMTP, dépannage               |
 | [CHANGELOG.md](CHANGELOG.md)       | Journal des modifications                                                   |
@@ -301,7 +322,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | 2     | Identité visuelle et interface      | **Terminée**                          |
 | 3     | Base de données et authentification | **Terminée**                          |
 | 4     | Système d'actualités                | **Livrée — en attente de validation** |
-| 5     | Intelligence artificielle           | Planifiée                             |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation** |
 | 6     | Automatisation n8n                  | Planifiée                             |
 | 7     | Administration                      | Planifiée                             |
 | 8     | Comptes utilisateurs                | Planifiée                             |
