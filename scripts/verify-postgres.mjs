@@ -2,11 +2,10 @@
  * CyberBrief AI — migrations, droits et règles SQL sur un PostgreSQL jetable.
  *
  * Crée deux bases temporaires, y applique toutes les migrations dans l'ordre,
- * exécute `tests/postgres/*.sql`, puis supprime ces bases. Supabase est imité
- * par `tests/postgres/support/supabase.sql`.
+ * exécute `tests/postgres/*.sql`, puis supprime ces bases.
  *
- * Deux bases, car les droits par défaut diffèrent selon le projet Supabase :
- * « ouvert » (tout nouvel objet accessible aux clients) et « fermé ».
+ * Deux bases : « ouvert » imite Supabase, où tout nouvel objet est accessible
+ * aux clients ; « ferme » utilise le socle réel de `database/`.
  *
  * TEST_DATABASE_URL : serveur PostgreSQL LOCAL, compte autorisé à créer des
  * bases. Aucune autre adresse n'est acceptée, et `.env.local` n'est jamais lu.
@@ -104,11 +103,9 @@ async function checkConcurrency(database) {
 }
 
 async function verify(database, mode) {
-  await must(
-    database,
-    ["-v", `mode=${mode}`, "-f", `${TESTS}/support/supabase.sql`],
-    "Imitation de Supabase",
-  );
+  const base =
+    mode === "ferme" ? "database/00000000000000_socle.sql" : `${TESTS}/support/supabase.sql`;
+  await must(database, ["-v", `mode=${mode}`, "-f", base], "Socle");
   for (const file of sqlFiles(MIGRATIONS)) {
     await must(database, ["-1", "-f", file], `Migration ${path.basename(file)} (${mode})`);
   }

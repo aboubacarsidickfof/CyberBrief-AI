@@ -1,5 +1,7 @@
 # Mise en ligne — étape par étape
 
+> **En pause** : Supabase est en cours de remplacement par PostgreSQL. Ne pas suivre les parties 2 à 5 ; elles seront réécrites à la fin du remplacement.
+
 À suivre dans l'ordre. Les détails de chaque service sont dans [`DEPLOYMENT.md`](../DEPLOYMENT.md). Les clés se saisissent directement chez Supabase et Vercel : ne les envoyez à personne, ne les mettez pas dans Git.
 
 **État au 24 décembre 2026** : le projet Supabase n'a que les quatre premières migrations et aucun article public. Rien n'est en ligne.

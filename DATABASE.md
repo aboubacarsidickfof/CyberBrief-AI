@@ -416,11 +416,25 @@ npx supabase start
 npx supabase db reset          # rejoue les 4 migrations + seed.sql
 ```
 
+### PostgreSQL sans Supabase (en cours de remplacement)
+
+> **Étape 1 sur 3 livrée** : installation de la base et connexion directe. Le site lit et écrit encore dans Supabase ; les comptes (étape 2) puis les pages et tâches (étape 3) restent à basculer.
+
+```bash
+node scripts/setup-database.mjs --port 5433   # port de votre PostgreSQL, 5432 par défaut
+```
+
+- La commande demande le mot de passe administrateur, puis crée la base `cyberbrief` et le compte `cyberbrief_app`. Elle applique `database/` puis `supabase/migrations/` et écrit `DATABASE_URL` dans `.env.local`. La relancer n'applique que les nouvelles migrations.
+- Elle refuse une base qui contient les tables d'un autre projet et une migration modifiée après coup. La liste des migrations passées est dans `internal.migrations`.
+- `cyberbrief_app` n'a **aucun droit propre**. Chaque demande passe par `src/server/db/` et choisit une identité le temps d'une transaction : `asVisitor`, `asUser(id)` ou `asService`. Les règles RLS s'appliquent comme avant.
+- Les dates sont lues en texte, à la microseconde : `updated_at` sert de version dans l'administration.
+
 ### Tests sur un PostgreSQL jetable
 
 ```bash
 # Serveur local uniquement ; crée deux bases temporaires puis les supprime
 TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:postgres
+TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:connection
 ```
 
 Sous Windows, indiquer aussi le chemin de `psql.exe` dans `PSQL` s'il n'est pas dans le PATH. Pour une nouvelle migration : ajouter ses règles dans `tests/postgres/`, et ses accès dans `droits.sql`. GitHub lance ces tests sur PostgreSQL 17, la version de `supabase/config.jsonc`.

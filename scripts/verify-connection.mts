@@ -1,0 +1,319 @@
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { sql } from "kysely";
+import pg from "pg";
+
+import { createDatabase } from "../src/server/db/access";
+import { installDatabase, migrationFiles, withDatabaseUrl } from "./setup-database.mjs";
+
+/**
+ * Installation de la base et connexion directe, sur un PostgreSQL jetable.
+ *
+ * TEST_DATABASE_URL : serveur PostgreSQL LOCAL, compte autorisé à créer des
+ * bases. `.env.local` n'est jamais lu.
+ */
+
+let passed = 0;
+let failed = 0;
+
+function check(name: string, condition: boolean): void {
+  if (condition) {
+    passed += 1;
+  } else {
+    failed += 1;
+    console.error(`✗ ${name}`);
+  }
+}
+
+async function codeOf(run: () => Promise<unknown>): Promise<string> {
+  try {
+    await run();
+    return "ok";
+  } catch (error) {
+    return (error as { code?: string }).code ?? (error as Error).message;
+  }
+}
+
+// --- Fichier de configuration --------------------------------------------------------
+
+check(
+  "adresse ajoutée sans toucher au reste",
+  withDatabaseUrl("A=1\r\nDATABASE_URL=\r\nB=2\r\n", "postgresql://x") ===
+    "A=1\r\nDATABASE_URL=postgresql://x\r\nB=2\r\n" &&
+    withDatabaseUrl("A=1", "postgresql://x") === "A=1\nDATABASE_URL=postgresql://x\n",
+);
+
+// --- Base jetable ---------------------------------------------------------------------
+
+if (!process.env.TEST_DATABASE_URL) {
+  console.error("TEST_DATABASE_URL manquante.");
+  process.exit(1);
+}
+
+const server = new URL(process.env.TEST_DATABASE_URL);
+
+if (!["localhost", "127.0.0.1", "[::1]"].includes(server.hostname) || server.search) {
+  console.error("Refusé : ces tests ne s'exécutent que sur un serveur PostgreSQL local.");
+  process.exit(1);
+}
+
+const suffix = randomBytes(6).toString("hex");
+const database = `cyberbrief_test_${suffix}`;
+const foreign = `cyberbrief_autre_${suffix}`;
+const login = `cyberbrief_test_app_${suffix}`;
+const at = (name: string) => {
+  const url = new URL(server);
+  url.pathname = `/${name}`;
+  return url.toString();
+};
+const temporary = mkdtempSync(path.join(tmpdir(), "cyberbrief-"));
+const admin = new pg.Client({ connectionString: at("postgres") });
+let rolesBefore: string[] = [];
+let owner: pg.Client | undefined;
+let db: ReturnType<typeof createDatabase> | undefined;
+
+const roles = async () =>
+  (await admin.query("select rolname from pg_roles")).rows.map((row) => row.rolname as string);
+
+await admin.connect();
+
+try {
+  rolesBefore = await roles();
+
+  // Installation
+  const install = (folder?: string) =>
+    installDatabase({ serverUrl: server.toString(), database, login, migrations: folder });
+  const first = await install();
+  const files = migrationFiles();
+  check(
+    "installation : toutes les migrations appliquées",
+    first.applied.length === files.length && files.length > 13,
+  );
+  check("installation : adresse de l'application fournie", first.url?.includes(login) === true);
+
+  const second = await install();
+  check(
+    "relance : rien n'est refait, le mot de passe ne change pas",
+    second.applied.length === 0 && second.url === null,
+  );
+
+  for (const file of files) {
+    writeFileSync(path.join(temporary, path.basename(file)), readFileSync(file, "utf8"));
+  }
+  const changed = path.join(temporary, path.basename(files[3]!));
+  writeFileSync(changed, `${readFileSync(changed, "utf8")}\n-- modifiée`);
+  check(
+    "migration déjà appliquée puis modifiée : refusée",
+    /modifiée/.test(await codeOf(() => install(temporary))),
+  );
+  writeFileSync(changed, readFileSync(files[3]!, "utf8"));
+  writeFileSync(
+    path.join(temporary, "20991231000000_essai.sql"),
+    "create table public.essai (id int); select 1 / 0;",
+  );
+  check("migration en erreur : signalée", (await codeOf(() => install(temporary))) === "22012");
+
+  await admin.query(`create database ${foreign}`);
+  const other = new pg.Client({ connectionString: at(foreign) });
+  await other.connect();
+  await other.query("create table public.clients (id int)");
+  await other.end();
+  check(
+    "base d'un autre projet : refusée sans y toucher",
+    /autre projet/.test(
+      await codeOf(() =>
+        installDatabase({ serverUrl: server.toString(), database: foreign, login }),
+      ),
+    ),
+  );
+  check(
+    "serveur distant : refusé",
+    /local/.test(
+      await codeOf(() =>
+        installDatabase({ serverUrl: "postgresql://x@db.exemple.test/", database, login }),
+      ),
+    ),
+  );
+
+  owner = new pg.Client({ connectionString: at(database) });
+  await owner.connect();
+  check(
+    "migration en erreur : rien n'est resté",
+    (await owner.query("select to_regclass('public.essai') as t")).rows[0].t === null,
+  );
+
+  // Compte de l'application
+  const account = (
+    await owner.query(
+      "select rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole from pg_roles where rolname = $1",
+      [login],
+    )
+  ).rows[0];
+  check(
+    "compte de l'application : aucun pouvoir propre",
+    Object.values(account).every((value) => value === false),
+  );
+
+  const direct = new pg.Client({ connectionString: first.url! });
+  await direct.connect();
+  check(
+    "sans identité choisie : aucune table lisible",
+    (await codeOf(() => direct.query("select 1 from public.articles"))) === "42501",
+  );
+  check(
+    "comptes et mots de passe : illisibles",
+    (await codeOf(() => direct.query("select 1 from auth.users"))) === "42501",
+  );
+  await direct.end();
+
+  // Données d'essai
+  const users = (
+    await owner.query(
+      "insert into auth.users (email) values ('a@example.test'), ('b@example.test') returning id",
+    )
+  ).rows.map((row) => row.id as string);
+  const [alice, bob] = users as [string, string];
+  await owner.query(`insert into public.sources (name, slug, kind, feed_url)
+    values ('Source', 'source', 'rss', 'https://source.example.test')`);
+
+  // Identités
+  db = createDatabase(first.url!);
+  const base = db;
+  const category = await base.asVisitor((tx) =>
+    tx.selectFrom("categories").select(["id", "slug"]).orderBy("slug").executeTakeFirstOrThrow(),
+  );
+  check("visiteur : lit les catégories", category.slug.length > 0);
+
+  const follow = (user: string, target = user) =>
+    base.asUser(user, (tx) =>
+      tx
+        .insertInto("user_favorite_categories")
+        .values({ user_id: target, category_id: category.id })
+        .execute(),
+    );
+  await follow(alice);
+  check(
+    "membre : ne peut pas écrire pour un autre",
+    (await codeOf(() => follow(alice, bob))) === "42501",
+  );
+  const followed = (user: string) =>
+    base.asUser(user, (tx) =>
+      tx.selectFrom("user_favorite_categories").select("user_id").execute(),
+    );
+  check(
+    "membre : ne voit que ses données",
+    (await followed(alice)).length === 1 && (await followed(bob)).length === 0,
+  );
+  check(
+    "membre : analyses réservées illisibles",
+    (await codeOf(() =>
+      base.asUser(alice, (tx) => tx.selectFrom("articles").select("deep_analysis").execute()),
+    )) === "42501",
+  );
+  check(
+    "visiteur : ne lit aucun compte",
+    ["ok", "42501"].includes(
+      await codeOf(async () => {
+        const rows = await base.asVisitor((tx) => tx.selectFrom("profiles").select("id").execute());
+        if (rows.length > 0) throw new Error("lisible");
+      }),
+    ),
+  );
+  check(
+    "service : voit tous les comptes",
+    (await base.asService((tx) => tx.selectFrom("profiles").select("id").execute())).length === 2,
+  );
+  check(
+    "identité invalide : refusée avant la base",
+    /identifiant/.test(await codeOf(() => followed("x' or true"))),
+  );
+
+  const current = () =>
+    sql<{ role: string; claims: string | null }>`
+      select current_user as role, current_setting('request.jwt.claims', true) as claims`;
+  const mixed = await Promise.all(
+    Array.from({ length: 60 }, async (_, index) => {
+      if (index % 7 === 0) {
+        await codeOf(() => follow(alice, bob));
+      }
+      const user = index % 2 ? alice : bob;
+      const row =
+        index % 3 === 0
+          ? await base.asVisitor(async (tx) => (await current().execute(tx)).rows[0]!)
+          : await base.asUser(user, async (tx) => (await current().execute(tx)).rows[0]!);
+      return index % 3 === 0
+        ? row.role === "anon" && !row.claims
+        : row.role === "authenticated" && JSON.parse(row.claims!).sub === user;
+    }),
+  );
+  check("60 demandes simultanées : aucune identité mélangée", mixed.every(Boolean));
+
+  // Valeurs
+  const source = await base.asService((tx) =>
+    tx.selectFrom("sources").selectAll().executeTakeFirstOrThrow(),
+  );
+  check(
+    "dates : texte ISO, à la microseconde",
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?\+00:00$/.test(source.updated_at),
+  );
+  const renamed = await base.asService((tx) =>
+    tx
+      .updateTable("sources")
+      .set({ name: "Autre" })
+      .where("updated_at", "=", source.updated_at)
+      .executeTakeFirst(),
+  );
+  check("dates : utilisables comme version", renamed.numUpdatedRows === BigInt(1));
+  const values = await base.asVisitor(
+    async (tx) =>
+      (
+        await sql<Record<string, unknown>>`
+          select 5::bigint as entier, 9.8::numeric as note, array['a','b'] as textes,
+            '{"a":1}'::jsonb as objet, array[now()] as dates`.execute(tx)
+      ).rows[0]!,
+  );
+  check(
+    "nombres, listes et objets : comme avant",
+    values.entier === 5 &&
+      values.note === 9.8 &&
+      JSON.stringify(values.textes) === '["a","b"]' &&
+      JSON.stringify(values.objet) === '{"a":1}',
+  );
+  check(
+    "demande trop longue : interrompue",
+    (await codeOf(async () => {
+      const slow = createDatabase(first.url!, { timeoutMs: 200 });
+      try {
+        await slow.asVisitor((tx) => sql`select pg_sleep(3)`.execute(tx));
+      } finally {
+        await slow.close();
+      }
+    })) === "57014",
+  );
+} catch (error) {
+  failed += 1;
+  console.error(error);
+} finally {
+  // Seulement ce que ce script a créé.
+  await db?.close();
+  await owner?.end();
+  for (const name of [database, foreign]) {
+    await admin.query(`drop database if exists ${name} with (force)`);
+  }
+  for (const role of await roles()) {
+    if (
+      !rolesBefore.includes(role) &&
+      [login, "anon", "authenticated", "service_role"].includes(role)
+    ) {
+      await admin.query(`drop role ${role}`);
+    }
+  }
+  await admin.end();
+  rmSync(temporary, { recursive: true });
+}
+
+console.log(`${passed}/${passed + failed} contrôles réussis (connexion directe, base jetable)`);
+process.exit(failed === 0 ? 0 : 1);

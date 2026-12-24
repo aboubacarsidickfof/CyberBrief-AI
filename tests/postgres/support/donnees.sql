@@ -1,10 +1,10 @@
 -- Données d'essai, uniquement pour la base jetable. Jamais dans Supabase.
 -- Articles 1 à 23 : publiés, sauf 13 (à relire) ; 7 est réservé aux abonnés.
 
-insert into auth.users (id, email, raw_user_meta_data) values
-('aaaaaaaa-0000-4000-8000-000000000001', 'admin@example.test', '{"display_name":"Admin Test"}'),
-('aaaaaaaa-0000-4000-8000-000000000002', 'lecteur@example.test', '{"display_name":"Lecteur"}'),
-('aaaaaaaa-0000-4000-8000-000000000004', 'pro@example.test', '{"display_name":"Pro"}');
+insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values
+('aaaaaaaa-0000-4000-8000-000000000001', 'admin@example.test', '{"display_name":"Admin Test"}', now()),
+('aaaaaaaa-0000-4000-8000-000000000002', 'lecteur@example.test', '{"display_name":"Lecteur"}', now()),
+('aaaaaaaa-0000-4000-8000-000000000004', 'pro@example.test', '{"display_name":"Pro"}', now());
 
 update public.user_roles set role = 'admin'
 where user_id = 'aaaaaaaa-0000-4000-8000-000000000001';

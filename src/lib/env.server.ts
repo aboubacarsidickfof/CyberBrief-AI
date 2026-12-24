@@ -18,6 +18,9 @@ import { formatEnvIssues, optionalString, optionalUrl } from "@/lib/env";
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
+  // PostgreSQL, accès direct (remplace Supabase)
+  DATABASE_URL: optionalString,
+
   // Phase 3 — Supabase
   SUPABASE_SECRET_KEY: optionalString,
 
@@ -94,6 +97,7 @@ export function getServerEnv(): ServerEnv {
   if (!cachedServerEnv) {
     const parsed = serverEnvSchema.safeParse({
       NODE_ENV: process.env.NODE_ENV,
+      DATABASE_URL: process.env.DATABASE_URL,
       SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
       AI_PROVIDER: process.env.AI_PROVIDER,
       OPENAI_API_KEY: process.env.OPENAI_API_KEY,

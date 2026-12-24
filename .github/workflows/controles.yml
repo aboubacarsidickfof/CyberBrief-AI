@@ -68,8 +68,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-      # Ce script n'a besoin que de Node.js et de `psql`, déjà présent.
+          cache: npm
+      - run: npm ci
       - run: npm run -s verify:postgres
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432
+      - run: npm run -s verify:connection
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432
 
