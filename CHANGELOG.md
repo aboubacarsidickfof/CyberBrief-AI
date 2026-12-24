@@ -30,6 +30,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Corrigé
 
+- **Erreurs `Date.now()` dans les journaux** : chaque page ouverte ou préchargée par un utilisateur connecté en produisait une. Le client Supabase serveur attend maintenant `io()` avant de lire la session.
 - **En-tête** : il débordait sur les écrans de 1024 px environ pour un utilisateur connecté. « Se déconnecter » y est réduit à son icône, et « Tableau de bord » aussi sous 1280 px.
 - **Filtre par catégorie sans effet** : les pages de catégorie, le filtre des actualités, l'API et « À lire également » renvoyaient les articles de toutes les catégories. La jointure est maintenant imposée à chaque niveau.
 - **Plafond de budget IA** : la dépense du mois était lue en une requête, que Supabase borne à 1 000 lignes par défaut ; au-delà, elle était sous-estimée. Elle est maintenant lue en entier, sinon l'analyse est refusée.

@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 import { getSupabaseCookieOptions, getSupabasePublicConfig } from "@/lib/supabase/config";
@@ -26,6 +27,11 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient<Datab
   }
 
   const cookieStore = await cookies();
+
+  // Pendant un préchargement, Next.js fournit les cookies mais refuse l'heure
+  // courante, que Supabase lit pour dater la session : `io()` arrête le
+  // pré-rendu ici. Sans effet pendant une vraie requête.
+  await io();
 
   return createServerClient<Database>(config.url, config.publishableKey, {
     cookieOptions: getSupabaseCookieOptions(),
