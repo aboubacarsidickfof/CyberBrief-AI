@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Sécurité
 
+- **Phase 11, tranche 1 : limitation des abus** : connexion, inscription, mot de passe oublié, suppression de compte et API publique de lecture (`429` avec `Retry-After`). Adresses IP et e-mails gardés sous forme d'empreintes. Migration `20261224230000` à appliquer **avant** le déploiement (`DEPLOYMENT.md` § 4.14) ; sans elle, le site fonctionne mais ne limite rien. `verify:security` **16/16** (mocks uniquement) ; migration (12 règles, essais simultanés) et chaque limite vérifiées sur une base PostgreSQL locale jetable et dans Chrome, avec un Supabase simulé.
 - **Newsletter** : les administrateurs ne peuvent plus modifier un abonné par l'API Supabase, donc plus confirmer une adresse à la place de son titulaire, une fois la migration `20261224210000` appliquée.
 - **Notifications** : les administrateurs ne peuvent plus lire celles des autres par l'API Supabase, une fois la migration `20261224180000` appliquée.
 - **Données de lecture** : les administrateurs ne peuvent plus lire celles des autres par l'API Supabase, une fois la migration `20261224170000` appliquée (`DEPLOYMENT.md` § 4.9).

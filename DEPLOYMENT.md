@@ -235,6 +235,16 @@ Essai sur un vrai téléphone : activer dans **Alertes** (sur iPhone, installer 
 
 Limites : sur ordinateur, le navigateur doit en général être ouvert. Si un navigateur renouvelle de lui-même son abonnement, le lecteur doit réactiver l'appareil dans **Alertes**.
 
+### 4.14 Limitation des abus (Phase 11)
+
+1. Appliquer `20261224230000_phase11_rate_limits.sql` dans le **SQL Editor**, après celle du § 4.13 et **avant** de déployer le code. `SUPABASE_SECRET_KEY` est requise. Sans l'une ou l'autre, le site fonctionne mais ne limite rien ; sans la migration, les journaux montrent `[rate-limit] counter unavailable`.
+2. Dans Supabase, **Authentication > Rate Limits**, vérifier les limites de connexion et d'inscription : elles sont les seules à s'appliquer aux appels faits sans passer par le site.
+3. Hors de Vercel, le serveur placé devant le site doit remplacer `X-Forwarded-For` par l'adresse réelle du visiteur.
+
+Essai : se tromper 11 fois de mot de passe avec un compte de test ; le dernier essai affiche « Trop de tentatives ». Attendre 15 minutes pour se reconnecter depuis la même adresse.
+
+Pour débloquer tout le monde aussitôt : `delete from public.rate_limits;` dans le **SQL Editor**.
+
 ---
 
 ## 5. Développement local

@@ -439,6 +439,11 @@ export type Database = {
         Returns: undefined;
       };
       newsletter_stats: { Args: Record<string, never>; Returns: NewsletterStatsRow[] };
+      take_rate_limit: {
+        Args: { p_keys: string[]; p_limits: number[]; p_seconds: number[]; p_now?: string };
+        Returns: number;
+      };
+      release_rate_limit: { Args: { p_keys: string[] }; Returns: undefined };
       save_push_subscription: {
         Args: {
           p_user_id: string;

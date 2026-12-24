@@ -57,6 +57,15 @@ export function apiNotFound(message = "The requested resource was not found."): 
   return apiError(404, "not_found", message);
 }
 
+/** `429 rate_limited` : trop de requêtes ; `Retry-After` donne l'attente en secondes. */
+export function apiRateLimited(retryAfterSeconds: number): NextResponse {
+  return apiJson(
+    { error: { code: "rate_limited", message: "Too many requests. Please retry later." } },
+    429,
+    { "Retry-After": String(retryAfterSeconds) },
+  );
+}
+
 /** `503 service_unavailable` : configuration ou base indisponible (détail non divulgué). */
 export function apiServiceUnavailable(): NextResponse {
   return apiError(503, "service_unavailable", "The content service is temporarily unavailable.");

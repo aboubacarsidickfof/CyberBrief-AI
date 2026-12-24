@@ -5,6 +5,7 @@ import { apiJson, apiServiceUnavailable, apiValidationError } from "@/lib/api/re
 import { serializeArticleCard } from "@/lib/api/serializers";
 import { safeParseQuery, articleListQuerySchema } from "@/lib/validation/content";
 import { getArticleList } from "@/server/queries/news";
+import { limitReadApi } from "@/server/security/limits";
 
 /**
  * GET /api/v1/articles
@@ -15,6 +16,12 @@ import { getArticleList } from "@/server/queries/news";
  */
 export async function GET(request: NextRequest) {
   await connection();
+
+  const limited = await limitReadApi();
+
+  if (limited) {
+    return limited;
+  }
 
   const parsed = safeParseQuery(articleListQuerySchema, request.nextUrl.searchParams);
 

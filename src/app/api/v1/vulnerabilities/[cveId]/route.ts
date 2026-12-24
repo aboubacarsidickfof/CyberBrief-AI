@@ -4,6 +4,7 @@ import { apiJson, apiNotFound, apiServiceUnavailable } from "@/lib/api/response"
 import { serializeVulnerabilityDetail } from "@/lib/api/serializers";
 import { normalizeCveId } from "@/lib/validation/content";
 import { getVulnerabilityByCveId } from "@/server/queries/vulnerabilities";
+import { limitReadApi } from "@/server/security/limits";
 
 type RouteContext = {
   params: Promise<{ cveId: string }>;
@@ -17,6 +18,12 @@ type RouteContext = {
  */
 export async function GET(_request: Request, context: RouteContext) {
   await connection();
+
+  const limited = await limitReadApi();
+
+  if (limited) {
+    return limited;
+  }
 
   const { cveId: rawCveId } = await context.params;
   const cveId = normalizeCveId(rawCveId);

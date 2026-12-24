@@ -5,6 +5,7 @@ import { apiJson, apiServiceUnavailable, apiValidationError } from "@/lib/api/re
 import { serializeVulnerabilitySummary } from "@/lib/api/serializers";
 import { safeParseQuery, vulnerabilityListQuerySchema } from "@/lib/validation/content";
 import { getVulnerabilityList } from "@/server/queries/vulnerabilities";
+import { limitReadApi } from "@/server/security/limits";
 
 /**
  * GET /api/v1/vulnerabilities
@@ -14,6 +15,12 @@ import { getVulnerabilityList } from "@/server/queries/vulnerabilities";
  */
 export async function GET(request: NextRequest) {
   await connection();
+
+  const limited = await limitReadApi();
+
+  if (limited) {
+    return limited;
+  }
 
   const parsed = safeParseQuery(vulnerabilityListQuerySchema, request.nextUrl.searchParams);
 

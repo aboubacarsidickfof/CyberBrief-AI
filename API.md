@@ -17,10 +17,10 @@ API JSON versionnée sous `/api/v1`, destinée à n8n, aux intégrations et à l
 | Authentification machine (n8n)        | En-têtes `X-CyberBrief-Timestamp` (Unix secondes) + `X-CyberBrief-Signature` (HMAC SHA-256 hexadécimal de `${timestamp}.${corps brut}`, préfixe `sha256=` accepté), tolérance anti-rejeu de 5 minutes — **implémenté (Phase 6)**                                               |
 | Enveloppe de succès                   | Liste : `{ "data": [...], "pagination": { "page", "limit", "total", "totalPages" }, "meta"?: { … } }` — Détail / catégories : `{ "data": …, "meta"?: { … } }`                                                                                                                  |
 | Erreurs                               | `{ "error": { "code": "…", "message": "…", "details"?: … } }`                                                                                                                                                                                                                  |
-| Rate limiting                         | Par IP / par jeton sur les routes exposées (Phase 11)                                                                                                                                                                                                                          |
+| Rate limiting                         | Lecture publique : 120 requêtes par minute et par adresse IP, toutes routes confondues ; au-delà, `429 rate_limited` et `Retry-After` en secondes. `health` et les webhooks signés ne sont pas limités.                                                                        |
 | Cache                                 | `Cache-Control: no-store` sur toutes les réponses `/api/v1` (les réponses peuvent dépendre de la session)                                                                                                                                                                      |
 
-Codes d'erreur utilisés : `400 validation_error`, `401 unauthorized`, `404 not_found`, `413 payload_too_large`, `503 service_unavailable`. Codes prévus pour les phases suivantes : `403 forbidden`, `409 duplicate`, `429 rate_limited`, `500 internal_error`.
+Codes d'erreur utilisés : `400 validation_error`, `401 unauthorized`, `404 not_found`, `413 payload_too_large`, `429 rate_limited`, `503 service_unavailable`. Codes prévus pour les phases suivantes : `403 forbidden`, `409 duplicate`, `500 internal_error`.
 
 ---
 

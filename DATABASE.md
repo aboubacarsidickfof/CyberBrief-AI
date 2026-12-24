@@ -278,6 +278,10 @@ Tables du serveur, sans aucun accès client, même administrateur :
 
 Fonctions `save_push_subscription`, `has_push_subscription`, `delete_push_subscription`, `claim_push_messages` et `finish_push_message` (`service_role`). La réservation lit `auth.sessions`.
 
+### 3.24 `rate_limits`
+
+`key text PK` (empreinte de l'action et du visiteur), `hits integer`, `expires_at timestamptz`. Aucun accès client. Fonctions `take_rate_limit` (compte un essai, ou retourne les secondes à attendre) et `release_rate_limit` (rend un essai réussi), réservées à `service_role`. Les lignes expirées sont effacées par les appels suivants.
+
 ---
 
 ## 4. Fonctions et triggers

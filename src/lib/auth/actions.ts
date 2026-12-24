@@ -21,6 +21,7 @@ import {
   type AuthFormState,
   type AuthFormValues,
 } from "@/lib/validation/auth";
+import { limitLogin, limitPasswordReset, limitSignUp } from "@/server/security/limits";
 
 /**
  * Server Actions d'authentification.
@@ -69,6 +70,10 @@ function validationError(error: z.ZodError, values?: AuthFormValues): AuthFormSt
   return { status: "error", code, fieldErrors, values };
 }
 
+function isExistingAccount(error: SupabaseAuthErrorLike): boolean {
+  return error.code === "user_already_exists" || error.code === "email_exists";
+}
+
 function isRateLimited(error: SupabaseAuthErrorLike): boolean {
   return (
     error.status === 429 ||
@@ -76,6 +81,15 @@ function isRateLimited(error: SupabaseAuthErrorLike): boolean {
     error.code === "over_request_rate_limit" ||
     error.code === "over_sms_send_rate_limit"
   );
+}
+
+function rateLimitedState(values: AuthFormValues): AuthFormState {
+  return {
+    status: "error",
+    code: "rate_limited",
+    fieldErrors: { form: "rate_limited" },
+    values,
+  };
 }
 
 function buildAuthCallbackUrl(locale: "fr" | "en", nextPath: string | undefined): string {
@@ -114,26 +128,32 @@ export async function signUpAction(
   }
 
   try {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          locale,
-          ...(displayName ? { display_name: displayName } : {}),
-        },
-        emailRedirectTo: buildAuthCallbackUrl(locale, next),
-      },
-    });
+    const attempt = await limitSignUp(
+      () =>
+        supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              locale,
+              ...(displayName ? { display_name: displayName } : {}),
+            },
+            emailRedirectTo: buildAuthCallbackUrl(locale, next),
+          },
+        }),
+      // Une adresse déjà inscrite compte : la réponse affichée est la même.
+      ({ error }) => !error || isExistingAccount(error),
+    );
+
+    if (attempt.limited) {
+      return rateLimitedState(rawValues);
+    }
+
+    const { error } = attempt.result;
 
     if (error) {
       if (isRateLimited(error)) {
-        return {
-          status: "error",
-          code: "rate_limited",
-          fieldErrors: { form: "rate_limited" },
-          values: rawValues,
-        };
+        return rateLimitedState(rawValues);
       }
 
       if (error.code === "email_address_invalid") {
@@ -154,7 +174,7 @@ export async function signUpAction(
         };
       }
 
-      if (error.code === "user_already_exists" || error.code === "email_exists") {
+      if (isExistingAccount(error)) {
         // Réponse générique identique à une inscription réussie : ne révèle
         // pas si l'adresse possède déjà un compte.
         return { status: "success", code: "signup_check_email" };
@@ -197,7 +217,17 @@ export async function loginAction(
   let failure: AuthErrorCode | null = null;
 
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const attempt = await limitLogin(
+      email,
+      () => supabase.auth.signInWithPassword({ email, password }),
+      ({ error }) => error?.code === "invalid_credentials",
+    );
+
+    if (attempt.limited) {
+      return rateLimitedState(rawValues);
+    }
+
+    const { data, error } = attempt.result;
 
     if (error) {
       if (isRateLimited(error)) {
@@ -258,17 +288,22 @@ export async function forgotPasswordAction(
   }
 
   try {
+    const decision = await limitPasswordReset(email);
+
+    if (decision === "limited") {
+      return rateLimitedState(rawValues);
+    }
+
+    if (decision === "skip") {
+      return { status: "success", code: "reset_email_sent" };
+    }
+
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: buildAuthCallbackUrl(locale, authPath(locale, "resetPassword")),
     });
 
     if (error && isRateLimited(error)) {
-      return {
-        status: "error",
-        code: "rate_limited",
-        fieldErrors: { form: "rate_limited" },
-        values: rawValues,
-      };
+      return rateLimitedState(rawValues);
     }
   } catch {
     // Réponse générique volontaire, y compris en cas d'échec transitoire.

@@ -2,7 +2,6 @@
 
 import { createHmac } from "node:crypto";
 
-import { headers } from "next/headers";
 import { after } from "next/server";
 
 import { getClientEnv } from "@/lib/env";
@@ -13,17 +12,14 @@ import { buildConfirmationEmail } from "@/server/email/newsletter-message";
 import { createEmailSender } from "@/server/email/resend";
 import { confirmSubscription, createSubscriptionRepository } from "@/server/newsletter/store";
 import { hashToken, requestSubscription } from "@/server/newsletter/subscription";
+import { getVisitorIp } from "@/server/security/limits";
 
 export type NewsletterState = "idle" | "ok" | "invalid_email" | "limited" | "unavailable";
 export type ConfirmationState = "idle" | "ok" | "unknown_token" | "unavailable";
 
 /** Empreinte de l'adresse IP, pour limiter les demandes sans la conserver. */
 async function getVisitorHash(): Promise<string> {
-  const requestHeaders = await headers();
-  const ip =
-    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    requestHeaders.get("x-real-ip") ||
-    "unknown";
+  const ip = (await getVisitorIp()) ?? "unknown";
 
   return createHmac("sha256", getServerEnv().SUPABASE_SECRET_KEY ?? "")
     .update(`newsletter:${ip}`)

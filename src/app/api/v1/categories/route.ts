@@ -5,6 +5,7 @@ import { apiJson, apiServiceUnavailable, apiValidationError } from "@/lib/api/re
 import { serializeCategory } from "@/lib/api/serializers";
 import { categoryListQuerySchema, safeParseQuery } from "@/lib/validation/content";
 import { getCategoryList } from "@/server/queries/categories";
+import { limitReadApi } from "@/server/security/limits";
 
 /**
  * GET /api/v1/categories
@@ -13,6 +14,12 @@ import { getCategoryList } from "@/server/queries/categories";
  */
 export async function GET(request: NextRequest) {
   await connection();
+
+  const limited = await limitReadApi();
+
+  if (limited) {
+    return limited;
+  }
 
   const parsed = safeParseQuery(categoryListQuerySchema, request.nextUrl.searchParams);
 

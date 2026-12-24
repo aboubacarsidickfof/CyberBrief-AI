@@ -9,6 +9,7 @@ import type { ProfilePatch } from "@/lib/validation/account";
 import { cancelBeforeDeletion } from "@/server/billing/billing";
 import { createBillingStore } from "@/server/billing/store";
 import { createBillingGateway, getStripe } from "@/server/billing/stripe";
+import { limitLogin } from "@/server/security/limits";
 
 import type { AccountRepository, DeletionRepository } from "./settings";
 
@@ -128,7 +129,17 @@ export function createDeletionRepository(): DeletionRepository | null {
       const probe = createClient(config.url, config.publishableKey, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       });
-      const { error } = await probe.auth.signInWithPassword({ email, password });
+      const attempt = await limitLogin(
+        email,
+        () => probe.auth.signInWithPassword({ email, password }),
+        ({ error }) => error?.code === "invalid_credentials",
+      );
+
+      if (attempt.limited) {
+        return "rate_limited";
+      }
+
+      const { error } = attempt.result;
 
       if (!error) {
         await probe.auth.signOut({ scope: "local" });

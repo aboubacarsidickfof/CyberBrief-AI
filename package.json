@@ -22,7 +22,8 @@
     "verify:billing": "tsx scripts/verify-billing.mts",
     "verify:emails": "tsx scripts/verify-emails.mts",
     "verify:pwa": "tsx scripts/verify-pwa.mts",
-    "verify:push": "tsx scripts/verify-push.mts"
+    "verify:push": "tsx scripts/verify-push.mts",
+    "verify:security": "tsx scripts/verify-security.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

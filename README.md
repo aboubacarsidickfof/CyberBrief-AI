@@ -116,6 +116,7 @@ npm run verify:db
 | `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                         |
 | `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte et newsletter : contenu, inscription, reprises, désinscription et workflow n8n (39 contrôles) : aucun réseau ni écriture |
 | `npm run verify:push`       | `tsx scripts/verify-push.mts`       | Notifications sur l'appareil : adresses autorisées, chiffrement, envoi et affichage (16 contrôles) : aucun réseau ni écriture             |
+| `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus : limites, empreintes, rafales et panne du compteur (16 contrôles) : aucun réseau ni écriture                         |
 | `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                  |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
@@ -381,7 +382,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 ### Limites connues à ce stade
 
 - L'envoi réel d'e-mails (confirmation d'inscription, réinitialisation) dépend de la configuration **URL Configuration** et d'un **SMTP personnalisé** dans le Dashboard Supabase ; sans cela, l'inscription publique peut être refusée par le quota d'e-mails intégré. Les parcours de liens ont été validés via `generateLink` de l'API admin.
-- Pas encore de limitation de débit applicative par IP sur les Server Actions (le service Auth Supabase applique ses propres limites ; un rate limiting applicatif est prévu en Phase 11).
+- Les limites contre les abus ne couvrent pas les appels directs à Supabase avec la clé publique ([SECURITY.md](SECURITY.md)).
 - Pas encore de contenu éditorial publié en base (les pages affichent des états vides honnêtes). La couche IA (Phase 5) et l'automatisation n8n (Phase 6) sont livrées et vérifiées avec des mocks, sans appel payant réel ni workflow n8n exécuté (administration en Phase 7) ; paiements et PWA restent prévus aux Phases 9 à 12.
 
 ---
@@ -425,7 +426,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | 8     | Comptes utilisateurs                | **Livrée** — en attente de validation   |
 | 9     | Abonnements et paiements (Stripe)   | **Livrée**                              |
 | 10    | PWA                                 | **Livrée** (vrais téléphones à essayer) |
-| 11    | Sécurité et tests                   | Planifiée                               |
+| 11    | Sécurité et tests                   | **En cours** (tranche 1 livrée)         |
 | 12    | Déploiement                         | Planifiée                               |
 
 ---

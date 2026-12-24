@@ -15,6 +15,7 @@ import {
   safeParseQuery,
 } from "@/lib/validation/content";
 import { getArticleBySlug } from "@/server/queries/news";
+import { limitReadApi } from "@/server/security/limits";
 import type { UserRole } from "@/types/database";
 
 type RouteContext = {
@@ -33,6 +34,12 @@ const DEEP_ANALYSIS_ROLES: readonly UserRole[] = ["pro", "business", "admin"];
  */
 export async function GET(request: NextRequest, context: RouteContext) {
   await connection();
+
+  const limited = await limitReadApi();
+
+  if (limited) {
+    return limited;
+  }
 
   const { slug } = await context.params;
 
