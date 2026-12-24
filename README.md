@@ -45,7 +45,7 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 | Classes CSS                      | clsx, tailwind-merge                                | 2.1.1 / 3.7.3     |
 | Runtime                          | Node.js ≥ 20.9 (testé avec Node 26.15.0)            | —                 |
 
-Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7), `vitest` (Phase 11). `tsx` (dev) exécute les vérifications IA et automatisation (`npm run verify:ai`, `npm run verify:automation`).
+Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7). `tsx` (dev) exécute les vérifications IA et automatisation (`npm run verify:ai`, `npm run verify:automation`).
 
 ---
 
@@ -117,6 +117,8 @@ npm run verify:db
 | `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte et newsletter : contenu, inscription, reprises, désinscription et workflow n8n (39 contrôles) : aucun réseau ni écriture |
 | `npm run verify:push`       | `tsx scripts/verify-push.mts`       | Notifications sur l'appareil : adresses autorisées, chiffrement, envoi et affichage (16 contrôles) : aucun réseau ni écriture             |
 | `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus (limites, empreintes, rafales, panne du compteur) et CSP (22 contrôles) : aucun réseau ni écriture                    |
+| `npm run verify:postgres`   | `node scripts/verify-postgres.mjs`  | Migrations, droits et règles SQL sur un PostgreSQL local jetable (415 contrôles) ; demande `TEST_DATABASE_URL`                            |
+| `npm run verify:secrets`    | `node scripts/verify-secrets.mjs`   | Recherche de clés secrètes dans tout l'historique Git                                                                                     |
 | `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                  |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
@@ -213,7 +215,7 @@ cyberbrief-ai/
 │  ├─ migrations/               # 4 migrations Phase 3 (fondations, schéma, référence, RLS)
 │  ├─ config.jsonc              # Configuration CLI Supabase
 │  └─ seed.sql                  # Seed local vide (données de référence via migrations)
-├─ tests/                       # (Phase 11) tests automatisés
+├─ tests/postgres/              # Droits et règles SQL (npm run verify:postgres)
 ├─ .env.example
 ├─ next.config.ts               # Cache Components + en-têtes de sécurité
 └─ AGENTS.md                    # Consignes Next.js générées (à conserver)
@@ -426,7 +428,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | 8     | Comptes utilisateurs                | **Livrée** — en attente de validation   |
 | 9     | Abonnements et paiements (Stripe)   | **Livrée**                              |
 | 10    | PWA                                 | **Livrée** (vrais téléphones à essayer) |
-| 11    | Sécurité et tests                   | **En cours** (tranches 1 et 2 livrées)  |
+| 11    | Sécurité et tests                   | Livrée, contrôles GitHub à lancer       |
 | 12    | Déploiement                         | Planifiée                               |
 
 ---

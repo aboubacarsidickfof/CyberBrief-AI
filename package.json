@@ -23,7 +23,9 @@
     "verify:emails": "tsx scripts/verify-emails.mts",
     "verify:pwa": "tsx scripts/verify-pwa.mts",
     "verify:push": "tsx scripts/verify-push.mts",
-    "verify:security": "tsx scripts/verify-security.mts"
+    "verify:security": "tsx scripts/verify-security.mts",
+    "verify:postgres": "node scripts/verify-postgres.mjs",
+    "verify:secrets": "node scripts/verify-secrets.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -416,6 +416,15 @@ npx supabase start
 npx supabase db reset          # rejoue les 4 migrations + seed.sql
 ```
 
+### Tests sur un PostgreSQL jetable
+
+```bash
+# Serveur local uniquement ; crée deux bases temporaires puis les supprime
+TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:postgres
+```
+
+Sous Windows, indiquer aussi le chemin de `psql.exe` dans `PSQL` s'il n'est pas dans le PATH. Pour une nouvelle migration : ajouter ses règles dans `tests/postgres/`, et ses accès dans `droits.sql`. GitHub lance ces tests sur PostgreSQL 17, la version de `supabase/config.jsonc`.
+
 ### Sauvegardes et restauration
 
 - Sauvegardes automatiques Supabase (quotidiennes en plan Pro ; export manuel documenté en plan Free).

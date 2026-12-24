@@ -1,0 +1,24 @@
+-- Abonnements : ouverture, fin et rôles donnés à la main.
+begin;
+create temp table r(n serial, label text, ok boolean);
+create function pg_temp.st() returns text language sql as $$ select s.plan||' '||s.status||' '||r.role||' '||r.from_subscription from subscriptions s join user_roles r using(user_id) join auth.users u on u.id=s.user_id where u.email='lecteur@example.test' $$;
+create function pg_temp.ap(p text, s subscription_status, t text) returns boolean language sql as $$ select apply_subscription((select id from auth.users where email='lecteur@example.test'),p,s,t::timestamptz) $$;
+create function pg_temp.adm(x user_role) returns void language sql as $$ update user_roles set role=x where user_id=(select id from auth.users where email='lecteur@example.test') $$;
+update user_roles set role='free' where user_id=(select id from auth.users where email='lecteur@example.test');
+insert into r(label,ok) select 'ouverture', pg_temp.ap('pro','active','2026-01-02');
+insert into r(label,ok) select 'role ouvert', pg_temp.st()='pro active pro true';
+insert into r(label,ok) select 'lecture ancienne ignoree', not pg_temp.ap('free','canceled','2026-01-01');
+insert into r(label,ok) select 'etat inchange', pg_temp.st()='pro active pro true';
+insert into r(label,ok) select 'fin', pg_temp.ap('free','canceled','2026-01-03');
+insert into r(label,ok) select 'role retire', pg_temp.st()='free canceled free false';
+select pg_temp.adm('pro'); select pg_temp.ap('pro','active','2026-01-04'); select pg_temp.ap('free','canceled','2026-01-05');
+insert into r(label,ok) select 'pro offert conserve', pg_temp.st()='free canceled pro false';
+select pg_temp.adm('free'); select pg_temp.ap('pro','active','2026-01-06'); select pg_temp.adm('business'); select pg_temp.ap('free','canceled','2026-01-07');
+insert into r(label,ok) select 'business conserve', pg_temp.st()='free canceled business false';
+select pg_temp.adm('free'); select pg_temp.ap('pro','active','2026-01-08'); select pg_temp.adm('business'); select pg_temp.adm('pro'); select pg_temp.ap('free','canceled','2026-01-09');
+insert into r(label,ok) select 'pro redonne a la main conserve', pg_temp.st()='free canceled pro false';
+insert into r(label,ok) select 'journal', (select count(*) from admin_logs where metadata->>'source'='stripe')=4;
+insert into r(label,ok) select 'droits : service seul', not has_function_privilege('authenticated','apply_subscription(uuid,text,subscription_status,timestamptz,text,text,timestamptz,timestamptz,boolean)','execute') and not has_function_privilege('anon','apply_subscription(uuid,text,subscription_status,timestamptz,text,text,timestamptz,timestamptz,boolean)','execute') and has_function_privilege('service_role','apply_subscription(uuid,text,subscription_status,timestamptz,text,text,timestamptz,timestamptz,boolean)','execute');
+insert into r(label,ok) select 'un lecteur ne modifie pas son abonnement', not has_table_privilege('authenticated','subscriptions','update');
+select 'RES', label, ok from r order by n;
+rollback;

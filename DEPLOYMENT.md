@@ -293,6 +293,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 ### Vérifications avant mise en production
 
 - [ ] Toutes les migrations appliquées sur le projet Supabase de production.
+- [ ] Contrôles GitHub verts sur le commit déployé (onglet Actions).
 - [ ] RLS activée et `npm run verify:db` exécuté sur un projet de staging (jamais sur la production) : 263/263.
 - [ ] Variables d'environnement de production complètes, aucune clé de test.
 - [ ] `NEXT_PUBLIC_APP_URL` en HTTPS et Site URL / Redirect URLs Supabase alignés sur le domaine.

@@ -1,0 +1,23 @@
+-- Limitation des abus.
+begin;
+create temp table r(n serial,label text,ok boolean);
+create function pg_temp.ok(l text,c text) returns void language plpgsql as $$ declare b boolean; begin execute 'select '||c into b; insert into r(label,ok) values(l,coalesce(b,false)); end $$;
+create function pg_temp.t(k text, l int, s int, t interval) returns int language sql as $$ select take_rate_limit(array[k],array[l],array[s],now()+t) $$;
+delete from rate_limits;
+select pg_temp.ok('trois permis', $q$pg_temp.t('a',3,60,'0')+pg_temp.t('a',3,60,'1s')+pg_temp.t('a',3,60,'2s')=0$q$);
+select pg_temp.ok('quatrieme : attendre 50 s', $q$pg_temp.t('a',3,60,'10s')=50$q$);
+select pg_temp.ok('refus sans prolonger', $q$pg_temp.t('a',3,60,'30s')=30$q$);
+select pg_temp.ok('autre visiteur libre', $q$pg_temp.t('b',3,60,'10s')=0$q$);
+select pg_temp.ok('fenetre finie', $q$pg_temp.t('a',3,60,'60s')=0$q$);
+select pg_temp.ok('compteur reparti de zero', $q$(select hits=1 from rate_limits where key='a')$q$);
+select release_rate_limit(array['a','inconnue']); select release_rate_limit(array['a']);
+select pg_temp.ok('essai rendu, jamais negatif', $q$(select hits=0 from rate_limits where key='a')$q$);
+select pg_temp.t('ip',1,900,'60s');
+select pg_temp.ok('deux limites, une atteinte', $q$take_rate_limit(array['paire','ip'],array[10,1],array[900,900],now()+interval '60s')=900$q$);
+select pg_temp.ok('refus : l autre limite ne compte pas', $q$(select hits=0 from rate_limits where key='paire')$q$);
+select pg_temp.t('z',1,60,'1 day');
+select pg_temp.ok('anciennes effacees', $q$(select count(*)=1 from rate_limits)$q$);
+select pg_temp.ok('aucune regle : permis', $q$take_rate_limit('{}','{}','{}')=0$q$);
+select pg_temp.ok('clients sans droit', $q$not exists(select 1 from unnest(array['anon','authenticated']) c where has_table_privilege(c,'rate_limits','select,insert,update,delete') or has_function_privilege(c,'take_rate_limit(text[],integer[],integer[],timestamptz)','execute') or has_function_privilege(c,'release_rate_limit(text[])','execute'))$q$);
+select 'RES',label,ok from r order by n;
+rollback;
