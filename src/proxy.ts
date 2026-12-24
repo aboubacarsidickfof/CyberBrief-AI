@@ -5,6 +5,7 @@ import { authPath, isProtectedPath } from "@/lib/auth/paths";
 import { canonicalContentPath } from "@/lib/content/paths";
 import { isLocale, LOCALE_COOKIE_NAME, negotiateLocale, type Locale } from "@/lib/i18n/config";
 import { getSupabaseCookieOptions, getSupabasePublicConfig } from "@/lib/supabase/config";
+import { visitorFetch } from "@/lib/supabase/visitor";
 import type { Database } from "@/types/database";
 
 /**
@@ -66,6 +67,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const supabase = createServerClient<Database>(config.url, config.publishableKey, {
     cookieOptions: getSupabaseCookieOptions(),
+    global: { fetch: visitorFetch(config, request.headers) },
     cookies: {
       getAll() {
         return request.cookies.getAll();

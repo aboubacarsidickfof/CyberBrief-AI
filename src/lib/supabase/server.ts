@@ -3,9 +3,10 @@ import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { io } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 import { getSupabaseCookieOptions, getSupabasePublicConfig } from "@/lib/supabase/config";
+import { visitorFetch } from "@/lib/supabase/visitor";
 import type { Database } from "@/types/database";
 
 /**
@@ -35,6 +36,7 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient<Datab
 
   return createServerClient<Database>(config.url, config.publishableKey, {
     cookieOptions: getSupabaseCookieOptions(),
+    global: { fetch: visitorFetch(config, await headers()) },
     cookies: {
       getAll() {
         return cookieStore.getAll();

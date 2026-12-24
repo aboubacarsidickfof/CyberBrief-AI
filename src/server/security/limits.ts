@@ -6,6 +6,7 @@ import type { NextResponse } from "next/server";
 import { apiRateLimited } from "@/lib/api/response";
 import { getServerEnv } from "@/lib/env.server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { readForwardedFor } from "@/lib/supabase/visitor";
 
 import {
   attemptWithLimit,
@@ -60,10 +61,8 @@ function createRateLimitStore(): RateLimitStore | null {
   };
 }
 
-/** L'hébergeur doit écrire lui-même cet en-tête, comme le fait Vercel. */
 export async function getVisitorIp(): Promise<string | null> {
-  const requestHeaders = await headers();
-  return normalizeIp(requestHeaders.get("x-forwarded-for") ?? requestHeaders.get("x-real-ip"));
+  return normalizeIp(readForwardedFor(await headers()));
 }
 
 const getSecret = () => getServerEnv().SUPABASE_SECRET_KEY ?? "";

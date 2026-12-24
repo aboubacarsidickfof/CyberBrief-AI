@@ -1,10 +1,12 @@
 import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
+import { headers } from "next/headers";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { visitorFetch } from "@/lib/supabase/visitor";
 import type { ProfilePatch } from "@/lib/validation/account";
 import { cancelBeforeDeletion } from "@/server/billing/billing";
 import { createBillingStore } from "@/server/billing/store";
@@ -128,6 +130,7 @@ export function createDeletionRepository(): DeletionRepository | null {
       // Client isolé : la session du lecteur n'est ni lue ni remplacée.
       const probe = createClient(config.url, config.publishableKey, {
         auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        global: { fetch: visitorFetch(config, await headers()) },
       });
       const attempt = await limitLogin(
         email,

@@ -239,9 +239,12 @@ Limites : sur ordinateur, le navigateur doit en général être ouvert. Si un na
 
 1. Appliquer `20261224230000_phase11_rate_limits.sql` dans le **SQL Editor**, après celle du § 4.13 et **avant** de déployer le code. `SUPABASE_SECRET_KEY` est requise. Sans l'une ou l'autre, le site fonctionne mais ne limite rien ; sans la migration, les journaux montrent `[rate-limit] counter unavailable`.
 2. Dans Supabase, **Authentication > Rate Limits**, vérifier les limites de connexion et d'inscription : elles sont les seules à s'appliquer aux appels faits sans passer par le site.
-3. Hors de Vercel, le serveur placé devant le site doit remplacer `X-Forwarded-For` par l'adresse réelle du visiteur.
+3. Au même endroit, activer **IP Address Forwarding**. `SUPABASE_SECRET_KEY` doit commencer par `sb_secret_` : les anciennes clés `service_role` ne sont pas acceptées. Après un changement de cette clé, redéployer aussitôt : une clé révoquée empêche toute connexion.
+4. Hors de Vercel, le serveur placé devant le site doit remplacer `X-Forwarded-For` par l'adresse réelle du visiteur.
 
 Essai : se tromper 11 fois de mot de passe avec un compte de test ; le dernier essai affiche « Trop de tentatives ». Attendre 15 minutes pour se reconnecter depuis la même adresse.
+
+Pour l'adresse : se connecter depuis un téléphone en 4G, puis vérifier dans **Authentication > Audit Logs** que l'adresse affichée est celle du téléphone et non celle du serveur.
 
 Pour débloquer tout le monde aussitôt : `delete from public.rate_limits;` dans le **SQL Editor**.
 
@@ -293,6 +296,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 ### Vérifications avant mise en production
 
 - [ ] Toutes les migrations appliquées sur le projet Supabase de production.
+- [ ] **IP Address Forwarding** activé dans Supabase (§ 4.14).
 - [ ] Contrôles GitHub verts sur le commit déployé (onglet Actions).
 - [ ] RLS activée et `npm run verify:db` exécuté sur un projet de staging (jamais sur la production) : 263/263.
 - [ ] Variables d'environnement de production complètes, aucune clé de test.

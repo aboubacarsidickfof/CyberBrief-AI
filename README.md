@@ -98,28 +98,28 @@ npm run verify:db
 
 ## Scripts npm
 
-| Script                      | Commande                            | Rôle                                                                                                                                      |
-| --------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`               | `next dev`                          | Serveur de développement                                                                                                                  |
-| `npm run build`             | `next build`                        | Build de production                                                                                                                       |
-| `npm start`                 | `next start`                        | Serveur de production (après build)                                                                                                       |
-| `npm run lint`              | `eslint .`                          | Analyse statique                                                                                                                          |
-| `npm run typecheck`         | `next typegen && tsc --noEmit`      | Génère les types de routes puis vérifie TypeScript                                                                                        |
-| `npm run format`            | `prettier --write .`                | Formate le code                                                                                                                           |
-| `npm run format:check`      | `prettier --check .`                | Vérifie le formatage                                                                                                                      |
-| `npm run check`             | lint + typecheck + build            | Contrôle complet                                                                                                                          |
-| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (263 contrôles) : crée puis supprime ses propres données de test                                       |
-| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base                  |
-| `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture       |
-| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (75 contrôles) : aucun réseau ni écriture             |
-| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (50 contrôles) : aucun réseau ni écriture    |
-| `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                         |
-| `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte et newsletter : contenu, inscription, reprises, désinscription et workflow n8n (39 contrôles) : aucun réseau ni écriture |
-| `npm run verify:push`       | `tsx scripts/verify-push.mts`       | Notifications sur l'appareil : adresses autorisées, chiffrement, envoi et affichage (16 contrôles) : aucun réseau ni écriture             |
-| `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus (limites, empreintes, rafales, panne du compteur) et CSP (22 contrôles) : aucun réseau ni écriture                    |
-| `npm run verify:postgres`   | `node scripts/verify-postgres.mjs`  | Migrations, droits et règles SQL sur un PostgreSQL local jetable (415 contrôles) ; demande `TEST_DATABASE_URL`                            |
-| `npm run verify:secrets`    | `node scripts/verify-secrets.mjs`   | Recherche de clés secrètes dans tout l'historique Git                                                                                     |
-| `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                  |
+| Script                      | Commande                            | Rôle                                                                                                                                          |
+| --------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`               | `next dev`                          | Serveur de développement                                                                                                                      |
+| `npm run build`             | `next build`                        | Build de production                                                                                                                           |
+| `npm start`                 | `next start`                        | Serveur de production (après build)                                                                                                           |
+| `npm run lint`              | `eslint .`                          | Analyse statique                                                                                                                              |
+| `npm run typecheck`         | `next typegen && tsc --noEmit`      | Génère les types de routes puis vérifie TypeScript                                                                                            |
+| `npm run format`            | `prettier --write .`                | Formate le code                                                                                                                               |
+| `npm run format:check`      | `prettier --check .`                | Vérifie le formatage                                                                                                                          |
+| `npm run check`             | lint + typecheck + build            | Contrôle complet                                                                                                                              |
+| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (263 contrôles) : crée puis supprime ses propres données de test                                           |
+| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base                      |
+| `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture           |
+| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (75 contrôles) : aucun réseau ni écriture                 |
+| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (50 contrôles) : aucun réseau ni écriture        |
+| `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                             |
+| `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte et newsletter : contenu, inscription, reprises, désinscription et workflow n8n (39 contrôles) : aucun réseau ni écriture     |
+| `npm run verify:push`       | `tsx scripts/verify-push.mts`       | Notifications sur l'appareil : adresses autorisées, chiffrement, envoi et affichage (16 contrôles) : aucun réseau ni écriture                 |
+| `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus (limites, empreintes, rafales, panne du compteur), adresse des visiteurs et CSP (31 contrôles) : aucun réseau ni écriture |
+| `npm run verify:postgres`   | `node scripts/verify-postgres.mjs`  | Migrations, droits et règles SQL sur un PostgreSQL local jetable (415 contrôles) ; demande `TEST_DATABASE_URL`                                |
+| `npm run verify:secrets`    | `node scripts/verify-secrets.mjs`   | Recherche de clés secrètes dans tout l'historique Git                                                                                         |
+| `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                      |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
