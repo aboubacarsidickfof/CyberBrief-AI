@@ -1249,5 +1249,30 @@
       "unsupported": "This browser's notification service is not supported. Try Chrome, Edge, Firefox or Safari.",
       "unavailable": "The setting was not saved. Please try again in a moment."
     }
+  },
+  "legal": {
+    "eyebrow": "Legal information",
+    "updated": "Last updated: {date}",
+    "draft": "Draft visible only on your computer. This page will be published once all the LEGAL_… settings are filled in.",
+    "signupNote": "By creating an account, you accept the {terms}. Your data is described in the {privacy}.",
+    "pricingNote": "The subscription follows the {terms}, including the right of withdrawal.",
+    "links": {
+      "terms": "terms of use",
+      "privacy": "privacy policy"
+    },
+    "pages": {
+      "legalNotice": {
+        "title": "Legal notice",
+        "description": "Who publishes and hosts CyberBrief AI, and how to reach us."
+      },
+      "privacy": {
+        "title": "Privacy",
+        "description": "The data we use, why, for how long, and your rights."
+      },
+      "terms": {
+        "title": "Terms of use",
+        "description": "The rules for the site, accounts and subscriptions."
+      }
+    }
   }
 }

@@ -119,7 +119,8 @@ npm run verify:db
 | `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus (limites, empreintes, rafales, panne du compteur), adresse des visiteurs et CSP (31 contrôles) : aucun réseau ni écriture |
 | `npm run verify:postgres`   | `node scripts/verify-postgres.mjs`  | Migrations, droits et règles SQL sur un PostgreSQL local jetable (415 contrôles) ; demande `TEST_DATABASE_URL`                                |
 | `npm run verify:secrets`    | `node scripts/verify-secrets.mjs`   | Recherche de clés secrètes dans tout l'historique Git                                                                                         |
-| `npm run verify:deployment` | `tsx scripts/verify-deployment.mts` | Garde-fou de configuration, plan du site et `robots.txt` (17 contrôles) : aucun réseau                                                        |
+| `npm run verify:deployment` | `tsx scripts/verify-deployment.mts` | Garde-fou de configuration, plan du site et `robots.txt` (20 contrôles) : aucun réseau                                                        |
+| `npm run verify:legal`      | `tsx scripts/verify-legal.mts`      | Pages légales : publication, textes et adresses (15 contrôles) : aucun réseau                                                                 |
 | `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                      |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.

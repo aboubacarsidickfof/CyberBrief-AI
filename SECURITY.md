@@ -200,6 +200,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 - Supabase Auth : Site URL et Redirect URLs de production, SMTP personnalisé, politique de mot de passe (longueur minimale 12) alignée sur l'application.
 - Accès Supabase restreints, rotation des clés documentée, sauvegardes vérifiées par une restauration test.
 - Supervision de `/api/v1/health` et des erreurs.
+- **Politique de confidentialité** : toute nouvelle donnée personnelle, durée de conservation ou tout nouveau prestataire doit être ajouté à `src/lib/legal/documents.ts`, dans les deux langues.
 
 ---
 
@@ -215,7 +216,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 
 ## 4. Signaler une vulnérabilité
 
-À compléter lors de la Phase 12 avec une adresse de contact dédiée (ex. `security@<domaine>`), un délai de réponse cible et une politique de divulgation responsable. D'ici là, signaler tout problème directement au mainteneur du projet.
+Une fois le site ouvert, écrire à l'adresse de contact des mentions légales. Une adresse dédiée et un délai de réponse restent à définir. D'ici là, signaler tout problème directement au mainteneur du projet.
 
 ---
 

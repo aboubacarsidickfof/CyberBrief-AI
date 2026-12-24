@@ -23,6 +23,9 @@ const SERVICES = [
   },
 ];
 
+/** Informations obligatoires des pages légales, voir src/lib/legal/identity.ts. */
+const LEGAL = ["LEGAL_NAME", "LEGAL_ADDRESS", "LEGAL_EMAIL", "LEGAL_COUNTRY", "LEGAL_HOST"];
+
 /**
  * @param {string | undefined} value
  * @returns {URL | null}
@@ -84,6 +87,21 @@ export function deploymentIssues(env) {
   }
   if (/^(sk|rk)_test_/.test(read("STRIPE_SECRET_KEY") ?? "")) {
     warnings.push("Stripe est en mode test : aucun vrai paiement ne sera encaissé.");
+  }
+
+  const missingLegal = LEGAL.filter(
+    (name) =>
+      !read(name) ||
+      (name === "LEGAL_EMAIL" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(read(name) ?? "")),
+  );
+  if (LEGAL.some(read) && missingLegal.length > 0) {
+    errors.push(`Pages légales : à compléter ou corriger, ${missingLegal.join(", ")}.`);
+  } else if (missingLegal.length > 0) {
+    if (/^(sk|rk)_live_/.test(read("STRIPE_SECRET_KEY") ?? "")) {
+      errors.push("Vrais paiements activés sans pages légales : renseignez les variables LEGAL_.");
+    } else {
+      warnings.push("Pages légales absentes : n'ouvrez pas le site au public sans elles.");
+    }
   }
 
   if (read("AI_PROVIDER") === "ollama") {

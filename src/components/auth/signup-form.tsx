@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 
 import { FieldError } from "@/components/auth/form-field";
 import { FormAlert } from "@/components/auth/form-alert";
@@ -22,9 +22,10 @@ type SignUpFormProps = {
   next?: string;
   messages: AuthMessages;
   unavailable: boolean;
+  legalNote: ReactNode;
 };
 
-export function SignUpForm({ locale, next, messages, unavailable }: SignUpFormProps) {
+export function SignUpForm({ locale, next, messages, unavailable, legalNote }: SignUpFormProps) {
   const [state, formAction] = useActionState(signUpAction, initialState);
 
   if (state.status === "success") {
@@ -162,6 +163,8 @@ export function SignUpForm({ locale, next, messages, unavailable }: SignUpFormPr
           />
           <FieldError id="signup-confirm-password-error" message={confirmPasswordError} />
         </div>
+
+        {legalNote}
 
         <div className="pt-1">
           <SubmitButton

@@ -76,7 +76,27 @@ L'offre gratuite Hobby est réservée à un usage non commercial : un site qui v
 
 ## 7. Avant d'ouvrir au public
 
-- [ ] **Mentions légales, politique de confidentialité et conditions de vente** : ces pages n'existent pas encore. Elles demandent l'identité de l'éditeur et une relecture juridique.
+Les mentions légales, la politique de confidentialité et les conditions sont écrites, mais restent absentes du site tant qu'une information obligatoire manque. Pour lire le brouillon : `npm run dev`, puis `/fr/mentions-legales`, `/fr/confidentialite` et `/fr/conditions`.
+
+- [ ] Faire relire les trois textes par un professionnel du droit. Points à lui poser : droit de rétractation et remboursement, TVA, médiateur, âge minimum, durée de conservation des factures, règles propres à votre pays. Les textes sont dans `src/lib/legal/documents.ts`.
+- [ ] Saisir ces variables dans Vercel, **Production**, puis redéployer. **Elles sont affichées sur le site.**
+
+| Variable             | Obligatoire | Contenu                                                      |
+| -------------------- | ----------- | ------------------------------------------------------------ |
+| `LEGAL_NAME`         | Oui         | Votre nom, ou celui de la société avec sa forme              |
+| `LEGAL_ADDRESS`      | Oui         | Adresse postale                                              |
+| `LEGAL_EMAIL`        | Oui         | Adresse de contact, lue régulièrement                        |
+| `LEGAL_COUNTRY`      | Oui         | Pays dont le droit s'applique                                |
+| `LEGAL_HOST`         | Oui         | Nom, adresse et contact de l'hébergeur, repris de son site   |
+| `LEGAL_DIRECTOR`     | Non         | Responsable de la publication, si ce n'est pas `LEGAL_NAME`  |
+| `LEGAL_REGISTRATION` | Non         | Numéro d'immatriculation, TVA, capital                       |
+| `LEGAL_PHONE`        | Non         | Téléphone                                                    |
+| `LEGAL_AUTHORITY`    | Non         | Autorité de protection des données de votre pays             |
+| `LEGAL_MEDIATOR`     | Non         | Médiateur de la consommation, obligatoire dans certains pays |
+
+- [ ] Vérifier les liens en bas de page, à l'inscription et sur la page des tarifs.
+
+De vrais paiements Stripe sans ces informations arrêtent la mise en ligne.
 
 ## 8. Les fonctions en plus, une à la fois
 

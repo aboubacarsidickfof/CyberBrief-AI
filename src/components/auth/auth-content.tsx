@@ -7,10 +7,12 @@ import { ForgotPasswordForm } from "@/components/auth/forgot-password-form";
 import { LoginForm, type AuthNotice } from "@/components/auth/login-form";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
 import { SignUpForm } from "@/components/auth/signup-form";
+import { LegalNote } from "@/components/legal/legal-view";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { authPath, sanitizeNextPath } from "@/lib/auth/paths";
 import type { Locale } from "@/lib/i18n/config";
+import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { AuthMessages } from "@/lib/i18n/types";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -68,7 +70,21 @@ export async function SignUpContent({ locale, searchParams, messages, unavailabl
     redirect(next ?? authPath(locale, "dashboard"));
   }
 
-  return <SignUpForm locale={locale} next={next} messages={messages} unavailable={unavailable} />;
+  return (
+    <SignUpForm
+      locale={locale}
+      next={next}
+      messages={messages}
+      unavailable={unavailable}
+      legalNote={
+        <LegalNote
+          locale={locale}
+          template={getDictionary(locale).legal.signupNote}
+          className="text-muted text-xs leading-relaxed"
+        />
+      }
+    />
+  );
 }
 
 export async function ForgotPasswordContent({

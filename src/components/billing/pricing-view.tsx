@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { BillingForm } from "@/components/billing/billing-form";
 import { ContentPageHeader } from "@/components/content/page-header";
+import { LegalNote } from "@/components/legal/legal-view";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { accountPath, authPath } from "@/lib/auth/paths";
@@ -67,6 +68,11 @@ export function PricingPageView({ locale }: { locale: Locale }) {
           </Plan>
         </div>
         <p className="text-muted mt-6 text-sm leading-relaxed">{pricing.terms}</p>
+        <LegalNote
+          locale={locale}
+          template={dict.legal.pricingNote}
+          className="text-muted mt-2 text-sm leading-relaxed"
+        />
       </div>
     </main>
   );

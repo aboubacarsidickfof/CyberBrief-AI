@@ -93,6 +93,32 @@ check(
     warningsWith({}).some((issue) => issue.includes(name)),
   ),
 );
+const LEGAL = {
+  LEGAL_NAME: "Exemple",
+  LEGAL_ADDRESS: "1 rue Exemple",
+  LEGAL_EMAIL: "contact@exemple.test",
+  LEGAL_COUNTRY: "Exemple",
+  LEGAL_HOST: "Hébergeur",
+};
+const LIVE_STRIPE = {
+  STRIPE_SECRET_KEY: "sk_live_x",
+  STRIPE_WEBHOOK_SECRET: "whsec_x",
+  STRIPE_PRO_PRODUCT_ID: "prod_x",
+};
+check(
+  "pages légales absentes : signalé, sans bloquer une première mise en ligne",
+  errorsWith({}).length === 0 && warningsWith({}).some((issue) => issue.includes("légales")),
+);
+check(
+  "pages légales à moitié renseignées ou contact invalide : refusé",
+  blocks({ LEGAL_NAME: "Exemple" }, "LEGAL_ADDRESS") &&
+    blocks({ ...LEGAL, LEGAL_EMAIL: "contact" }, "LEGAL_EMAIL") &&
+    errorsWith(LEGAL).length === 0,
+);
+check(
+  "vrais paiements sans pages légales : refusé",
+  blocks(LIVE_STRIPE, "légales") && errorsWith({ ...LIVE_STRIPE, ...LEGAL }).length === 0,
+);
 check(
   "aucune valeur affichée",
   !JSON.stringify(
@@ -102,11 +128,15 @@ check(
 
 // --- Plan du site et robots.txt ----------------------------------------------------
 
-const sitemap = buildSitemap("https://exemple.test", {
-  articles: [{ slug: "faille-a", updatedAt: "2026-12-20T10:00:00Z" }],
-  categories: [{ slug: "cloud" }],
-  vulnerabilities: [{ cveId: "CVE-2026-0001", updatedAt: null }],
-});
+const sitemap = buildSitemap(
+  "https://exemple.test",
+  {
+    articles: [{ slug: "faille-a", updatedAt: "2026-12-20T10:00:00Z" }],
+    categories: [{ slug: "cloud" }],
+    vulnerabilities: [{ cveId: "CVE-2026-0001", updatedAt: null }],
+  },
+  false,
+);
 const urls = sitemap.map(({ url }) => url);
 
 check(

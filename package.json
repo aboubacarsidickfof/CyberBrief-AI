@@ -27,7 +27,8 @@
     "verify:security": "tsx scripts/verify-security.mts",
     "verify:postgres": "node scripts/verify-postgres.mjs",
     "verify:secrets": "node scripts/verify-secrets.mjs",
-    "verify:deployment": "tsx scripts/verify-deployment.mts"
+    "verify:deployment": "tsx scripts/verify-deployment.mts",
+    "verify:legal": "tsx scripts/verify-legal.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

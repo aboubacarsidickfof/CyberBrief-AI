@@ -5,6 +5,7 @@ import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { SubscribeForm } from "@/components/newsletter/subscribe-form";
 import {
   categoriesPath,
+  contentPath,
   newsPath,
   pricingPath,
   searchPath,
@@ -12,6 +13,8 @@ import {
 } from "@/lib/content/paths";
 import { localizedPath, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
+import { LEGAL_PAGES } from "@/lib/legal/documents";
+import { getLegal } from "@/server/legal";
 import { isEmailConfigured } from "@/server/email/resend";
 
 type SiteFooterProps = {
@@ -92,6 +95,22 @@ export function SiteFooter({ locale, dict }: SiteFooterProps) {
         </div>
 
         <div className="border-line/60 text-muted mt-12 flex flex-col gap-2 border-t pt-6 text-xs sm:flex-row sm:items-center sm:justify-between">
+          {getLegal() ? (
+            <nav aria-label={dict.legal.eyebrow}>
+              <ul className="flex flex-wrap gap-x-5 gap-y-2">
+                {LEGAL_PAGES.map((page) => (
+                  <li key={page}>
+                    <Link
+                      href={contentPath(locale, page)}
+                      className="hover:text-accent-strong underline-offset-4 transition-colors hover:underline"
+                    >
+                      {dict.legal.pages[page].title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
           <p>© CyberBrief AI. {dict.footer.rights}</p>
           <p>{dict.footer.tagline}</p>
         </div>

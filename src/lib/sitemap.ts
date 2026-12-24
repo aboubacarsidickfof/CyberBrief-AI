@@ -4,12 +4,14 @@ import {
   articlePath,
   categoriesPath,
   categoryPath,
+  contentPath,
   newsPath,
   pricingPath,
   vulnerabilitiesPath,
   vulnerabilityPath,
 } from "@/lib/content/paths";
 import { locales, localizedPath, type Locale } from "@/lib/i18n/config";
+import { LEGAL_PAGES } from "@/lib/legal/documents";
 
 export type SitemapContent = {
   articles: { slug: string; updatedAt: string | null }[];
@@ -20,13 +22,20 @@ export type SitemapContent = {
 type Page = { path: (locale: Locale) => string; updatedAt?: string | null };
 
 /** Chaque page dans ses deux langues, avec le lien vers l'autre. */
-export function buildSitemap(siteUrl: string, content: SitemapContent): MetadataRoute.Sitemap {
+export function buildSitemap(
+  siteUrl: string,
+  content: SitemapContent,
+  withLegalPages: boolean,
+): MetadataRoute.Sitemap {
   const pages: Page[] = [
     { path: (locale) => localizedPath(locale) },
     { path: newsPath },
     { path: categoriesPath },
     { path: vulnerabilitiesPath },
     { path: pricingPath },
+    ...(withLegalPages ? LEGAL_PAGES : []).map((page) => ({
+      path: (locale: Locale) => contentPath(locale, page),
+    })),
     ...content.categories.map(({ slug }) => ({
       path: (locale: Locale) => categoryPath(locale, slug),
     })),

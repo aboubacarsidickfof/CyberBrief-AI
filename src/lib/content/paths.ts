@@ -25,6 +25,9 @@ export const contentRoutes = {
   pricing: { fr: "/tarifs", en: "/pricing" },
   unsubscribe: { fr: "/desinscription", en: "/unsubscribe" },
   newsletterConfirm: { fr: "/confirmer-newsletter", en: "/confirm-newsletter" },
+  legalNotice: { fr: "/mentions-legales", en: "/legal-notice" },
+  privacy: { fr: "/confidentialite", en: "/privacy" },
+  terms: { fr: "/conditions", en: "/terms" },
 } as const;
 
 export type ContentRouteKey = keyof typeof contentRoutes;
@@ -301,6 +304,12 @@ export function switchLocalePath(pathname: string, target: Locale): string {
 
   if (section === "confirmer-newsletter" || section === "confirm-newsletter") {
     return newsletterConfirmPath(target);
+  }
+
+  for (const key of ["legalNotice", "privacy", "terms"] as const) {
+    if (Object.values(contentRoutes[key]).some((route) => route === `/${section}`)) {
+      return contentPath(target, key);
+    }
   }
 
   if (section === "admin") {

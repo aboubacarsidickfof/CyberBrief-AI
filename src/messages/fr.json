@@ -1249,5 +1249,30 @@
       "unsupported": "Le service de notifications de ce navigateur n'est pas pris en charge. Essayez avec Chrome, Edge, Firefox ou Safari.",
       "unavailable": "Le réglage n'a pas été enregistré. Réessayez dans quelques instants."
     }
+  },
+  "legal": {
+    "eyebrow": "Informations légales",
+    "updated": "Dernière mise à jour : {date}",
+    "draft": "Brouillon visible seulement sur votre ordinateur. Cette page sera publiée quand toutes les informations LEGAL_… seront renseignées.",
+    "signupNote": "En créant un compte, vous acceptez les {terms}. Vos données sont décrites dans la {privacy}.",
+    "pricingNote": "L'abonnement suit les {terms}, dont le droit de rétractation.",
+    "links": {
+      "terms": "conditions d'utilisation",
+      "privacy": "politique de confidentialité"
+    },
+    "pages": {
+      "legalNotice": {
+        "title": "Mentions légales",
+        "description": "Qui édite et héberge CyberBrief AI, et comment nous joindre."
+      },
+      "privacy": {
+        "title": "Confidentialité",
+        "description": "Les données que nous utilisons, pourquoi, combien de temps, et vos droits."
+      },
+      "terms": {
+        "title": "Conditions d'utilisation",
+        "description": "Les règles du site, du compte et des abonnements."
+      }
+    }
   }
 }
