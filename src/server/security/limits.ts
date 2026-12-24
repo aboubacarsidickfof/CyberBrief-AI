@@ -1,14 +1,16 @@
 import "server-only";
 
+import { sql } from "kysely";
 import { headers } from "next/headers";
 import type { NextResponse } from "next/server";
 
 import { apiRateLimited } from "@/lib/api/response";
 import { getServerEnv } from "@/lib/env.server";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { readForwardedFor } from "@/lib/supabase/visitor";
+import { getDatabase, type Tx } from "@/server/db";
 
 import {
+  accountMailRules,
   attemptWithLimit,
   loginRules,
   normalizeIp,
@@ -24,40 +26,48 @@ import {
 /** Au-delà, le compteur est tenu pour en panne : il ne doit pas ralentir le site. */
 const TIMEOUT_MS = 2_000;
 
+/** Une base injoignable ne doit pas faire attendre plus longtemps que `TIMEOUT_MS`. */
+async function withTimeout<T>(work: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("rate limit timeout")), TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** `service_role` : ces fonctions sont refusées à tous les comptes. */
 function createRateLimitStore(): RateLimitStore | null {
-  const trusted = createSupabaseAdminClient();
+  const database = getDatabase();
 
-  if (!trusted) {
+  if (!database) {
     return null;
   }
 
+  const call = <T>(run: (tx: Tx) => Promise<T>) => withTimeout(database.asService(run));
+
   return {
-    async take(rules) {
-      const { data, error } = await trusted
-        .rpc("take_rate_limit", {
-          p_keys: rules.map(({ key }) => key),
-          p_limits: rules.map(({ limit }) => limit),
-          p_seconds: rules.map(({ seconds }) => seconds),
-        })
-        .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
+    take: (rules) =>
+      call(async (tx) => {
+        const { rows } = await sql<{ seconds: number }>`
+          select public.take_rate_limit(
+            ${rules.map(({ key }) => key)}::text[],
+            ${rules.map(({ limit }) => limit)}::int[],
+            ${rules.map(({ seconds }) => seconds)}::int[]
+          ) as seconds`.execute(tx);
+        return rows[0]!.seconds;
+      }),
 
-      if (error) {
-        throw error;
-      }
-
-      return data;
-    },
-
-    async release(keys) {
-      const { error } = await trusted
-        .rpc("release_rate_limit", { p_keys: keys })
-        .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
-
-      if (error) {
-        throw error;
-      }
-    },
+    release: (keys) =>
+      call(async (tx) => {
+        await sql`select public.release_rate_limit(${keys}::text[])`.execute(tx);
+      }),
   };
 }
 
@@ -65,7 +75,7 @@ export async function getVisitorIp(): Promise<string | null> {
   return normalizeIp(readForwardedFor(await headers()));
 }
 
-const getSecret = () => getServerEnv().SUPABASE_SECRET_KEY ?? "";
+const getSecret = () => getServerEnv().AUTH_SECRET ?? "";
 
 export async function limitLogin<T>(
   email: string,
@@ -97,6 +107,11 @@ export async function limitPasswordReset(email: string): Promise<"send" | "skip"
   }
 
   return (await takeRateLimit(store, passwordResetEmailRules(secret, email))) > 0 ? "skip" : "send";
+}
+
+/** Faux : ce destinataire a déjà reçu assez d'e-mails de confirmation. */
+export async function allowAccountMail(email: string): Promise<boolean> {
+  return (await takeRateLimit(createRateLimitStore(), accountMailRules(getSecret(), email))) === 0;
 }
 
 /** Réponse `429` à renvoyer, ou `null` si la requête est permise. */

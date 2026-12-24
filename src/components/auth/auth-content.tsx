@@ -14,6 +14,7 @@ import { authPath, sanitizeNextPath } from "@/lib/auth/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { AuthMessages } from "@/lib/i18n/types";
+import { getAccounts } from "@/server/auth";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -87,28 +88,35 @@ export async function SignUpContent({ locale, searchParams, messages, unavailabl
   );
 }
 
-export async function ForgotPasswordContent({
+/** Ouverte aussi à un lecteur connecté : ses réglages y mènent pour changer de mot de passe. */
+export function ForgotPasswordContent({
   locale,
   messages,
   unavailable,
 }: Omit<ContentProps, "searchParams">) {
-  const user = await getCurrentUser();
-
-  if (user) {
-    redirect(authPath(locale, "dashboard"));
-  }
-
   return <ForgotPasswordForm locale={locale} messages={messages} unavailable={unavailable} />;
+}
+
+/** Compte du lien reçu par e-mail, ou `null` si ce lien n'est plus valable. */
+async function readResetEmail(token: string | undefined): Promise<string | null> {
+  try {
+    return token ? ((await getAccounts()?.resetEmail(token)) ?? null) : null;
+  } catch {
+    console.error("[auth] reset link check failed");
+    return null;
+  }
 }
 
 export async function ResetPasswordContent({
   locale,
+  searchParams,
   messages,
   unavailable,
-}: Omit<ContentProps, "searchParams">) {
-  const user = await getCurrentUser();
+}: ContentProps) {
+  const token = readParam(await searchParams, "token");
+  const email = await readResetEmail(token);
 
-  if (!user) {
+  if (!token || !email) {
     return (
       <div className="space-y-5">
         <div>
@@ -144,7 +152,8 @@ export async function ResetPasswordContent({
   return (
     <ResetPasswordForm
       locale={locale}
-      email={user.email}
+      email={email}
+      token={token}
       messages={messages}
       unavailable={unavailable}
     />

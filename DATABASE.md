@@ -418,15 +418,16 @@ npx supabase db reset          # rejoue les 4 migrations + seed.sql
 
 ### PostgreSQL sans Supabase (en cours de remplacement)
 
-> **Étape 1 sur 3 livrée** : installation de la base et connexion directe. Le site lit et écrit encore dans Supabase ; les comptes (étape 2) puis les pages et tâches (étape 3) restent à basculer.
+> **Étapes 1 et 2 sur 3 livrées** : base, connexion directe et comptes. Les articles, réglages, alertes et l'administration lisent encore Supabase, qui ne connaît pas ces nouveaux comptes : ces pages restent vides ou en erreur jusqu'à l'étape 3.
 
 ```bash
 node scripts/setup-database.mjs --port 5433   # port de votre PostgreSQL, 5432 par défaut
 ```
 
-- La commande demande le mot de passe administrateur, puis crée la base `cyberbrief` et le compte `cyberbrief_app`. Elle applique `database/` puis `supabase/migrations/` et écrit `DATABASE_URL` dans `.env.local`. La relancer n'applique que les nouvelles migrations.
+- La commande demande le mot de passe administrateur, puis crée la base `cyberbrief` et le compte `cyberbrief_app`. Elle applique `database/` puis `supabase/migrations/` et écrit `DATABASE_URL` et `AUTH_SECRET` dans `.env.local`. La relancer n'applique que les nouvelles migrations.
 - Elle refuse une base qui contient les tables d'un autre projet et une migration modifiée après coup. La liste des migrations passées est dans `internal.migrations`.
 - `cyberbrief_app` n'a **aucun droit propre**. Chaque demande passe par `src/server/db/` et choisit une identité le temps d'une transaction : `asVisitor`, `asUser(id)` ou `asService`. Les règles RLS s'appliquent comme avant.
+- Comptes : `auth.users`, `auth.accounts` (empreintes des mots de passe), `auth.sessions` et `auth.verifications`, lus par le seul rôle `cyberbrief_auth`. Suspendre un compte et fermer ses sessions : `update auth.users set banned_until = '2030-01-01' where email = '…';`
 - Les dates sont lues en texte, à la microseconde : `updated_at` sert de version dans l'administration.
 
 ### Tests sur un PostgreSQL jetable
@@ -435,6 +436,7 @@ node scripts/setup-database.mjs --port 5433   # port de votre PostgreSQL, 5432 p
 # Serveur local uniquement ; crée deux bases temporaires puis les supprime
 TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:postgres
 TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:connection
+TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:accounts
 ```
 
 Sous Windows, indiquer aussi le chemin de `psql.exe` dans `PSQL` s'il n'est pas dans le PATH. Pour une nouvelle migration : ajouter ses règles dans `tests/postgres/`, et ses accès dans `droits.sql`. GitHub lance ces tests sur PostgreSQL 17, la version de `supabase/config.jsonc`.

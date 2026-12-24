@@ -9,7 +9,7 @@ create function pg_temp.notif(e text, s text, t timestamptz) returns void langua
 create function pg_temp.save(e text, sid uuid, ep text) returns void language sql as $$ select save_push_subscription(pg_temp.u(e),sid,'https://fcm.googleapis.com/fcm/send/'||ep,'P','A') $$;
 delete from notifications; delete from push_subscriptions; delete from auth.sessions;
 update user_roles set role='free' where user_id=pg_temp.u('lecteur');
-insert into auth.sessions(id,user_id) values('00000000-0000-0000-0000-0000000000a1',pg_temp.u('lecteur')),('00000000-0000-0000-0000-0000000000a2',pg_temp.u('lecteur')),('00000000-0000-0000-0000-0000000000b1',pg_temp.u('pro'));
+insert into auth.sessions(id,user_id,token,not_after) select i::uuid,pg_temp.u(e),i,now()+interval '30 days' from (values('00000000-0000-0000-0000-0000000000a1','lecteur'),('00000000-0000-0000-0000-0000000000a2','lecteur'),('00000000-0000-0000-0000-0000000000b1','pro')) s(i,e);
 select pg_temp.notif('lecteur','article-test-3',now()-interval '1 hour');
 select pg_temp.save('lecteur','00000000-0000-0000-0000-0000000000a1','tel'); select pg_temp.save('lecteur','00000000-0000-0000-0000-0000000000a2','pc');
 select pg_temp.ok('appareil actif', $q$has_push_subscription(pg_temp.u('lecteur'),'00000000-0000-0000-0000-0000000000a1','https://fcm.googleapis.com/fcm/send/tel')$q$);

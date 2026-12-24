@@ -73,6 +73,9 @@ jobs:
       - run: npm run -s verify:postgres
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432
+      - run: npm run -s verify:accounts
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432
       - run: npm run -s verify:connection
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432

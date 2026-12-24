@@ -19,7 +19,7 @@ import path from "node:path";
 
 const MIGRATIONS = "supabase/migrations";
 const TESTS = "tests/postgres";
-const ROLES = ["anon", "authenticated", "service_role"];
+const ROLES = ["anon", "authenticated", "service_role", "cyberbrief_auth"];
 
 function fail(message) {
   console.error(message);
@@ -103,9 +103,10 @@ async function checkConcurrency(database) {
 }
 
 async function verify(database, mode) {
-  const base =
-    mode === "ferme" ? "database/00000000000000_socle.sql" : `${TESTS}/support/supabase.sql`;
-  await must(database, ["-v", `mode=${mode}`, "-f", base], "Socle");
+  const base = mode === "ferme" ? sqlFiles("database") : [`${TESTS}/support/supabase.sql`];
+  for (const file of base) {
+    await must(database, ["-v", `mode=${mode}`, "-f", file], `Socle ${path.basename(file)}`);
+  }
   for (const file of sqlFiles(MIGRATIONS)) {
     await must(database, ["-1", "-f", file], `Migration ${path.basename(file)} (${mode})`);
   }

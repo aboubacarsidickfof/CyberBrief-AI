@@ -18,7 +18,9 @@ const initialState: AuthFormState = { status: "idle" };
 
 type ResetPasswordFormProps = {
   locale: Locale;
-  email: string | null;
+  email: string;
+  /** Reçu par e-mail ; vérifié de nouveau à l'envoi. */
+  token: string;
   messages: AuthMessages;
   unavailable: boolean;
 };
@@ -26,6 +28,7 @@ type ResetPasswordFormProps = {
 export function ResetPasswordForm({
   locale,
   email,
+  token,
   messages,
   unavailable,
 }: ResetPasswordFormProps) {
@@ -45,6 +48,7 @@ export function ResetPasswordForm({
   return (
     <form action={formAction} noValidate className="space-y-5">
       <input type="hidden" name="locale" value={locale} />
+      <input type="hidden" name="token" value={token} />
 
       {unavailable ? (
         <FormAlert tone="error">
@@ -54,14 +58,12 @@ export function ResetPasswordForm({
       ) : null}
       {topErrorCode ? <FormAlert tone="error">{messages.feedback[topErrorCode]}</FormAlert> : null}
 
-      {email ? (
-        <div className="border-line/70 bg-background/40 rounded-xl border px-3.5 py-2.5">
-          <p className="text-muted font-mono text-[10px] tracking-[0.14em] uppercase">
-            {messages.resetPassword.accountLabel}
-          </p>
-          <p className="text-foreground mt-1 truncate text-sm">{email}</p>
-        </div>
-      ) : null}
+      <div className="border-line/70 bg-background/40 rounded-xl border px-3.5 py-2.5">
+        <p className="text-muted font-mono text-[10px] tracking-[0.14em] uppercase">
+          {messages.resetPassword.accountLabel}
+        </p>
+        <p className="text-foreground mt-1 truncate text-sm">{email}</p>
+      </div>
 
       <fieldset disabled={unavailable} className="min-w-0 space-y-4 border-0 p-0">
         <div className="space-y-1.5">

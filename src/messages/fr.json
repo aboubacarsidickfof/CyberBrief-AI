@@ -525,6 +525,26 @@
       "intro": "Cette adresse a été indiquée pour recevoir la newsletter de CyberBrief AI, chaque jeudi. Confirmez-le pour commencer à la recevoir.",
       "button": "Confirmer mon inscription",
       "reason": "Ce lien est valable 48 heures. Si vous n'avez rien demandé, ignorez cet e-mail : vous ne recevrez rien d'autre."
+    },
+    "account": {
+      "confirm": {
+        "subject": "Confirmez votre adresse e-mail",
+        "intro": "Bienvenue sur CyberBrief AI. Confirmez votre adresse pour activer votre compte.",
+        "button": "Confirmer mon adresse",
+        "reason": "Ce lien est valable 24 heures. Si vous n'avez pas créé de compte, ignorez cet e-mail."
+      },
+      "reset": {
+        "subject": "Choisissez un nouveau mot de passe",
+        "intro": "Un nouveau mot de passe a été demandé pour votre compte CyberBrief AI.",
+        "button": "Choisir un mot de passe",
+        "reason": "Ce lien est valable une heure et ne sert qu'une fois. Si vous n'avez rien demandé, ignorez cet e-mail : votre mot de passe ne change pas."
+      },
+      "existing": {
+        "subject": "Vous avez déjà un compte",
+        "intro": "Quelqu'un vient d'essayer de créer un compte CyberBrief AI avec votre adresse, qui en possède déjà un. Si c'est vous, connectez-vous. En cas d'oubli, demandez un nouveau mot de passe depuis la page de connexion.",
+        "button": "Ouvrir CyberBrief AI",
+        "reason": "Si ce n'est pas vous, ignorez cet e-mail : rien n'a changé dans votre compte."
+      }
     }
   },
   "unsubscribe": {

@@ -26,6 +26,7 @@
     "verify:push": "tsx scripts/verify-push.mts",
     "verify:security": "tsx scripts/verify-security.mts",
     "db:setup": "node scripts/setup-database.mjs",
+    "verify:accounts": "tsx scripts/verify-accounts.mts",
     "verify:connection": "tsx scripts/verify-connection.mts",
     "verify:postgres": "node scripts/verify-postgres.mjs",
     "verify:secrets": "node scripts/verify-secrets.mjs",
@@ -35,6 +36,7 @@
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
+    "better-auth": "^1.7.32",
     "clsx": "^2.1.1",
     "kysely": "^0.29.10",
     "lucide-react": "^1.93.0",

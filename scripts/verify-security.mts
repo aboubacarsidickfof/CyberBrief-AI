@@ -9,6 +9,7 @@ import {
   attemptWithLimit,
   loginRules,
   normalizeIp,
+  accountMailRules,
   passwordResetEmailRules,
   passwordResetRules,
   readApiRules,
@@ -209,7 +210,7 @@ const usesPublicKey = readdirSync("src", { recursive: true, encoding: "utf8" })
   );
 check(
   "chaque client du serveur transmet l'adresse",
-  usesPublicKey.length === 3 && usesPublicKey.every((source) => source.includes("visitorFetch(")),
+  usesPublicKey.length === 1 && usesPublicKey.every((source) => source.includes("visitorFetch(")),
 );
 
 // --- Limites -----------------------------------------------------------------------
@@ -242,6 +243,7 @@ check(
   limits(signUpRules(SECRET, IP)) === "5/3600" &&
     limits(passwordResetRules(SECRET, IP)) === "5/3600" &&
     limits(passwordResetEmailRules(SECRET, "a@b.test")) === "3/3600" &&
+    limits(accountMailRules(SECRET, "a@b.test")) === "5/3600" &&
     limits(readApiRules(SECRET, IP)) === "120/60",
 );
 check(
@@ -252,9 +254,10 @@ check(
       ...signUpRules(SECRET, IP),
       ...passwordResetRules(SECRET, IP),
       ...passwordResetEmailRules(SECRET, "a@b.test"),
+      ...accountMailRules(SECRET, "a@b.test"),
       ...readApiRules(SECRET, IP),
     ].map(({ key }) => key),
-  ).size === 6,
+  ).size === 7,
 );
 check(
   "adresse inconnue : aucune limite partagée par tous",

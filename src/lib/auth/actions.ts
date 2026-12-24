@@ -4,10 +4,8 @@ import { redirect } from "next/navigation";
 import type { z } from "zod";
 
 import { authCallbackPath, authPath, sanitizeNextPath } from "@/lib/auth/paths";
-import { isLocale } from "@/lib/i18n/config";
+import { isLocale, type Locale } from "@/lib/i18n/config";
 import { rememberLocale } from "@/lib/i18n/remember";
-import { getSiteUrl } from "@/lib/site";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   forgotPasswordSchema,
   isAuthErrorCode,
@@ -21,6 +19,8 @@ import {
   type AuthFormState,
   type AuthFormValues,
 } from "@/lib/validation/auth";
+import { canEmailAccounts, getAccounts, getVisitorHeaders, setSessionCookies } from "@/server/auth";
+import { getDatabase } from "@/server/db";
 import { limitLogin, limitPasswordReset, limitSignUp } from "@/server/security/limits";
 
 /**
@@ -32,11 +32,6 @@ import { limitLogin, limitPasswordReset, limitSignUp } from "@/server/security/l
  * Les messages renvoyés sont des codes traduits côté interface ; aucune
  * information ne permet de savoir si un compte existe (anti-énumération).
  */
-
-type SupabaseAuthErrorLike = {
-  code?: string;
-  status?: number;
-};
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -70,19 +65,6 @@ function validationError(error: z.ZodError, values?: AuthFormValues): AuthFormSt
   return { status: "error", code, fieldErrors, values };
 }
 
-function isExistingAccount(error: SupabaseAuthErrorLike): boolean {
-  return error.code === "user_already_exists" || error.code === "email_exists";
-}
-
-function isRateLimited(error: SupabaseAuthErrorLike): boolean {
-  return (
-    error.status === 429 ||
-    error.code === "over_email_send_rate_limit" ||
-    error.code === "over_request_rate_limit" ||
-    error.code === "over_sms_send_rate_limit"
-  );
-}
-
 function rateLimitedState(values: AuthFormValues): AuthFormState {
   return {
     status: "error",
@@ -92,11 +74,30 @@ function rateLimitedState(values: AuthFormValues): AuthFormState {
   };
 }
 
-function buildAuthCallbackUrl(locale: "fr" | "en", nextPath: string | undefined): string {
-  const safeNext = sanitizeNextPath(nextPath, locale) ?? authPath(locale, "dashboard");
-  const callbackUrl = new URL(authCallbackPath(locale), `${getSiteUrl()}/`);
-  callbackUrl.searchParams.set("next", safeNext);
-  return callbackUrl.toString();
+/** Chemin du lien de confirmation, avec la page à ouvrir ensuite. */
+function confirmationPath(locale: Locale, nextPath: string | undefined): string {
+  const next = sanitizeNextPath(nextPath, locale) ?? authPath(locale, "dashboard");
+  return `${authCallbackPath(locale)}?${new URLSearchParams({ next })}`;
+}
+
+function logFailure(operation: string, error: unknown): void {
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  console.error(`[auth] ${operation} failed`, { code });
+}
+
+/** Langue du compte sur cet appareil ; son absence n'empêche pas la connexion. */
+async function rememberAccountLocale(userId: string): Promise<void> {
+  try {
+    const profile = await getDatabase()?.asUser(userId, (tx) =>
+      tx.selectFrom("profiles").select("locale").where("id", "=", userId).executeTakeFirst(),
+    );
+
+    if (profile?.locale && isLocale(profile.locale)) {
+      await rememberLocale(profile.locale);
+    }
+  } catch (error) {
+    logFailure("locale read", error);
+  }
 }
 
 export async function signUpAction(
@@ -121,70 +122,31 @@ export async function signUpAction(
   }
 
   const { displayName, email, password, locale, next } = parsed.data;
-  const supabase = await createSupabaseServerClient();
+  const accounts = getAccounts();
 
-  if (!supabase) {
+  if (!accounts || !canEmailAccounts()) {
     return { status: "error", code: "unavailable", values: rawValues };
   }
 
   try {
+    // Une adresse déjà inscrite compte et reçoit la même réponse.
     const attempt = await limitSignUp(
       () =>
-        supabase.auth.signUp({
+        accounts.signUp({
           email,
           password,
-          options: {
-            data: {
-              locale,
-              ...(displayName ? { display_name: displayName } : {}),
-            },
-            emailRedirectTo: buildAuthCallbackUrl(locale, next),
-          },
+          displayName: displayName || undefined,
+          locale,
+          returnPath: confirmationPath(locale, next),
         }),
-      // Une adresse déjà inscrite compte : la réponse affichée est la même.
-      ({ error }) => !error || isExistingAccount(error),
+      () => true,
     );
 
-    if (attempt.limited) {
-      return rateLimitedState(rawValues);
-    }
-
-    const { error } = attempt.result;
-
-    if (error) {
-      if (isRateLimited(error)) {
-        return rateLimitedState(rawValues);
-      }
-
-      if (error.code === "email_address_invalid") {
-        return {
-          status: "error",
-          code: "invalid_email",
-          fieldErrors: { email: "invalid_email" },
-          values: rawValues,
-        };
-      }
-
-      if (error.code === "weak_password") {
-        return {
-          status: "error",
-          code: "password_too_weak",
-          fieldErrors: { password: "password_too_weak" },
-          values: rawValues,
-        };
-      }
-
-      if (isExistingAccount(error)) {
-        // Réponse générique identique à une inscription réussie : ne révèle
-        // pas si l'adresse possède déjà un compte.
-        return { status: "success", code: "signup_check_email" };
-      }
-
-      return { status: "error", code: "generic", values: rawValues };
-    }
-
-    return { status: "success", code: "signup_check_email" };
-  } catch {
+    return attempt.limited
+      ? rateLimitedState(rawValues)
+      : { status: "success", code: "signup_check_email" };
+  } catch (error) {
+    logFailure("sign-up", error);
     return { status: "error", code: "generic", values: rawValues };
   }
 }
@@ -208,55 +170,38 @@ export async function loginAction(
   }
 
   const { email, password, locale, next } = parsed.data;
-  const supabase = await createSupabaseServerClient();
+  const accounts = getAccounts();
 
-  if (!supabase) {
+  if (!accounts) {
     return { status: "error", code: "unavailable", values: rawValues };
   }
 
-  let failure: AuthErrorCode | null = null;
-
   try {
+    const visitor = await getVisitorHeaders();
     const attempt = await limitLogin(
       email,
-      () => supabase.auth.signInWithPassword({ email, password }),
-      ({ error }) => error?.code === "invalid_credentials",
+      () =>
+        accounts.signIn({ email, password, returnPath: confirmationPath(locale, next) }, visitor),
+      ({ status }) => status === "invalid",
     );
 
     if (attempt.limited) {
       return rateLimitedState(rawValues);
     }
 
-    const { data, error } = attempt.result;
+    const { result } = attempt;
 
-    if (error) {
-      if (isRateLimited(error)) {
-        failure = "rate_limited";
-      } else if (error.code === "email_not_confirmed") {
-        failure = "email_not_confirmed";
-      } else {
-        // Identifiants invalides, compte inexistant ou autre refus : message
-        // générique unique pour empêcher l'énumération des comptes.
-        failure = "invalid_credentials";
-      }
-    } else {
-      // Langue du compte sur cet appareil ; son absence n'empêche pas la connexion.
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("locale")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-      if (profile?.locale && isLocale(profile.locale)) {
-        await rememberLocale(profile.locale);
-      }
+    if (result.status !== "ok") {
+      // Compte inexistant, suspendu ou mauvais mot de passe : même message.
+      const code = result.status === "unconfirmed" ? "email_not_confirmed" : "invalid_credentials";
+      return { status: "error", code, values: rawValues };
     }
-  } catch {
-    failure = "generic";
-  }
 
-  if (failure) {
-    return { status: "error", code: failure, values: rawValues };
+    await setSessionCookies(result.cookies);
+    await rememberAccountLocale(result.userId);
+  } catch (error) {
+    logFailure("sign-in", error);
+    return { status: "error", code: "generic", values: rawValues };
   }
 
   const target = sanitizeNextPath(next, locale) ?? authPath(locale, "dashboard");
@@ -281,9 +226,9 @@ export async function forgotPasswordAction(
   }
 
   const { email, locale } = parsed.data;
-  const supabase = await createSupabaseServerClient();
+  const accounts = getAccounts();
 
-  if (!supabase) {
+  if (!accounts || !canEmailAccounts()) {
     return { status: "error", code: "unavailable", values: rawValues };
   }
 
@@ -294,19 +239,12 @@ export async function forgotPasswordAction(
       return rateLimitedState(rawValues);
     }
 
-    if (decision === "skip") {
-      return { status: "success", code: "reset_email_sent" };
+    if (decision === "send") {
+      await accounts.requestReset({ email, returnPath: authPath(locale, "resetPassword") });
     }
-
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: buildAuthCallbackUrl(locale, authPath(locale, "resetPassword")),
-    });
-
-    if (error && isRateLimited(error)) {
-      return rateLimitedState(rawValues);
-    }
-  } catch {
-    // Réponse générique volontaire, y compris en cas d'échec transitoire.
+  } catch (error) {
+    // Même réponse, y compris en cas d'échec : elle ne révèle rien.
+    logFailure("password reset request", error);
   }
 
   return { status: "success", code: "reset_email_sent" };
@@ -327,57 +265,30 @@ export async function resetPasswordAction(
   }
 
   const { password, locale } = parsed.data;
-  const supabase = await createSupabaseServerClient();
+  const accounts = getAccounts();
 
-  if (!supabase) {
+  if (!accounts) {
     return { status: "error", code: "unavailable" };
   }
 
   try {
-    const { data, error } = await supabase.auth.getClaims();
+    // Ferme aussi toutes les sessions du compte.
+    const result = await accounts.resetPassword(readString(formData, "token"), password);
 
-    if (error || !data?.claims?.sub) {
+    if (result === "invalid_token") {
       return { status: "error", code: "invalid_or_expired_link" };
     }
 
-    const { error: updateError } = await supabase.auth.updateUser({ password });
-
-    if (updateError) {
-      if (updateError.code === "same_password") {
-        return {
-          status: "error",
-          code: "password_reuse",
-          fieldErrors: { password: "password_reuse" },
-        };
-      }
-
-      if (updateError.code === "weak_password") {
-        return {
-          status: "error",
-          code: "password_too_weak",
-          fieldErrors: { password: "password_too_weak" },
-        };
-      }
-
-      if (isRateLimited(updateError)) {
-        return {
-          status: "error",
-          code: "rate_limited",
-          fieldErrors: { form: "rate_limited" },
-        };
-      }
-
-      return { status: "error", code: "generic" };
+    if (result === "same_password") {
+      return {
+        status: "error",
+        code: "password_reuse",
+        fieldErrors: { password: "password_reuse" },
+      };
     }
-  } catch {
+  } catch (error) {
+    logFailure("password reset", error);
     return { status: "error", code: "generic" };
-  }
-
-  try {
-    // Révoque toutes les sessions existantes après un changement de mot de passe.
-    await supabase.auth.signOut({ scope: "global" });
-  } catch {
-    // Le mot de passe est déjà modifié ; l'utilisateur pourra se reconnecter.
   }
 
   redirect(`${authPath(locale, "login")}?etat=mot-de-passe-modifie`);
@@ -386,14 +297,11 @@ export async function resetPasswordAction(
 export async function signOutAction(formData: FormData): Promise<void> {
   const parsedLocale = localeSchema.safeParse(readString(formData, "locale"));
   const locale = parsedLocale.success ? parsedLocale.data : "fr";
-  const supabase = await createSupabaseServerClient();
 
-  if (supabase) {
-    try {
-      await supabase.auth.signOut();
-    } catch {
-      // La redirection reste effective même si la révocation réseau échoue.
-    }
+  try {
+    await setSessionCookies((await getAccounts()?.signOut(await getVisitorHeaders())) ?? []);
+  } catch (error) {
+    logFailure("sign-out", error);
   }
 
   redirect(`${authPath(locale, "login")}?etat=deconnexion`);

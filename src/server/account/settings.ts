@@ -68,7 +68,7 @@ export type DeletionRepository = {
   /** Le compte a-t-il validé un article ou une traduction ? */
   hasValidations: (userId: string) => Promise<boolean | null>;
   checkPassword: (
-    email: string,
+    user: { id: string; email: string },
     password: string,
   ) => Promise<"ok" | "invalid" | "rate_limited" | "error">;
   /** Annule l'abonnement payant ; faux si un débit reste possible. */
@@ -107,7 +107,7 @@ export async function deleteAccount(
     return isValidator ? "validator" : "unavailable";
   }
 
-  switch (await repository.checkPassword(user.email, password)) {
+  switch (await repository.checkPassword(user, password)) {
     case "invalid":
       return "invalid_password";
     case "rate_limited":

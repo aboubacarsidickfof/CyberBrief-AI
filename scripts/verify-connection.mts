@@ -7,7 +7,7 @@ import { sql } from "kysely";
 import pg from "pg";
 
 import { createDatabase } from "../src/server/db/access";
-import { installDatabase, migrationFiles, withDatabaseUrl } from "./setup-database.mjs";
+import { installDatabase, migrationFiles, withEnvValue } from "./setup-database.mjs";
 
 /**
  * Installation de la base et connexion directe, sur un PostgreSQL jetable.
@@ -41,9 +41,9 @@ async function codeOf(run: () => Promise<unknown>): Promise<string> {
 
 check(
   "adresse ajoutée sans toucher au reste",
-  withDatabaseUrl("A=1\r\nDATABASE_URL=\r\nB=2\r\n", "postgresql://x") ===
+  withEnvValue("A=1\r\nDATABASE_URL=\r\nB=2\r\n", "DATABASE_URL", "postgresql://x") ===
     "A=1\r\nDATABASE_URL=postgresql://x\r\nB=2\r\n" &&
-    withDatabaseUrl("A=1", "postgresql://x") === "A=1\nDATABASE_URL=postgresql://x\n",
+    withEnvValue("A=1", "DATABASE_URL", "postgresql://x") === "A=1\nDATABASE_URL=postgresql://x\n",
 );
 
 // --- Base jetable ---------------------------------------------------------------------
@@ -306,7 +306,7 @@ try {
   for (const role of await roles()) {
     if (
       !rolesBefore.includes(role) &&
-      [login, "anon", "authenticated", "service_role"].includes(role)
+      [login, "anon", "authenticated", "service_role", "cyberbrief_auth"].includes(role)
     ) {
       await admin.query(`drop role ${role}`);
     }

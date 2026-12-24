@@ -5,15 +5,16 @@ import { cache } from "react";
 
 import { authPath } from "@/lib/auth/paths";
 import { isLocale, type Locale } from "@/lib/i18n/config";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getAccounts, getVisitorHeaders } from "@/server/auth";
+import { getDatabase } from "@/server/db";
 import type { UserRole } from "@/types/database";
 
 /**
  * Data Access Layer (DAL) d'authentification.
  *
  * Toute lecture de session ou de rôle passe par ces fonctions, appelées côté
- * serveur uniquement. L'identité provient des claims vérifiés par Supabase
- * (`getClaims()`), jamais d'un cookie ou d'un en-tête non vérifié.
+ * serveur uniquement. L'identité provient d'une session relue dans la base,
+ * jamais d'un cookie ou d'un en-tête non vérifié.
  */
 
 export type CurrentUser = {
@@ -23,15 +24,8 @@ export type CurrentUser = {
   role: UserRole;
   locale: Locale | null;
   createdAt: string | null;
-  /** Session Supabase, qui prend fin à la déconnexion. */
+  /** Session, qui prend fin à la déconnexion. */
   sessionId: string | null;
-};
-
-type ClaimsLike = {
-  sub?: unknown;
-  email?: unknown;
-  session_id?: unknown;
-  user_metadata?: Record<string, unknown> | null;
 };
 
 const KNOWN_ROLES: readonly UserRole[] = ["visitor", "free", "pro", "business", "admin"];
@@ -42,69 +36,57 @@ function readRole(value: unknown): UserRole | null {
     : null;
 }
 
-function readMetadataString(metadata: Record<string, unknown> | null | undefined, key: string) {
-  const value = metadata?.[key];
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-}
-
 /**
  * Retourne l'utilisateur authentifié courant, ou `null`.
- * Mémoïsé pour la durée d'une même requête React (une seule vérification
- * Supabase même si plusieurs composants appellent la fonction).
+ * Mémoïsé : une seule lecture par requête, même si plusieurs composants
+ * appellent la fonction.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const supabase = await createSupabaseServerClient();
+  const accounts = getAccounts();
+  const database = getDatabase();
 
-  if (!supabase) {
+  if (!accounts || !database) {
     return null;
   }
 
-  let claims: ClaimsLike | null = null;
+  const visitor = await getVisitorHeaders();
 
   try {
-    const { data, error } = await supabase.auth.getClaims();
+    const { session } = await accounts.readSession(visitor);
 
-    if (error || !data?.claims) {
+    if (!session) {
       return null;
     }
 
-    claims = data.claims as ClaimsLike;
+    const { userId, email, sessionId } = session;
+    const account = await database.asUser(userId, (tx) =>
+      tx
+        .selectFrom("profiles")
+        .leftJoin("user_roles", "user_roles.user_id", "profiles.id")
+        .select([
+          "profiles.display_name",
+          "profiles.locale",
+          "profiles.created_at",
+          "user_roles.role",
+        ])
+        .where("profiles.id", "=", userId)
+        .executeTakeFirst(),
+    );
+
+    return {
+      id: userId,
+      email,
+      displayName: account?.display_name ?? null,
+      // En cas de doute, le rôle le moins privilégié est retenu.
+      role: readRole(account?.role) ?? "free",
+      locale: account?.locale && isLocale(account.locale) ? account.locale : null,
+      createdAt: account?.created_at ?? null,
+      sessionId,
+    };
   } catch {
+    console.error("[auth] session read failed");
     return null;
   }
-
-  const userId = typeof claims.sub === "string" ? claims.sub : null;
-
-  if (!userId) {
-    return null;
-  }
-
-  const [profileResult, roleResult] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("display_name, locale, created_at")
-      .eq("id", userId)
-      .maybeSingle(),
-    supabase.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
-  ]);
-
-  const profile = profileResult.error ? null : profileResult.data;
-  const role = roleResult.error ? null : readRole(roleResult.data?.role);
-  const localeValue = profile?.locale ?? readMetadataString(claims.user_metadata, "locale");
-
-  return {
-    id: userId,
-    email: typeof claims.email === "string" ? claims.email : null,
-    // Un nom effacé dans les réglages ne doit pas réapparaître depuis le jeton.
-    displayName: profile
-      ? profile.display_name
-      : readMetadataString(claims.user_metadata, "display_name"),
-    // En cas de doute, le rôle le moins privilégié est retenu.
-    role: role ?? "free",
-    locale: isLocale(localeValue ?? "") ? (localeValue as Locale) : null,
-    createdAt: profile?.created_at ?? null,
-    sessionId: typeof claims.session_id === "string" ? claims.session_id : null,
-  };
 });
 
 /** Variante protégée : redirige vers la connexion si aucune session valide. */

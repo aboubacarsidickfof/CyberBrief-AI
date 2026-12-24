@@ -83,6 +83,11 @@ export function passwordResetEmailRules(secret: string, email: string): RateRule
   return [rule(secret, "password-reset-email", [email.toLowerCase()], 3, HOUR)];
 }
 
+/** Confirmation d'adresse : personne ne peut remplir la boîte de quelqu'un d'autre. */
+export function accountMailRules(secret: string, email: string): RateRule[] {
+  return [rule(secret, "account-mail", [email.toLowerCase()], 5, HOUR)];
+}
+
 export function readApiRules(secret: string, ip: string | null): RateRule[] {
   return ip ? [rule(secret, "read-api", [ip], 120, MINUTE)] : [];
 }

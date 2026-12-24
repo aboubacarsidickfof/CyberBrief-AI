@@ -37,25 +37,28 @@ export function migrationFiles(folder) {
 }
 
 /**
- * Remplace ou ajoute `DATABASE_URL`, sans toucher au reste du fichier.
+ * Remplace ou ajoute une variable, sans toucher au reste du fichier.
  *
  * @param {string} text
- * @param {string} url
+ * @param {string} name
+ * @param {string} value
  * @returns {string}
  */
-export function withDatabaseUrl(text, url) {
-  if (/^DATABASE_URL=/m.test(text)) {
-    return text.replace(/^DATABASE_URL=[^\r\n]*/m, () => `DATABASE_URL=${url}`);
+export function withEnvValue(text, name, value) {
+  const line = new RegExp(`^${name}=[^\\r\\n]*`, "m");
+
+  if (line.test(text)) {
+    return text.replace(line, () => `${name}=${value}`);
   }
 
   const newline = text.includes("\r\n") ? "\r\n" : "\n";
   const separator = text === "" || text.endsWith("\n") ? "" : newline;
-  return `${text}${separator}DATABASE_URL=${url}${newline}`;
+  return `${text}${separator}${name}=${value}${newline}`;
 }
 
 /** @param {pg.Client} client */
 async function ensureAccessRoles(client) {
-  for (const role of ["anon", "authenticated", "service_role"]) {
+  for (const role of ["anon", "authenticated", "service_role", "cyberbrief_auth"]) {
     const bypass = role === "service_role";
     const { rows } = await client.query(
       "select rolsuper, rolbypassrls, rolcanlogin from pg_roles where rolname = $1",
@@ -200,7 +203,7 @@ export async function installDatabase({ serverUrl, database, login, migrations, 
     }
 
     await owner.query(`
-      grant anon, authenticated, service_role to ${login};
+      grant anon, authenticated, service_role, cyberbrief_auth to ${login};
       revoke all on database ${database} from public;
       grant connect on database ${database} to ${login}`);
 
@@ -264,7 +267,7 @@ async function main() {
   console.log(`Serveur PostgreSQL local, port ${values.port}, compte ${values.user}.`);
   server.password = encodeURIComponent(await askSecret("Mot de passe (invisible) : "));
 
-  const text = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, "utf8") : "";
+  let text = existsSync(ENV_FILE) ? readFileSync(ENV_FILE, "utf8") : "";
   const { applied, url } = await installDatabase({
     serverUrl: server.toString(),
     database: "cyberbrief",
@@ -274,9 +277,20 @@ async function main() {
   });
 
   if (url) {
-    writeFileSync(ENV_FILE, withDatabaseUrl(text, url));
+    text = withEnvValue(text, "DATABASE_URL", url);
+    writeFileSync(ENV_FILE, text);
     console.log("Adresse de la base enregistrée dans .env.local.");
   }
+
+  // Le changer déconnecterait tout le monde : une valeur présente est gardée.
+  if (!/^AUTH_SECRET=\S/m.test(text)) {
+    writeFileSync(
+      ENV_FILE,
+      withEnvValue(text, "AUTH_SECRET", randomBytes(32).toString("base64url")),
+    );
+    console.log("Clé des sessions créée dans .env.local.");
+  }
+
   console.log(
     applied.length > 0 ? `${applied.length} migrations appliquées.` : "La base était déjà à jour.",
   );

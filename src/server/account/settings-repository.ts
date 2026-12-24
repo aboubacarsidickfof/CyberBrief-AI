@@ -1,16 +1,12 @@
 import "server-only";
 
-import { createClient } from "@supabase/supabase-js";
-import { headers } from "next/headers";
-
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { visitorFetch } from "@/lib/supabase/visitor";
 import type { ProfilePatch } from "@/lib/validation/account";
 import { cancelBeforeDeletion } from "@/server/billing/billing";
 import { createBillingStore } from "@/server/billing/store";
 import { createBillingGateway, getStripe } from "@/server/billing/stripe";
+import { getAccounts } from "@/server/auth";
+import { getDatabase } from "@/server/db";
 import { limitLogin } from "@/server/security/limits";
 
 import type { AccountRepository, DeletionRepository } from "./settings";
@@ -87,78 +83,80 @@ export async function createAccountRepository(): Promise<
 }
 
 /**
- * Suppression du compte : `service_role`, car le lecteur n'a accès ni à
- * `auth.users` ni aux validations. À n'appeler que pour son propre compte.
+ * Suppression du compte : hors de portée du lecteur, qui n'a accès ni à son
+ * compte de connexion ni aux validations. À n'appeler que pour son propre compte.
  */
 export function createDeletionRepository(): DeletionRepository | null {
-  const trusted = createSupabaseAdminClient();
-  const config = getSupabasePublicConfig();
+  const accounts = getAccounts();
+  const database = getDatabase();
 
-  if (!trusted || !config) {
+  if (!accounts || !database) {
     return null;
+  }
+
+  /** `null` si l'opération a échoué. */
+  async function attempt<T>(operation: string, run: () => Promise<T>): Promise<T | null> {
+    try {
+      return await run();
+    } catch (error) {
+      succeeded(operation, error as { code?: string });
+      return null;
+    }
   }
 
   return {
     async getRole(userId) {
-      const { data, error } = await trusted
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", userId)
-        .maybeSingle();
-
-      return succeeded("role read", error) ? (data?.role ?? null) : null;
-    },
-
-    async hasValidations(userId) {
-      const [articles, translations] = await Promise.all([
-        trusted.from("articles").select("id").eq("validated_by", userId).limit(1),
-        trusted
-          .from("article_translations")
-          .select("article_id")
-          .eq("validated_by", userId)
-          .limit(1),
-      ]);
-
-      if (!succeeded("validation check", articles.error ?? translations.error)) {
-        return null;
-      }
-
-      return Boolean(articles.data?.length || translations.data?.length);
-    },
-
-    async checkPassword(email, password) {
-      // Client isolé : la session du lecteur n'est ni lue ni remplacée.
-      const probe = createClient(config.url, config.publishableKey, {
-        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-        global: { fetch: visitorFetch(config, await headers()) },
-      });
-      const attempt = await limitLogin(
-        email,
-        () => probe.auth.signInWithPassword({ email, password }),
-        ({ error }) => error?.code === "invalid_credentials",
+      const row = await attempt("role read", () =>
+        database.asService((tx) =>
+          tx
+            .selectFrom("user_roles")
+            .select("role")
+            .where("user_id", "=", userId)
+            .executeTakeFirst(),
+        ),
       );
 
-      if (attempt.limited) {
+      return row?.role ?? null;
+    },
+
+    hasValidations: (userId) =>
+      attempt("validation check", () =>
+        database.asService(async (tx) => {
+          const article = await tx
+            .selectFrom("articles")
+            .select("id")
+            .where("validated_by", "=", userId)
+            .limit(1)
+            .executeTakeFirst();
+          const translation = await tx
+            .selectFrom("article_translations")
+            .select("article_id")
+            .where("validated_by", "=", userId)
+            .limit(1)
+            .executeTakeFirst();
+
+          return Boolean(article ?? translation);
+        }),
+      ),
+
+    async checkPassword({ id, email }, password) {
+      const checked = await attempt("password check", () =>
+        limitLogin(
+          email,
+          () => accounts.checkPassword(id, password),
+          (isCorrect) => !isCorrect,
+        ),
+      );
+
+      if (!checked) {
+        return "error";
+      }
+
+      if (checked.limited) {
         return "rate_limited";
       }
 
-      const { error } = attempt.result;
-
-      if (!error) {
-        await probe.auth.signOut({ scope: "local" });
-        return "ok";
-      }
-
-      if (error.status === 429) {
-        return "rate_limited";
-      }
-
-      if (error.code === "invalid_credentials") {
-        return "invalid";
-      }
-
-      console.error("[account] password check failed", { code: error.code });
-      return "error";
+      return checked.result ? "ok" : "invalid";
     },
 
     async cancelBilling(userId) {
@@ -174,8 +172,12 @@ export function createDeletionRepository(): DeletionRepository | null {
     },
 
     async deleteUser(userId) {
-      const { error } = await trusted.auth.admin.deleteUser(userId);
-      return succeeded("account deletion", error);
+      const deleted = await attempt("account deletion", async () => {
+        await accounts.deleteUser(userId);
+        return true;
+      });
+
+      return deleted === true;
     },
   };
 }

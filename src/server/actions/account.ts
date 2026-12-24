@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth/dal";
 import { authPath } from "@/lib/auth/paths";
 import { defaultLocale, isLocale } from "@/lib/i18n/config";
 import { rememberLocale } from "@/lib/i18n/remember";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getAccounts, getVisitorHeaders, setSessionCookies } from "@/server/auth";
 import {
   parseCategoriesForm,
   parseDeletionForm,
@@ -138,8 +138,7 @@ export async function deleteAccountAction(
 
   try {
     // Le compte n'existe plus : il reste à retirer les cookies de session.
-    const session = await createSupabaseServerClient();
-    await session?.auth.signOut({ scope: "local" });
+    await setSessionCookies((await getAccounts()?.signOut(await getVisitorHeaders())) ?? []);
   } catch {
     // Sans effet sur la suppression, déjà faite.
   }

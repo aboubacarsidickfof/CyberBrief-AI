@@ -57,11 +57,11 @@ Ce document décrit l'architecture cible et ce qui est réellement implémenté.
 | `src/app/[locale]/connexion`, `login`                                     | Connexion (slug FR / EN), noindex                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Implémenté (Phase 3)              |
 | `src/app/[locale]/inscription`, `signup`                                  | Inscription (slug FR / EN), noindex                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Implémenté (Phase 3)              |
 | `src/app/[locale]/mot-de-passe-oublie`, `forgot-password`                 | Demande de réinitialisation, noindex                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Implémenté (Phase 3)              |
-| `src/app/[locale]/reinitialiser-mot-de-passe`, `reset-password`           | Nouveau mot de passe (session de récupération requise), noindex                                                                                                                                                                                                                                                                                                                                                                                                                                            | Implémenté (Phase 3)              |
+| `src/app/[locale]/reinitialiser-mot-de-passe`, `reset-password`           | Nouveau mot de passe (lien reçu par e-mail requis), noindex                                                                                                                                                                                                                                                                                                                                                                                                                                                | Implémenté (Phase 3)              |
 | `src/app/[locale]/tableau-de-bord`, `dashboard`                           | Espace personnel protégé (noindex), contenu dans `Suspense`. Favoris et historique : cœur `src/server/account/reading-list.ts` ; catégories suivies et suppression du compte : `src/server/account/settings.ts` ; alertes : `src/server/account/alerts-repository.ts`, envoi par la fonction SQL `notify_article_alerts` appelée dans `src/server/admin/review.ts`, requêtes `src/server/queries/reading-list.ts`, actions `src/server/actions/reading-list.ts`, `src/components/dashboard/*`              | Implémenté (Phase 3)              |
 | `src/server/billing/*`                                                    | Abonnements : règles sans réseau (`billing.ts`), accès à Stripe (`stripe.ts`), écriture en `service_role` (`store.ts`) ; pages dans `src/components/billing/*`                                                                                                                                                                                                                                                                                                                                             |
 | `src/server/email/*`                                                      | E-mails d'alerte : passage d'envoi et message sans réseau (`alert-emails.ts`, `message.ts`), appel à Resend (`resend.ts`), réservation des envois en `service_role` (`store.ts`). Déclenché par n8n                                                                                                                                                                                                                                                                                                        |
-| `src/app/[locale]/auth/callback/route.ts`                                 | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type`), redirections 307 `no-store`                                                                                                                                                                                                                                                                                                                                                                                                              | Implémenté (Phase 3)              |
+| `src/app/[locale]/auth/callback/route.ts`                                 | Lien de confirmation du compte (`token`), redirections 307 `no-store`                                                                                                                                                                                                                                                                                                                                                                                                                                      | Implémenté (Phase 3)              |
 | `src/app/globals.css` + assets de marque                                  | Design system (jetons, utilitaires, animations) ; `favicon.ico`, `icon.png`, `apple-icon.png`, `public/og-image.png`                                                                                                                                                                                                                                                                                                                                                                                       | Implémenté (Phase 2)              |
 | `src/app/[locale]/not-found.tsx`                                          | 404 localisée (via `next/root-params`) pour les appels `notFound()` dans les pages                                                                                                                                                                                                                                                                                                                                                                                                                         | Implémenté                        |
 | `src/app/global-not-found.tsx`                                            | 404 globale bilingue (document HTML complet) pour les URL sans route ; activée par `experimental.globalNotFound`                                                                                                                                                                                                                                                                                                                                                                                           | Implémenté                        |
@@ -167,28 +167,25 @@ src/proxy.ts
         ▼
 src/app/[locale]/tableau-de-bord/page.tsx
   └─ <Suspense><DashboardContent /></Suspense>
-        └─ requireUser(locale, next) ──▶ getCurrentUser() ──▶ getClaims()
-              └─ sub absent ──▶ redirect /fr/connexion?suivant=…
+        └─ requireUser(locale, next) ──▶ getCurrentUser() ──▶ session relue en base
+              └─ session absente ──▶ redirect /fr/connexion?suivant=…
               └─ profil + rôle lus en base (RLS : sa propre ligne)
 ```
 
 ### Flux des Server Actions
 
-- **Inscription** (`signUpAction`) : validation Zod → `supabase.auth.signUp({ email, password, options: { data: { display_name, locale }, emailRedirectTo } })` où `emailRedirectTo` pointe vers `/{locale}/auth/callback?next=…` (validé). Le trigger PostgreSQL `handle_new_user()` crée profil, rôle `free`, préférences et abonnement `free`/`active`. Une adresse déjà existante renvoie la même réponse générique qu'un succès (anti-énumération).
-- **Connexion** (`loginAction`) : validation Zod → `signInWithPassword` → redirection vers le `suivant` validé ou le tableau de bord ; erreurs génériques (`invalid_credentials`), compte non confirmé distingué (`email_not_confirmed`), limitation de débit signalée (`rate_limited`).
-- **Mot de passe oublié** (`forgotPasswordAction`) : `resetPasswordForEmail` avec `redirectTo` vers le callback ; réponse générique dans tous les cas (hors limitation de débit).
-- **Réinitialisation** (`resetPasswordAction`) : exige une session de récupération (`getClaims()` avec `sub`), `updateUser({ password })`, puis `signOut({ scope: "global" })` et redirection vers la connexion avec notice.
-- **Déconnexion** (`signOutAction`) : `signOut()` puis redirection vers la connexion avec notice.
+Comptes tenus par **Better Auth** (`src/server/auth/accounts.ts`) dans le schéma `auth` de PostgreSQL. Aucune de ses adresses n'est publiée : seules nos Server Actions l'appellent.
 
-### Callback `/{locale}/auth/callback`
+- **Inscription** (`signUpAction`) : validation Zod, compte non confirmé, e-mail avec un lien valable 24 heures. Le trigger `handle_new_user()` crée profil, rôle `free`, préférences et abonnement. Une adresse déjà inscrite reçoit la même réponse à l'écran ; son titulaire est prévenu par e-mail.
+- **Connexion** (`loginAction`) : redirection vers le `suivant` validé ou le tableau de bord. Un compte non confirmé reçoit un nouveau lien, seulement si le mot de passe est bon.
+- **Mot de passe oublié** (`forgotPasswordAction`) : lien valable une heure, utilisable une fois, vers la page de réinitialisation. Même réponse si l'adresse est inconnue.
+- **Réinitialisation** (`resetPasswordAction`) : jeton du lien revérifié à l'envoi ; toutes les sessions du compte sont fermées.
+- **Déconnexion** (`signOutAction`) : session supprimée de la base et cookie effacé.
+- **Sans Resend** : en développement, le lien s'affiche dans le terminal. En production, inscription et mot de passe oublié sont annoncés indisponibles.
 
-Route Handler `GET` (`await connection()`), toujours en `307` avec `Cache-Control: no-store` :
+### Lien de confirmation `/{locale}/auth/callback`
 
-1. Si un paramètre `error` est présent → connexion avec `?etat=lien-invalide`.
-2. Si `code` est présent → `exchangeCodeForSession(code)` (flux PKCE, navigateur ayant initié la demande).
-3. Sinon si `token_hash` et `type` sont présents et que `type` appartient à `signup`, `invite`, `magiclink`, `recovery`, `email_change`, `email` → `verifyOtp({ token_hash, type })`.
-4. En cas de succès → redirection vers `next` validé par `sanitizeNextPath()` (repli : tableau de bord de la locale).
-5. Toute autre combinaison, erreur ou exception → connexion avec `?etat=lien-invalide`.
+Route `GET`, toujours en `307` avec `Cache-Control: no-store` : `?token=` valide → compte confirmé, session ouverte, redirection vers `next` validé ; lien déjà utilisé → connexion avec `?etat=email-confirme`, sans ouvrir de session ; sinon `?etat=lien-invalide`.
 
 ### Notices et paramètres d'URL
 
@@ -198,9 +195,8 @@ Route Handler `GET` (`await connection()`), toujours en `307` avec `Cache-Contro
 
 ### Limites connues
 
-- Les e-mails réels (confirmation d'inscription, réinitialisation) dépendent de la configuration **Authentication > URL Configuration** et d'un **SMTP personnalisé** dans le Dashboard Supabase. Sans cela, le service d'e-mail intégré peut renvoyer `429 over_email_send_rate_limit` et les liens retombent sur la Site URL si les Redirect URLs ne sont pas autorisées (voir [DEPLOYMENT.md](DEPLOYMENT.md)).
-- Le flux PKCE `?code=` est implémenté côté callback mais son test automatisé nécessite un vrai parcours e-mail ; les parcours `token_hash` (confirmation d'inscription et récupération) ont été vérifiés en E2E via les liens générés par l'API admin.
-- La limitation des abus ne couvre pas les appels directs à Supabase Auth avec la clé publique.
+- Envoi réel par Resend jamais essayé : seulement avec un service simulé.
+- Chaque page ouverte avec une session interroge la base une fois dans le proxy et une fois dans la page.
 
 ---
 
@@ -351,7 +347,7 @@ Voir [DEPLOYMENT.md](DEPLOYMENT.md). Cible : GitHub (code) → Vercel (applicati
 | Dictionnaires              | JSON importés côté serveur                                                                                                | Aucun poids JS côté client, typage par `satisfies`                 |
 | Validation d'environnement | Zod, chargement paresseux                                                                                                 | Le build passe sans clés ; erreurs explicites à l'usage            |
 | Séparation des secrets     | `env.ts` (public) / `env.server.ts` (`server-only`)                                                                       | Empêche toute fuite de secret vers le client                       |
-| Session                    | `@supabase/ssr` serveur + cookies durcis, `getClaims()` dans le DAL                                                       | Session vérifiée côté serveur, cookies inaccessibles au JavaScript |
+| Session                    | Better Auth + cookies durcis, session relue en base dans le DAL                                                           | Session vérifiée côté serveur, cookies inaccessibles au JavaScript |
 | Garde d'accès              | Proxy optimiste + `requireUser()` dans chaque page/action                                                                 | Défense en profondeur, pas de confiance au seul middleware         |
 | Rôle utilisateur           | Table `user_roles` + fonctions `security definer`                                                                         | Non modifiable via les métadonnées utilisateur                     |
 | Validation humaine         | Contraintes `CHECK` en base + garde applicative en Phase 7                                                                | Publication impossible sans validateur, même par erreur de code    |

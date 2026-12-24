@@ -7,7 +7,7 @@ import { authPath } from "@/lib/auth/paths";
 import { privatePageMetadata } from "@/lib/auth/metadata";
 import { isLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isAuthConfigured } from "@/server/auth";
 
 export async function generateMetadata({
   params,
@@ -22,7 +22,10 @@ export async function generateMetadata({
   return privatePageMetadata(dict.auth.resetPassword.title, dict.auth.resetPassword.subtitle);
 }
 
-export default async function ResetPasswordPage({ params }: PageProps<"/[locale]/reset-password">) {
+export default async function ResetPasswordPage({
+  params,
+  searchParams,
+}: PageProps<"/[locale]/reset-password">) {
   const { locale } = await params;
 
   if (!isLocale(locale)) {
@@ -45,8 +48,9 @@ export default async function ResetPasswordPage({ params }: PageProps<"/[locale]
     >
       <ResetPasswordContent
         locale={locale}
+        searchParams={searchParams}
         messages={dict.auth}
-        unavailable={!isSupabaseConfigured()}
+        unavailable={!isAuthConfigured()}
       />
     </AuthPage>
   );

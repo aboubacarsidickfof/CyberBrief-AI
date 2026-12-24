@@ -120,6 +120,7 @@ npm run verify:db
 | `npm run verify:postgres`   | `node scripts/verify-postgres.mjs`  | Migrations, droits et règles SQL sur un PostgreSQL local jetable (415 contrôles) ; demande `TEST_DATABASE_URL`                                |
 | `npm run db:setup`          | `node scripts/setup-database.mjs`   | Installe ou met à jour la base PostgreSQL locale (demande le mot de passe administrateur)                                                     |
 | `npm run verify:connection` | `tsx scripts/verify-connection.mts` | Installation et connexion directe sur un PostgreSQL local jetable (24 contrôles)                                                              |
+| `npm run verify:accounts`   | `tsx scripts/verify-accounts.mts`   | Comptes, sessions et mots de passe sur un PostgreSQL local jetable (39 contrôles)                                                             |
 | `npm run verify:secrets`    | `node scripts/verify-secrets.mjs`   | Recherche de clés secrètes dans tout l'historique Git                                                                                         |
 | `npm run verify:deployment` | `tsx scripts/verify-deployment.mts` | Garde-fou de configuration, plan du site et `robots.txt` (20 contrôles) : aucun réseau                                                        |
 | `npm run verify:legal`      | `tsx scripts/verify-legal.mts`      | Pages légales : publication, textes et adresses (15 contrôles) : aucun réseau                                                                 |

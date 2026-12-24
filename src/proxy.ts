@@ -1,12 +1,10 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { authPath, isProtectedPath } from "@/lib/auth/paths";
 import { canonicalContentPath } from "@/lib/content/paths";
 import { isLocale, LOCALE_COOKIE_NAME, negotiateLocale, type Locale } from "@/lib/i18n/config";
-import { getSupabaseCookieOptions, getSupabasePublicConfig } from "@/lib/supabase/config";
-import { visitorFetch } from "@/lib/supabase/visitor";
-import type { Database } from "@/types/database";
+import { getAccounts, visitorHeaders } from "@/server/auth";
+import { SESSION_COOKIE_PREFIX, type SessionCookie } from "@/server/auth/accounts";
 
 /**
  * Proxy (ex-middleware en Next.js 16).
@@ -14,10 +12,8 @@ import type { Database } from "@/types/database";
  * 1. Résolution de la langue : redirige toute requête sans préfixe de langue
  *    vers `/{locale}/...` (cookie `NEXT_LOCALE`, puis `Accept-Language`, puis
  *    français par défaut).
- * 2. Rafraîchissement de la session Supabase : les cookies de session sont
- *    mis à jour sur la réponse (et la requête transmise en aval) lorsque
- *    nécessaire. Les en-têtes anti-cache renvoyés par `@supabase/ssr` sont
- *    propagés.
+ * 2. Prolongation de la session : une page ne peut pas poser de cookie, le proxy
+ *    renouvelle donc une session ancienne et efface celle qui n'existe plus.
  * 3. Garde optimiste de l'espace personnel : sans session valide, redirection
  *    immédiate vers la connexion. L'autorisation réelle reste vérifiée côté
  *    serveur (DAL) dans chaque page et chaque Server Action.
@@ -46,64 +42,40 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(url);
   }
 
-  let response = NextResponse.next({ request });
-  const config = getSupabasePublicConfig();
+  const accounts = getAccounts();
 
-  if (!config) {
-    return response;
+  if (!accounts) {
+    return NextResponse.next();
   }
 
-  const hasAuthCookie = request.cookies
+  const hasSessionCookie = request.cookies
     .getAll()
-    .some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("-auth-token"));
+    .some(({ name }) => name.includes(`${SESSION_COOKIE_PREFIX}.session_token`));
+  let isSignedIn = false;
+  let cookies: SessionCookie[] = [];
 
-  if (!hasAuthCookie) {
-    if (isProtectedPath(pathname)) {
-      return NextResponse.redirect(buildLoginRedirect(request, locale));
+  if (hasSessionCookie) {
+    try {
+      const result = await accounts.readSession(visitorHeaders(request.headers), { refresh: true });
+      isSignedIn = result.session !== null;
+      cookies = result.cookies;
+    } catch {
+      console.error("[auth] session check failed");
     }
-
-    return response;
   }
 
-  const supabase = createServerClient<Database>(config.url, config.publishableKey, {
-    cookieOptions: getSupabaseCookieOptions(),
-    global: { fetch: visitorFetch(config, request.headers) },
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet, headers) {
-        for (const { name, value } of cookiesToSet) {
-          request.cookies.set(name, value);
-        }
+  const response =
+    isProtectedPath(pathname) && !isSignedIn
+      ? NextResponse.redirect(buildLoginRedirect(request, locale))
+      : NextResponse.next();
 
-        response = NextResponse.next({ request });
+  if (cookies.length > 0) {
+    // Un cache partagé ne doit jamais garder la session d'un lecteur.
+    response.headers.set("Cache-Control", "private, no-store");
 
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
-        }
-
-        for (const [key, value] of Object.entries(headers)) {
-          response.headers.set(key, value);
-        }
-      },
-    },
-  });
-
-  let userId: string | null = null;
-
-  try {
-    const { data } = await supabase.auth.getClaims();
-    const subject = data?.claims?.sub;
-    userId = typeof subject === "string" ? subject : null;
-  } catch {
-    userId = null;
-  }
-
-  if (isProtectedPath(pathname) && !userId) {
-    const redirectResponse = NextResponse.redirect(buildLoginRedirect(request, locale));
-    copyAuthState(response, redirectResponse);
-    return redirectResponse;
+    for (const cookie of cookies) {
+      response.cookies.set(cookie);
+    }
   }
 
   return response;
@@ -115,21 +87,6 @@ function buildLoginRedirect(request: NextRequest, locale: Locale): URL {
   url.search = "";
   url.searchParams.set("suivant", `${request.nextUrl.pathname}${request.nextUrl.search}`);
   return url;
-}
-
-/** Reporte les cookies de session rafraîchis et les en-têtes anti-cache sur une redirection. */
-function copyAuthState(source: NextResponse, target: NextResponse): void {
-  for (const setCookie of source.headers.getSetCookie()) {
-    target.headers.append("set-cookie", setCookie);
-  }
-
-  for (const header of ["cache-control", "expires", "pragma"]) {
-    const value = source.headers.get(header);
-
-    if (value) {
-      target.headers.set(header, value);
-    }
-  }
 }
 
 function resolvePreferredLocale(request: NextRequest): Locale {

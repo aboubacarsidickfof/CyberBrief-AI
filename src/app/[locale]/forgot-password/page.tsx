@@ -7,7 +7,7 @@ import { authPath } from "@/lib/auth/paths";
 import { privatePageMetadata } from "@/lib/auth/metadata";
 import { isLocale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { canEmailAccounts } from "@/server/auth";
 
 export async function generateMetadata({
   params,
@@ -48,7 +48,7 @@ export default async function ForgotPasswordPage({
       <ForgotPasswordContent
         locale={locale}
         messages={dict.auth}
-        unavailable={!isSupabaseConfigured()}
+        unavailable={!canEmailAccounts()}
       />
     </AuthPage>
   );
