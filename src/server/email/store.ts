@@ -1,11 +1,13 @@
 import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { EmailList } from "@/lib/validation/emails";
 
-import type { AlertEmailStore } from "./alert-emails";
+import type { AlertEmailClaim } from "./alert-message";
+import type { EmailStore } from "./run";
 
 /** `service_role` : ces fonctions sont refusées aux lecteurs. */
-export function createAlertEmailStore(): AlertEmailStore | null {
+export function createAlertEmailStore(): EmailStore<AlertEmailClaim> | null {
   const trusted = createSupabaseAdminClient();
 
   if (!trusted) {
@@ -44,14 +46,20 @@ export function createAlertEmailStore(): AlertEmailStore | null {
   };
 }
 
-export async function unsubscribe(token: string): Promise<"ok" | "unknown_token" | "unavailable"> {
+export async function unsubscribe(
+  token: string,
+  list: EmailList,
+): Promise<"ok" | "unknown_token" | "unavailable"> {
   const trusted = createSupabaseAdminClient();
 
   if (!trusted) {
     return "unavailable";
   }
 
-  const { data, error } = await trusted.rpc("unsubscribe_alert_emails", { p_token: token });
+  const { data, error } = await trusted.rpc(
+    list === "newsletter" ? "unsubscribe_newsletter" : "unsubscribe_alert_emails",
+    { p_token: token },
+  );
 
   if (error) {
     console.error("[email] unsubscribe failed", { code: error.code });

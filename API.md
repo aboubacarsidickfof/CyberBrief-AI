@@ -122,9 +122,9 @@ La signature porte sur le corps brut **exactement** envoyé (sans re-sérialisat
 
 ### `POST /api/v1/automation/alert-emails`
 
-Envoie les e-mails d'alerte dus. Appelé par n8n toutes les 15 minutes, avec les mêmes en-têtes HMAC ; corps `{}`, ignoré, 1 Ko au plus.
+Envoie les e-mails d'alerte dus, puis la newsletter du jeudi. Appelé par n8n toutes les 15 minutes, avec les mêmes en-têtes HMAC ; corps `{}`, ignoré, 1 Ko au plus.
 
-- `200` : `{ "data": { "sent": 3, "rejected": 0, "postponed": 0 } }`, avec `reason` si un envoi a échoué. Les e-mails reportés repartent à un prochain appel.
+- `200` : `{ "data": { "alerts": { "sent": 3, "rejected": 0, "postponed": 0 }, "newsletter": { … } } }`, avec `reason` si un envoi a échoué. `newsletter` vaut `null` si des alertes ont été reportées : elles passent d'abord. Les e-mails reportés repartent à un prochain appel.
 - `401 unauthorized` : signature ou horodatage invalide.
 - `503 service_unavailable` : secret, base ou Resend non configuré ou indisponible.
 
@@ -304,13 +304,9 @@ L'authentification n'expose pas d'endpoint JSON : elle repose sur des Server Act
 
 Le paiement et l'espace client Stripe s'ouvrent par des Server Actions (`subscribeAction`, `openPortalAction`), sans endpoint JSON.
 
-### Newsletter (Phase 4/6)
+### Newsletter
 
-| Méthode | Route                            | Description                    |
-| ------- | -------------------------------- | ------------------------------ |
-| `POST`  | `/api/v1/newsletter/subscribe`   | Inscription avec double opt-in |
-| `GET`   | `/api/v1/newsletter/confirm`     | Confirmation par jeton         |
-| `GET`   | `/api/v1/newsletter/unsubscribe` | Désinscription par jeton       |
+Inscription et confirmation passent par des Server Actions (`subscribeAction`, `confirmAction`), sans endpoint JSON. La désinscription utilise `/api/v1/email/unsubscribe` avec `list=newsletter`. L'envoi est fait par `/api/v1/automation/alert-emails`.
 
 ---
 

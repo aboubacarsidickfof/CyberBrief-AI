@@ -9,7 +9,7 @@ import { accountPath } from "@/lib/auth/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Dictionary } from "@/lib/i18n/types";
-import { parseUnsubscribeToken } from "@/lib/validation/emails";
+import { parseEmailList, parseUnsubscribeToken } from "@/lib/validation/emails";
 
 import { UnsubscribeForm } from "./unsubscribe-form";
 
@@ -33,28 +33,38 @@ export function UnsubscribeView({
       backHomeLabel={dict.common.backHome}
       loadingLabel={copy.loading}
     >
-      <UnsubscribeContent copy={copy} searchParams={searchParams} />
-      <p className="text-muted mt-5 text-sm">
-        <Link href={accountPath(locale, "alerts")} className={linkClassName}>
-          {copy.settings}
-        </Link>
-      </p>
+      <UnsubscribeContent locale={locale} copy={copy} searchParams={searchParams} />
     </AuthPage>
   );
 }
 
 async function UnsubscribeContent({
+  locale,
   copy,
   searchParams,
 }: {
+  locale: Locale;
   copy: Dictionary["unsubscribe"];
   searchParams: SearchParams;
 }) {
-  const token = parseUnsubscribeToken((await searchParams).token);
+  const params = await searchParams;
+  const token = parseUnsubscribeToken(params.token);
+  const list = parseEmailList(params.list);
 
-  return token ? (
-    <UnsubscribeForm token={token} copy={copy} />
-  ) : (
-    <FormAlert tone="error">{copy.errors.unknown_token}</FormAlert>
+  return (
+    <>
+      {token ? (
+        <UnsubscribeForm token={token} list={list} copy={copy} />
+      ) : (
+        <FormAlert tone="error">{copy.errors.unknown_token}</FormAlert>
+      )}
+      {list === "alerts" ? (
+        <p className="text-muted mt-5 text-sm">
+          <Link href={accountPath(locale, "alerts")} className={linkClassName}>
+            {copy.settings}
+          </Link>
+        </p>
+      ) : null}
+    </>
   );
 }

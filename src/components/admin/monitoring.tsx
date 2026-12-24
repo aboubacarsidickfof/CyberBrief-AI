@@ -24,6 +24,7 @@ import type { SearchParamsRecord } from "@/lib/validation/content";
 import {
   getMonitoringRows,
   getMonthlyAiCost,
+  getNewsletterStats,
   type MonitoringRows,
 } from "@/server/queries/admin-monitoring";
 
@@ -41,12 +42,17 @@ export async function AdminMonitoring({ locale, dict, searchParams }: Monitoring
   const filters = parseMonitoringFilters(await searchParams);
   await requireAdmin(locale, adminMonitoringHref(locale, filters));
 
-  const [cost, result] = await Promise.all([getMonthlyAiCost(), getMonitoringRows(filters)]);
+  const [cost, newsletter, result] = await Promise.all([
+    getMonthlyAiCost(),
+    getNewsletterStats(),
+    getMonitoringRows(filters),
+  ]);
   const copy = dict.admin.monitoring;
 
   return (
     <div className="space-y-8">
       <UsagePanel {...cost} copy={copy.usage} locale={locale} />
+      <NewsletterPanel stats={newsletter} copy={copy.newsletter} locale={locale} />
 
       <div className="space-y-4">
         <FilterLinks
@@ -161,6 +167,47 @@ function UsagePanel({
           {notice}
         </p>
       ) : null}
+    </section>
+  );
+}
+
+function NewsletterPanel({
+  stats,
+  copy,
+  locale,
+}: {
+  stats: Awaited<ReturnType<typeof getNewsletterStats>>;
+  copy: MonitoringCopy["newsletter"];
+  locale: Locale;
+}) {
+  return (
+    <section className="border-line/80 bg-surface/40 space-y-2 rounded-2xl border p-5 sm:p-7">
+      <h2 className="text-base font-semibold">{copy.title}</h2>
+      {stats ? (
+        <>
+          <p className="text-sm">
+            {fillTemplate(copy.subscribers, {
+              confirmed: stats.confirmed,
+              pending: stats.pending,
+            })}
+          </p>
+          <p className="text-muted text-sm">
+            {!stats.issue_slot
+              ? copy.noIssue
+              : stats.article_count === 0
+                ? copy.emptyIssue
+                : fillTemplate(copy.issue, {
+                    date: formatContentDateTime(stats.issue_slot, locale) ?? "",
+                    articles: stats.article_count,
+                    sent: stats.sent,
+                    rejected: stats.rejected,
+                    remaining: stats.remaining,
+                  })}
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-red-300">{copy.unavailable}</p>
+      )}
     </section>
   );
 }

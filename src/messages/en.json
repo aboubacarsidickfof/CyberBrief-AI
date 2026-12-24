@@ -501,20 +501,68 @@
     "more": "See the other articles ({count})",
     "reason": "You are receiving this email because you asked for it in your CyberBrief AI alerts.",
     "settings": "Change the frequency",
-    "unsubscribe": "Stop receiving these emails"
+    "unsubscribe": "Stop receiving these emails",
+    "newsletter": {
+      "subject": "This week in security: {title}",
+      "intro": "Here are this week's articles, reviewed and approved by a human.",
+      "reason": "You are receiving this email because you subscribed to the CyberBrief AI newsletter.",
+      "unsubscribe": "Unsubscribe"
+    },
+    "confirmation": {
+      "subject": "Confirm your newsletter subscription",
+      "intro": "This address was entered to receive the CyberBrief AI newsletter, every Thursday. Confirm to start receiving it.",
+      "button": "Confirm my subscription",
+      "reason": "This link is valid for 48 hours. If you did not request this, ignore this email: you will receive nothing else."
+    }
   },
   "unsubscribe": {
     "eyebrow": "Emails",
     "title": "Stop receiving emails",
-    "subtitle": "Your alerts and the notifications on the site will stay active.",
+    "subtitle": "Confirm your choice below.",
     "loading": "Loading…",
     "confirm": "Unsubscribe",
     "pending": "Unsubscribing…",
-    "done": "Done: you will no longer receive alert emails.",
     "settings": "Manage my alerts",
     "errors": {
-      "unknown_token": "This link is not valid. Use the one in the latest email you received, or change the setting in your alerts.",
+      "unknown_token": "This link is not valid. Use the one in the latest email you received.",
       "unavailable": "The operation did not complete. Please try again in a moment."
+    },
+    "lists": {
+      "alerts": {
+        "text": "You will no longer receive alert emails. Your alerts and the notifications on the site will stay active.",
+        "done": "Done: you will no longer receive alert emails."
+      },
+      "newsletter": {
+        "text": "You will no longer receive the newsletter. Alert emails, if you asked for any, do not change.",
+        "done": "Done: you will no longer receive the newsletter."
+      }
+    }
+  },
+  "newsletter": {
+    "title": "The week in security, every Thursday",
+    "text": "The most important articles of the week, reviewed and approved by a human. Free, no account needed.",
+    "email": "Your email address",
+    "submit": "Subscribe",
+    "pending": "Sending…",
+    "hint": "Your address is only used for this newsletter. Unsubscribe in one click.",
+    "requested": "If this address is not already subscribed, an email has just been sent to it. Open it to confirm. Nothing received? Check your spam folder, then try again in 10 minutes.",
+    "errors": {
+      "invalid_email": "Enter a valid email address.",
+      "limited": "Too many requests for now. Try again tomorrow.",
+      "unavailable": "The subscription did not complete. Please try again in a moment."
+    },
+    "confirmation": {
+      "eyebrow": "Newsletter",
+      "title": "Confirm my subscription",
+      "subtitle": "You will receive the week in security every Thursday morning.",
+      "loading": "Loading…",
+      "confirm": "Confirm",
+      "pending": "Confirming…",
+      "done": "Confirmed. See you on Thursday.",
+      "errors": {
+        "unknown_token": "This link is not valid or has expired. Subscribe again at the bottom of the page.",
+        "unavailable": "The operation did not complete. Please try again in a moment."
+      }
     }
   },
   "pricing": {
@@ -539,8 +587,14 @@
     "manageLink": "See my subscription",
     "closed": "Subscriptions are not open yet.",
     "error": "Pricing could not be loaded. Please try again in a moment.",
-    "per": { "month": "per month", "year": "per year" },
-    "subscribe": { "month": "Subscribe monthly", "year": "Subscribe yearly" },
+    "per": {
+      "month": "per month",
+      "year": "per year"
+    },
+    "subscribe": {
+      "month": "Subscribe monthly",
+      "year": "Subscribe yearly"
+    },
     "terms": "Payment happens on Stripe's secure page. The subscription renews automatically and can be cancelled at any time: access stays open until the end of the paid period.",
     "form": {
       "pending": "Opening Stripe…",
@@ -981,7 +1035,15 @@
       "unknownCost": "unknown",
       "run": "Run",
       "details": "Error details",
-      "translation": "English translation of an article"
+      "translation": "English translation of an article",
+      "newsletter": {
+        "title": "Newsletter",
+        "subscribers": "Confirmed subscribers: {confirmed} · Awaiting confirmation: {pending}",
+        "noIssue": "No issue prepared yet.",
+        "emptyIssue": "No article published for the latest issue: nothing was sent.",
+        "issue": "Issue of {date}: {articles} articles · Sent: {sent} · Not delivered: {rejected} · Remaining: {remaining}",
+        "unavailable": "The newsletter figures could not be read."
+      }
     },
     "users": {
       "title": "Users",

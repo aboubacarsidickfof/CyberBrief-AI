@@ -294,6 +294,17 @@ export type NotificationRow = {
   created_at: string;
 };
 
+/** Ligne renvoyée par la fonction `newsletter_stats` ; `issue_slot` nul : aucun numéro. */
+export type NewsletterStatsRow = {
+  confirmed: number;
+  pending: number;
+  issue_slot: string | null;
+  article_count: number;
+  sent: number;
+  rejected: number;
+  remaining: number;
+};
+
 export type NewsletterSubscriberRow = Timestamps & {
   id: string;
   email: string;
@@ -301,6 +312,8 @@ export type NewsletterSubscriberRow = Timestamps & {
   user_id: string | null;
   status: NewsletterStatus;
   confirmation_token_hash: string | null;
+  confirmation_sent_at: string | null;
+  unsubscribe_token: string;
   confirmed_at: string | null;
   unsubscribed_at: string | null;
 };
@@ -394,6 +407,38 @@ export type Database = {
         };
         Returns: boolean;
       };
+      request_newsletter: {
+        Args: {
+          p_email: string;
+          p_locale: string;
+          p_token_hash: string;
+          p_visitor_hash: string;
+        };
+        Returns: "send" | "skip" | "limited";
+      };
+      release_newsletter_request: { Args: { p_token_hash: string }; Returns: undefined };
+      confirm_newsletter: { Args: { p_token_hash: string }; Returns: boolean };
+      unsubscribe_newsletter: { Args: { p_token: string }; Returns: boolean };
+      claim_newsletter: {
+        Args: { p_limit?: number; p_daily_limit?: number; p_now?: string };
+        Returns: {
+          delivery_id: string;
+          email: string;
+          locale: string;
+          unsubscribe_token: string;
+          articles: {
+            slug: string;
+            title: string;
+            summary: string | null;
+            criticality: CriticalityLevel | null;
+          }[];
+        }[];
+      };
+      finish_newsletter_delivery: {
+        Args: { p_delivery_id: string; p_outcome: "sent" | "rejected" | "released" };
+        Returns: undefined;
+      };
+      newsletter_stats: { Args: Record<string, never>; Returns: NewsletterStatsRow[] };
       claim_alert_emails: {
         Args: { p_limit?: number; p_now?: string };
         Returns: {

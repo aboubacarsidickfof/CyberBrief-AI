@@ -6,7 +6,12 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { MonitoringFilters } from "@/lib/validation/admin-monitoring";
 import { readMonthlyUsage, type MonthlyUsage } from "@/server/ai/usage";
 import { isIngestStuck, resolveProcessingStartedAt } from "@/server/automation/ingest";
-import type { AiAnalysisRow, AutomationLogRow, IngestItemRow } from "@/types/database";
+import type {
+  AiAnalysisRow,
+  AutomationLogRow,
+  IngestItemRow,
+  NewsletterStatsRow,
+} from "@/types/database";
 
 /** Lectures du suivi, avec la session de l'administrateur (RLS). */
 
@@ -61,6 +66,24 @@ export async function getMonthlyAiCost(): Promise<{
     usage: supabase ? await readMonthlyUsage(supabase, monthStartIso()) : null,
     budgetUsd: getServerEnv().OPENAI_MONTHLY_BUDGET_USD,
   };
+}
+
+/** Chiffres seulement ; la fonction SQL vérifie elle-même le rôle. */
+export async function getNewsletterStats(): Promise<NewsletterStatsRow | null> {
+  const supabase = await createSupabaseServerClient();
+
+  if (!supabase) {
+    return null;
+  }
+
+  const { data, error } = await supabase.rpc("newsletter_stats", {});
+
+  if (error) {
+    console.error("[admin] newsletter stats failed", { code: error.code });
+    return null;
+  }
+
+  return data[0] ?? null;
 }
 
 export async function getMonitoringRows(

@@ -1,11 +1,11 @@
 "use server";
 
-import { parseUnsubscribeToken } from "@/lib/validation/emails";
+import { parseEmailList, parseUnsubscribeToken } from "@/lib/validation/emails";
 import { unsubscribe } from "@/server/email/store";
 
 export type UnsubscribeState = "idle" | "ok" | "unknown_token" | "unavailable";
 
-/** Sans session : le jeton du lien identifie le compte et ne permet que cela. */
+/** Sans session : le jeton du lien identifie l'abonnement et ne permet que cela. */
 export async function unsubscribeAction(
   _previousState: UnsubscribeState,
   formData: FormData,
@@ -17,7 +17,7 @@ export async function unsubscribeAction(
   }
 
   try {
-    return await unsubscribe(token);
+    return await unsubscribe(token, parseEmailList(formData.get("list")));
   } catch {
     return "unavailable";
   }

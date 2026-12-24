@@ -501,20 +501,68 @@
     "more": "Voir les autres articles ({count})",
     "reason": "Vous recevez cet e-mail car vous l'avez demandé dans vos alertes CyberBrief AI.",
     "settings": "Modifier la fréquence",
-    "unsubscribe": "Ne plus recevoir ces e-mails"
+    "unsubscribe": "Ne plus recevoir ces e-mails",
+    "newsletter": {
+      "subject": "La veille de la semaine : {title}",
+      "intro": "Voici les articles de la semaine, relus et validés par un humain.",
+      "reason": "Vous recevez cet e-mail car vous êtes inscrit à la newsletter de CyberBrief AI.",
+      "unsubscribe": "Me désinscrire"
+    },
+    "confirmation": {
+      "subject": "Confirmez votre inscription à la newsletter",
+      "intro": "Cette adresse a été indiquée pour recevoir la newsletter de CyberBrief AI, chaque jeudi. Confirmez-le pour commencer à la recevoir.",
+      "button": "Confirmer mon inscription",
+      "reason": "Ce lien est valable 48 heures. Si vous n'avez rien demandé, ignorez cet e-mail : vous ne recevrez rien d'autre."
+    }
   },
   "unsubscribe": {
     "eyebrow": "E-mails",
     "title": "Ne plus recevoir d'e-mails",
-    "subtitle": "Vos alertes et les notifications sur le site resteront actives.",
+    "subtitle": "Confirmez votre choix ci-dessous.",
     "loading": "Chargement…",
     "confirm": "Me désinscrire",
     "pending": "Désinscription…",
-    "done": "C'est fait : vous ne recevrez plus d'e-mails d'alerte.",
     "settings": "Régler mes alertes",
     "errors": {
-      "unknown_token": "Ce lien n'est pas valide. Utilisez celui du dernier e-mail reçu, ou changez le réglage dans vos alertes.",
+      "unknown_token": "Ce lien n'est pas valide. Utilisez celui du dernier e-mail reçu.",
       "unavailable": "L'opération n'a pas abouti. Réessayez dans quelques instants."
+    },
+    "lists": {
+      "alerts": {
+        "text": "Vous ne recevrez plus d'e-mails d'alerte. Vos alertes et les notifications sur le site resteront actives.",
+        "done": "C'est fait : vous ne recevrez plus d'e-mails d'alerte."
+      },
+      "newsletter": {
+        "text": "Vous ne recevrez plus la newsletter. Les e-mails d'alerte, si vous en avez demandé, ne changent pas.",
+        "done": "C'est fait : vous ne recevrez plus la newsletter."
+      }
+    }
+  },
+  "newsletter": {
+    "title": "La veille de la semaine, chaque jeudi",
+    "text": "Les articles les plus importants de la semaine, relus et validés par un humain. Gratuit et sans compte.",
+    "email": "Votre adresse e-mail",
+    "submit": "M'inscrire",
+    "pending": "Envoi…",
+    "hint": "Votre adresse sert uniquement à cet envoi. Désinscription en un clic.",
+    "requested": "Si cette adresse n'est pas déjà inscrite, un e-mail vient de lui être envoyé. Ouvrez-le pour confirmer. Rien reçu ? Regardez dans les indésirables, puis réessayez dans 10 minutes.",
+    "errors": {
+      "invalid_email": "Indiquez une adresse e-mail valide.",
+      "limited": "Trop de demandes pour le moment. Réessayez demain.",
+      "unavailable": "L'inscription n'a pas abouti. Réessayez dans quelques instants."
+    },
+    "confirmation": {
+      "eyebrow": "Newsletter",
+      "title": "Confirmer mon inscription",
+      "subtitle": "Vous recevrez la veille de la semaine chaque jeudi matin.",
+      "loading": "Chargement…",
+      "confirm": "Confirmer",
+      "pending": "Confirmation…",
+      "done": "C'est confirmé. Rendez-vous jeudi.",
+      "errors": {
+        "unknown_token": "Ce lien n'est pas valide ou a expiré. Inscrivez-vous de nouveau en bas de page.",
+        "unavailable": "L'opération n'a pas abouti. Réessayez dans quelques instants."
+      }
     }
   },
   "pricing": {
@@ -539,8 +587,14 @@
     "manageLink": "Voir mon abonnement",
     "closed": "L'abonnement n'est pas encore ouvert.",
     "error": "Les tarifs n'ont pas pu être chargés. Réessayez dans quelques instants.",
-    "per": { "month": "par mois", "year": "par an" },
-    "subscribe": { "month": "S'abonner au mois", "year": "S'abonner à l'année" },
+    "per": {
+      "month": "par mois",
+      "year": "par an"
+    },
+    "subscribe": {
+      "month": "S'abonner au mois",
+      "year": "S'abonner à l'année"
+    },
     "terms": "Paiement sur la page sécurisée de Stripe. L'abonnement se renouvelle automatiquement et s'annule à tout moment : l'accès reste ouvert jusqu'à la fin de la période payée.",
     "form": {
       "pending": "Ouverture de Stripe…",
@@ -981,7 +1035,15 @@
       "unknownCost": "inconnu",
       "run": "Exécution",
       "details": "Détails de l'erreur",
-      "translation": "Traduction anglaise d'un article"
+      "translation": "Traduction anglaise d'un article",
+      "newsletter": {
+        "title": "Newsletter",
+        "subscribers": "Abonnés confirmés : {confirmed} · En attente de confirmation : {pending}",
+        "noIssue": "Aucun numéro préparé pour l'instant.",
+        "emptyIssue": "Aucun article publié pour le dernier numéro : rien n'a été envoyé.",
+        "issue": "Numéro du {date} : {articles} articles · Envoyés : {sent} · Non distribués : {rejected} · Restants : {remaining}",
+        "unavailable": "Les chiffres de la newsletter n'ont pas pu être lus."
+      }
     },
     "users": {
       "title": "Utilisateurs",

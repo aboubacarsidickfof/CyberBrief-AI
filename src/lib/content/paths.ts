@@ -24,6 +24,7 @@ export const contentRoutes = {
   vulnerabilities: { fr: "/vulnerabilites", en: "/vulnerabilities" },
   pricing: { fr: "/tarifs", en: "/pricing" },
   unsubscribe: { fr: "/desinscription", en: "/unsubscribe" },
+  newsletterConfirm: { fr: "/confirmer-newsletter", en: "/confirm-newsletter" },
 } as const;
 
 export type ContentRouteKey = keyof typeof contentRoutes;
@@ -56,6 +57,11 @@ export function pricingPath(locale: Locale): string {
 /** Désinscription des e-mails, sans connexion (`?token=…`). */
 export function unsubscribePath(locale: Locale): string {
   return contentPath(locale, "unsubscribe");
+}
+
+/** Confirmation de l'inscription à la newsletter (`?token=…`). */
+export function newsletterConfirmPath(locale: Locale): string {
+  return contentPath(locale, "newsletterConfirm");
 }
 
 /** Fiche article : `/fr/actualites/<slug>` ou `/en/news/<slug>`. */
@@ -291,6 +297,10 @@ export function switchLocalePath(pathname: string, target: Locale): string {
 
   if (section === "desinscription" || section === "unsubscribe") {
     return unsubscribePath(target);
+  }
+
+  if (section === "confirmer-newsletter" || section === "confirm-newsletter") {
+    return newsletterConfirmPath(target);
   }
 
   if (section === "admin") {

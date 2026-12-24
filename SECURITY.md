@@ -153,7 +153,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 - **Suppression du compte (livrée)** : rôle relu en base, mot de passe revérifié, puis effacement en cascade par `service_role`. Refusée à un administrateur et à un validateur. `admin_logs` garde l'identifiant technique, sans nom ni e-mail.
 - **Alertes et notifications (livrées)** : écrites avec la session du lecteur. La base borne le nombre et la taille des alertes, car un client peut l'appeler directement. `notify_article_alerts` et `article_alert_runs` sont réservées à `service_role`. La migration `20261224180000` retire aux administrateurs la lecture des notifications des autres.
 - **Limite** : une session ouverte sur un autre appareil peut rester affichée jusqu'à l'expiration de son jeton (une heure par défaut), sans aucune donnée derrière.
-- **À traiter avec la newsletter (Phase 9)** : effacer aussi l'adresse dans `newsletter_subscribers`, qui serait conservée (rien n'y écrit aujourd'hui).
+- **Newsletter (livrée)** : l'abonnement à la même adresse est effacé avec le compte, si cette adresse avait été confirmée.
 - Exploitation des politiques RLS déjà en place (`auth.uid() = user_id`) sur favoris, historique, préférences, alertes, notifications.
 - Validation Zod de toutes les entrées ; limitation de débit sur inscription, connexion, réinitialisation, newsletter.
 
@@ -162,6 +162,13 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 - **Consentement (livré)** : aucun e-mail sans choix du lecteur ; seules les notifications reçues ensuite partent. Accès Premium, publication et adresse confirmée sont revérifiés à chaque envoi.
 - **Désinscription (livrée)** : jeton aléatoire par compte, illisible par les clients, qui ne permet que cela. Ouvrir le lien ne désinscrit pas : les antivirus ouvrent les liens. Un jeton inconnu reçoit la même réponse qu'un jeton valide sur l'adresse des messageries.
 - **Données** : Resend reçoit l'adresse, les titres et le nom des alertes ; à mentionner dans la politique de confidentialité. Laisser le suivi des ouvertures et des clics désactivé dans Resend. Les adresses n'apparaissent ni dans les journaux du serveur ni dans le suivi.
+
+### Phase 9 — Newsletter
+
+- **Consentement (livré)** : rien n'est envoyé avant un clic sur le bouton de confirmation ; ouvrir le lien ne suffit pas. Lien valable 48 heures, dont seule l'empreinte SHA-256 est enregistrée. Personne d'autre ne peut confirmer, pas même un administrateur par l'API.
+- **Adresse déjà inscrite (livré)** : même message et même délai dans tous les cas.
+- **Abus (livré)** : une confirmation toutes les 10 minutes par adresse, 5 demandes par visiteur et 30 confirmations au total par 24 heures. Le visiteur est reconnu par une empreinte de son adresse IP, effacée après 24 heures au plus tard à la demande ou à l'envoi suivant. Hors de Vercel, le proxy doit imposer lui-même `X-Forwarded-For` ; la limite totale s'applique de toute façon.
+- **Données** : une demande non confirmée est effacée après 7 jours, une adresse désinscrite après 30 jours. Cet effacement se fait au passage du workflow n8n.
 
 ### Phase 9 — Paiements
 

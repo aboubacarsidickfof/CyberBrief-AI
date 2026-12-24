@@ -2603,8 +2603,8 @@ async function runTests() {
       body: { status: "confirmed" },
     });
     check(
-      "admin peut modifier un abonné newsletter",
-      adminUpdate.ok && adminUpdate.rows[0]?.status === "confirmed",
+      "admin ne peut pas confirmer un abonné newsletter à sa place",
+      !adminUpdate.ok,
       errorText(adminUpdate),
     );
 

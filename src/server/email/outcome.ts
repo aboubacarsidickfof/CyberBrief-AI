@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { SendOutcome } from "./alert-emails";
+import type { SendOutcome } from "./run";
 
 /** Sens d'une réponse de Resend (https://resend.com/docs/api-reference/errors). */
 export function classifyResponse(status: number, errorName: string): SendOutcome {

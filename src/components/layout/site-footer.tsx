@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Wordmark } from "@/components/brand/wordmark";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { SubscribeForm } from "@/components/newsletter/subscribe-form";
 import {
   categoriesPath,
   newsPath,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/content/paths";
 import { localizedPath, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
+import { isEmailConfigured } from "@/server/email/resend";
 
 type SiteFooterProps = {
   locale: Locale;
@@ -32,6 +34,21 @@ export function SiteFooter({ locale, dict }: SiteFooterProps) {
   return (
     <footer className="border-line/70 relative border-t">
       <div className="mx-auto w-full max-w-7xl px-5 py-14 sm:px-8">
+        {isEmailConfigured() ? (
+          <section
+            aria-labelledby="newsletter-title"
+            className="border-line/60 mb-12 grid gap-6 border-b pb-12 lg:grid-cols-2 lg:gap-16"
+          >
+            <div className="max-w-md">
+              <h2 id="newsletter-title" className="text-lg font-semibold">
+                {dict.newsletter.title}
+              </h2>
+              <p className="text-muted mt-2 text-sm leading-relaxed">{dict.newsletter.text}</p>
+            </div>
+            <SubscribeForm locale={locale} copy={dict.newsletter} />
+          </section>
+        ) : null}
+
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr]">
           <div className="max-w-sm">
             <Wordmark locale={locale} />

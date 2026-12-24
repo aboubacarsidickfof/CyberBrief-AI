@@ -1,21 +1,4 @@
-import type { CriticalityLevel } from "@/types/database";
-
-/** Cœur de l'envoi des e-mails d'alerte, sans réseau. */
-
-/** Un e-mail réservé en base ; `emailId` sert de clé d'idempotence. */
-export type AlertEmailClaim = {
-  emailId: string;
-  email: string;
-  locale: string;
-  unsubscribeToken: string;
-  total: number;
-  articles: {
-    slug: string;
-    title: string;
-    criticality: CriticalityLevel | null;
-    alert: string | null;
-  }[];
-};
+/** Cœur de l'envoi des e-mails, sans réseau. */
 
 /**
  * `postponed` : refus certain, rien n'est parti (quota, clé, domaine).
@@ -24,27 +7,27 @@ export type AlertEmailClaim = {
 export type SendOutcome = "sent" | "rejected" | "postponed" | "unknown";
 export type SendResult = { outcome: SendOutcome; reason?: string };
 
-export type AlertEmailStore = {
+/** `emailId` sert de clé d'idempotence. */
+export type EmailStore<Claim extends { emailId: string }> = {
   /** Prochains e-mails à envoyer, réservés pour ce passage. */
-  claim(): Promise<AlertEmailClaim[]>;
+  claim(): Promise<Claim[]>;
   finish(emailId: string, outcome: "sent" | "rejected" | "released"): Promise<void>;
 };
 
-export type AlertEmailRun = { sent: number; rejected: number; postponed: number; reason?: string };
+export type EmailRun = { sent: number; rejected: number; postponed: number; reason?: string };
 
-/** n8n attend 90 secondes et l'hébergeur 60 : le reste part au passage suivant. */
-const MAX_RUN_MS = 40_000;
 /** Une réponse incertaine isolée ne doit pas bloquer les autres lecteurs. */
 const MAX_UNKNOWN = 3;
 
-export async function sendAlertEmails(deps: {
-  store: AlertEmailStore;
-  send: (claim: AlertEmailClaim) => Promise<SendResult>;
+export async function sendEmails<Claim extends { emailId: string }>(deps: {
+  store: EmailStore<Claim>;
+  send: (claim: Claim) => Promise<SendResult>;
+  /** Passé cette heure, le reste part au passage suivant. */
+  deadline?: number;
   now?: () => number;
-}): Promise<AlertEmailRun> {
-  const { store, send, now = Date.now } = deps;
-  const run: AlertEmailRun = { sent: 0, rejected: 0, postponed: 0 };
-  const deadline = now() + MAX_RUN_MS;
+}): Promise<EmailRun> {
+  const { store, send, deadline = Infinity, now = Date.now } = deps;
+  const run: EmailRun = { sent: 0, rejected: 0, postponed: 0 };
   let unknown = 0;
   let stopped = false;
 
@@ -89,4 +72,13 @@ export async function sendAlertEmails(deps: {
   }
 
   return run;
+}
+
+/** La newsletter attend si des alertes n'ont pas pu partir (quota, panne, délai). */
+export async function runInOrder(
+  alerts: () => Promise<EmailRun>,
+  newsletter: () => Promise<EmailRun>,
+): Promise<{ alerts: EmailRun; newsletter: EmailRun | null }> {
+  const first = await alerts();
+  return { alerts: first, newsletter: first.postponed === 0 ? await newsletter() : null };
 }

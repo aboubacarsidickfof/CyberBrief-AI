@@ -2,9 +2,9 @@ import "server-only";
 
 import { getServerEnv } from "@/lib/env.server";
 
-import type { SendResult } from "./alert-emails";
-import type { EmailMessage } from "./message";
+import type { EmailMessage } from "./layout";
 import { classifyResponse, isValidSender } from "./outcome";
+import type { SendResult } from "./run";
 
 const ENDPOINT = "https://api.resend.com/emails";
 const TIMEOUT_MS = 10_000;

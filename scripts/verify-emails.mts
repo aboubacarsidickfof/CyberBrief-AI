@@ -2,21 +2,23 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 import { createAutomationSignature } from "../src/lib/automation/hmac";
-import { switchLocalePath, unsubscribePath } from "../src/lib/content/paths";
+import { newsletterConfirmPath, switchLocalePath, unsubscribePath } from "../src/lib/content/paths";
 import { parseEmailFrequency, parseUnsubscribeToken } from "../src/lib/validation/emails";
 import en from "../src/messages/en.json";
 import fr from "../src/messages/fr.json";
+import { parseConfirmationToken, parseNewsletterForm } from "../src/lib/validation/newsletter";
+import { buildAlertEmail, type AlertEmailClaim } from "../src/server/email/alert-message";
 import {
-  sendAlertEmails,
-  type AlertEmailClaim,
-  type AlertEmailStore,
-  type SendOutcome,
-} from "../src/server/email/alert-emails";
-import { buildAlertEmail } from "../src/server/email/message";
+  buildConfirmationEmail,
+  buildNewsletterEmail,
+  type NewsletterClaim,
+} from "../src/server/email/newsletter-message";
+import { runInOrder, sendEmails, type EmailStore, type SendOutcome } from "../src/server/email/run";
+import { requestSubscription } from "../src/server/newsletter/subscription";
 import { classifyResponse, isValidSender } from "../src/server/email/outcome";
 
 /**
- * Vérification des e-mails d'alerte (Phase 9) sans réseau ni écriture en base.
+ * Vérification des e-mails d'alerte et de la newsletter (Phase 9) sans réseau ni écriture en base.
  *
  * Exécution : npm run verify:emails
  */
@@ -144,7 +146,7 @@ check(
 function fakes(batches: AlertEmailClaim[][], outcomes: Record<string, SendOutcome> = {}) {
   const calls: string[] = [];
   const queue = [...batches];
-  const store: AlertEmailStore = {
+  const store: EmailStore<AlertEmailClaim> = {
     claim: async () => queue.shift() ?? [],
     finish: async (id, outcome) => {
       calls.push(`${outcome} ${id}`);
@@ -160,7 +162,7 @@ function fakes(batches: AlertEmailClaim[][], outcomes: Record<string, SendOutcom
 
 {
   const { calls, ...deps } = fakes([[claim("a"), claim("b")], [claim("c")]], { b: "rejected" });
-  const result = await sendAlertEmails(deps);
+  const result = await sendEmails(deps);
   check(
     "passage : tous les lots, une adresse refusée n'arrête rien",
     calls.join() === "send a,sent a,send b,rejected b,send c,sent c" &&
@@ -173,7 +175,7 @@ function fakes(batches: AlertEmailClaim[][], outcomes: Record<string, SendOutcom
   const { calls, ...deps } = fakes([[claim("a"), claim("b"), claim("c")], [claim("d")]], {
     b: "postponed",
   });
-  const result = await sendAlertEmails(deps);
+  const result = await sendEmails(deps);
   check(
     "passage : quota atteint, arrêt et lots libérés",
     calls.join() === "send a,sent a,send b,released b,released c" &&
@@ -184,7 +186,7 @@ function fakes(batches: AlertEmailClaim[][], outcomes: Record<string, SendOutcom
 }
 {
   const { calls, ...deps } = fakes([[claim("a"), claim("b")]], { a: "unknown" });
-  const result = await sendAlertEmails(deps);
+  const result = await sendEmails(deps);
   check(
     "passage : réponse incertaine, le lot garde sa clé et n'en bloque pas un autre",
     calls.join() === "send a,send b,sent b" && result.sent === 1 && result.postponed === 1,
@@ -196,7 +198,7 @@ function fakes(batches: AlertEmailClaim[][], outcomes: Record<string, SendOutcom
     b: "unknown",
     c: "unknown",
   });
-  const result = await sendAlertEmails(deps);
+  const result = await sendEmails(deps);
   check(
     "passage : service en panne, arrêt après trois essais",
     calls.join() === "send a,send b,send c,released d" && result.postponed === 4,
@@ -205,8 +207,9 @@ function fakes(batches: AlertEmailClaim[][], outcomes: Record<string, SendOutcom
 {
   let clock = 0;
   const { calls, ...deps } = fakes([[claim("a"), claim("b")], [claim("c")]]);
-  const result = await sendAlertEmails({
+  const result = await sendEmails({
     ...deps,
+    deadline: 40_000,
     now: () => {
       clock += 25_000;
       return clock;
@@ -242,9 +245,146 @@ check(
 check(
   "désinscription : une adresse par langue",
   unsubscribePath("fr") === "/fr/desinscription" &&
+    newsletterConfirmPath("en") === "/en/confirm-newsletter" &&
+    switchLocalePath("/en/confirm-newsletter", "fr") === "/fr/confirmer-newsletter" &&
     unsubscribePath("en") === "/en/unsubscribe" &&
     switchLocalePath("/fr/desinscription", "en") === "/en/unsubscribe",
 );
+
+// --- Newsletter : messages ----------------------------------------------------------
+function issue(values: Partial<NewsletterClaim> = {}): NewsletterClaim {
+  return {
+    emailId: "n",
+    email: "ada@example.test",
+    locale: "fr",
+    unsubscribeToken: TOKEN,
+    articles: [
+      {
+        slug: "faille-vpn",
+        title: "Faille <VPN>",
+        criticality: "high",
+        summary: "mot ".repeat(200),
+      },
+      { slug: "autre", title: "Autre", criticality: null, summary: null },
+    ],
+    ...values,
+  };
+}
+{
+  const message = buildNewsletterEmail(issue(), { fr, en }, APP);
+  check(
+    "newsletter : articles, résumé abrégé et contenu échappé",
+    message.subject.includes("Faille <VPN>") &&
+      message.html.includes("Faille &lt;VPN&gt;") &&
+      message.html.includes(`${APP}/fr/actualites/autre`) &&
+      message.text.includes("mot…") &&
+      message.text.length < 1500,
+  );
+  check(
+    "newsletter : désinscription propre à la newsletter",
+    message.html.includes(`/fr/desinscription?token=${TOKEN}&amp;list=newsletter`) &&
+      message.headers["List-Unsubscribe"] ===
+        `<${APP}/api/v1/email/unsubscribe?token=${TOKEN}&lang=fr&list=newsletter>` &&
+      message.headers["List-Unsubscribe-Post"] === "List-Unsubscribe=One-Click",
+  );
+  check(
+    "newsletter : version anglaise",
+    buildNewsletterEmail(issue({ locale: "en" }), { fr, en }, APP).html.includes("/en/news/autre"),
+  );
+}
+{
+  const message = buildConfirmationEmail("ada@example.test", "en", "jeton", { fr, en }, APP);
+  check(
+    "confirmation : un lien vers la page, sans désinscription",
+    message.html.includes(`${APP}/en/confirm-newsletter?token=jeton`) &&
+      message.text.includes(`${APP}/en/confirm-newsletter?token=jeton`) &&
+      Object.keys(message.headers).length === 0,
+  );
+}
+
+// --- Newsletter : inscription ---------------------------------------------------------
+{
+  const parsed = parseNewsletterForm(form({ email: " Ada@Example.TEST ", locale: "en" }));
+  check(
+    "inscription : adresse normalisée, langue du site",
+    parsed?.email === "ada@example.test" && parsed.locale === "en",
+  );
+  check(
+    "inscription : saisies refusées",
+    [
+      { email: "ada", locale: "fr" },
+      { email: "", locale: "fr" },
+      { email: "a@b.fr", locale: "de" },
+    ].every((values) => parseNewsletterForm(form(values)) === null),
+  );
+  check(
+    "confirmation : jeton vérifié avant la base",
+    parseConfirmationToken("a".repeat(43)) !== null &&
+      [undefined, "court", "a".repeat(44), "'".repeat(43), ["a".repeat(43)]].every(
+        (value) => parseConfirmationToken(value) === null,
+      ),
+  );
+}
+{
+  const attempt = async (answer: "send" | "skip" | "limited", outcome: SendOutcome = "sent") => {
+    const calls: string[] = [];
+    const deferred: (() => Promise<void>)[] = [];
+    const result = await requestSubscription(
+      { email: "ada@example.test", locale: "fr" },
+      {
+        visitorHash: "v",
+        repository: {
+          request: async ({ tokenHash }) => {
+            calls.push(`request ${tokenHash.length}`);
+            return answer;
+          },
+          release: async () => {
+            calls.push("release");
+          },
+        },
+        send: async (token) => {
+          calls.push(`send ${parseConfirmationToken(token) !== null}`);
+          return { outcome };
+        },
+        defer: (task) => deferred.push(task),
+      },
+    );
+    const before = calls.join();
+    for (const task of deferred) await task();
+    return { result, before, after: calls.join() };
+  };
+
+  const sent = await attempt("send");
+  const known = await attempt("skip");
+  check(
+    "inscription : même réponse avant tout envoi, adresse connue ou non",
+    sent.result === "ok" && known.result === "ok" && sent.before === known.before,
+  );
+  check(
+    "inscription : seule l'empreinte du jeton va en base",
+    sent.after === "request 64,send true" && known.after === "request 64",
+  );
+  check(
+    "inscription : e-mail non parti, nouvelle demande permise",
+    (await attempt("send", "postponed")).after.endsWith("release"),
+  );
+  const limited = await attempt("limited");
+  check(
+    "inscription : trop de demandes",
+    limited.result === "limited" && !limited.after.includes("send"),
+  );
+}
+
+// --- Ordre des envois ------------------------------------------------------------------
+{
+  const run = (postponed: number) => async () => ({ sent: 1, rejected: 0, postponed });
+  const after = await runInOrder(run(0), run(0));
+  const blocked = await runInOrder(run(1), run(0));
+  check(
+    "envoi : la newsletter passe après les alertes, et attend si elles sont bloquées",
+    after.newsletter?.sent === 1 && blocked.newsletter === null,
+  );
+}
 
 // --- Workflow n8n ------------------------------------------------------------------
 {
@@ -284,7 +424,7 @@ check(
   );
 }
 
-console.log(`${passed}/${passed + failed} contrôles réussis (e-mails d'alerte, mocks uniquement)`);
+console.log(`${passed}/${passed + failed} contrôles réussis (e-mails, mocks uniquement)`);
 
 if (failed > 0) {
   process.exitCode = 1;

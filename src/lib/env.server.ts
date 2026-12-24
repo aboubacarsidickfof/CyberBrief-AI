@@ -77,6 +77,10 @@ const serverEnvSchema = z.object({
   // Phase 9 — Resend
   RESEND_API_KEY: optionalString,
   EMAIL_FROM: optionalString,
+  NEWSLETTER_DAILY_LIMIT: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.coerce.number().int().min(1).max(100_000).default(70),
+  ),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -107,6 +111,7 @@ export function getServerEnv(): ServerEnv {
       STRIPE_PRO_PRODUCT_ID: process.env.STRIPE_PRO_PRODUCT_ID,
       RESEND_API_KEY: process.env.RESEND_API_KEY,
       EMAIL_FROM: process.env.EMAIL_FROM,
+      NEWSLETTER_DAILY_LIMIT: process.env.NEWSLETTER_DAILY_LIMIT,
     });
 
     if (!parsed.success) {

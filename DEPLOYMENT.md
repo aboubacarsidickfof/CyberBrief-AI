@@ -213,6 +213,17 @@ Essai : choisir « Dès la publication » dans **Alertes**, publier un article q
 - Offre gratuite de Resend : 100 e-mails par jour et 3 000 par mois. Au-delà, le reste part aux passages suivants ; **Administration > Suivi > Journaux n8n** l'indique.
 - Une adresse refusée n'est pas réessayée pour les mêmes articles ; ils restent visibles sur le site.
 
+### 4.12 Newsletter (Phase 9)
+
+Appliquer `20261224210000_phase9_newsletter.sql` dans le **SQL Editor**, après celle du § 4.11 et **avant** de déployer le code. Rien d'autre à régler si le § 4.11 est fait : le même workflow n8n envoie la newsletter.
+
+- **Jeudi 8 h**, heure de Paris : le numéro part au premier passage du workflow. Il faut avoir confirmé avant pour le recevoir.
+- `NEWSLETTER_DAILY_LIMIT` (facultatif, 70) : envois au plus par 24 heures. Avec l'offre gratuite de Resend (100 par jour), un numéro met donc plusieurs jours au-delà de 70 abonnés, et n'atteint pas tout le monde au-delà d'environ 490. Avec une offre payante, l'augmenter.
+- Le formulaire n'apparaît en pied de page que si Resend est configuré **au moment du build** : redéployer après avoir ajouté les clés.
+- Suivi : **Administration > Suivi** montre les abonnés et l'avancement du dernier numéro.
+
+Essai : s'inscrire en bas de page, confirmer depuis l'e-mail, puis vérifier la réception le jeudi suivant et le lien de désinscription.
+
 ---
 
 ## 5. Développement local

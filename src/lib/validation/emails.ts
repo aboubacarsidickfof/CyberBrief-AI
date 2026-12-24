@@ -4,6 +4,13 @@ import { z } from "zod";
 export const emailFrequencies = ["none", "instant", "daily", "weekly"] as const;
 export type EmailFrequency = (typeof emailFrequencies)[number];
 
+/** Envois dont on peut se désinscrire séparément. */
+export type EmailList = "alerts" | "newsletter";
+
+export function parseEmailList(value: unknown): EmailList {
+  return value === "newsletter" ? "newsletter" : "alerts";
+}
+
 const frequencySchema = z.enum(emailFrequencies);
 const tokenSchema = z.uuid();
 

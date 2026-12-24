@@ -98,23 +98,23 @@ npm run verify:db
 
 ## Scripts npm
 
-| Script                      | Commande                            | Rôle                                                                                                                                   |
-| --------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`               | `next dev`                          | Serveur de développement                                                                                                               |
-| `npm run build`             | `next build`                        | Build de production                                                                                                                    |
-| `npm start`                 | `next start`                        | Serveur de production (après build)                                                                                                    |
-| `npm run lint`              | `eslint .`                          | Analyse statique                                                                                                                       |
-| `npm run typecheck`         | `next typegen && tsc --noEmit`      | Génère les types de routes puis vérifie TypeScript                                                                                     |
-| `npm run format`            | `prettier --write .`                | Formate le code                                                                                                                        |
-| `npm run format:check`      | `prettier --check .`                | Vérifie le formatage                                                                                                                   |
-| `npm run check`             | lint + typecheck + build            | Contrôle complet                                                                                                                       |
-| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (263 contrôles) : crée puis supprime ses propres données de test                                    |
-| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base               |
-| `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture    |
-| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (75 contrôles) : aucun réseau ni écriture          |
-| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (42 contrôles) : aucun réseau ni écriture |
-| `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                      |
-| `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte : contenu, reprises, désinscription et workflow n8n (27 contrôles) : aucun réseau ni écriture                         |
+| Script                      | Commande                            | Rôle                                                                                                                                      |
+| --------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`               | `next dev`                          | Serveur de développement                                                                                                                  |
+| `npm run build`             | `next build`                        | Build de production                                                                                                                       |
+| `npm start`                 | `next start`                        | Serveur de production (après build)                                                                                                       |
+| `npm run lint`              | `eslint .`                          | Analyse statique                                                                                                                          |
+| `npm run typecheck`         | `next typegen && tsc --noEmit`      | Génère les types de routes puis vérifie TypeScript                                                                                        |
+| `npm run format`            | `prettier --write .`                | Formate le code                                                                                                                           |
+| `npm run format:check`      | `prettier --check .`                | Vérifie le formatage                                                                                                                      |
+| `npm run check`             | lint + typecheck + build            | Contrôle complet                                                                                                                          |
+| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (263 contrôles) : crée puis supprime ses propres données de test                                       |
+| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base                  |
+| `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture       |
+| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (75 contrôles) : aucun réseau ni écriture             |
+| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (42 contrôles) : aucun réseau ni écriture    |
+| `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                         |
+| `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte et newsletter : contenu, inscription, reprises, désinscription et workflow n8n (39 contrôles) : aucun réseau ni écriture |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -133,7 +133,7 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 - **Phase 5** : `AI_PROVIDER` (`openai` par défaut ou `ollama` local/gratuit), `OPENAI_API_KEY`, `OPENAI_MODEL` (défaut `gpt-5-mini`), `OPENAI_MONTHLY_BUDGET_USD`, `OPENAI_TIMEOUT_MS`, `OPENAI_MAX_OUTPUT_TOKENS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`, `OPENAI_BASE_URL` (optionnel) ; en mode Ollama : `OLLAMA_BASE_URL` (défaut `http://127.0.0.1:11434`) et `OLLAMA_MODEL` (défaut `qwen3:8b`). En mode `openai`, sans clé la couche IA renvoie `unavailable` et aucun appel n'est effectué. En mode `ollama`, aucun coût n'est enregistré (tarifs forcés à 0) et aucune clé n'est requise. Les tarifs OpenAI sont indicatifs et servent à l'estimation dans `ai_analyses`.
 - **Phase 6** : `AUTOMATION_WEBHOOK_SECRET` (serveur uniquement, secret HMAC partagé avec n8n, généré avec `openssl rand -hex 32`). Sans lui, les webhooks `/api/v1/automation/*` répondent `503 service_unavailable`. Il n'est jamais préfixé `NEXT_PUBLIC_` ni versionné.
 - **Phase 9** : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` et `STRIPE_PRO_PRODUCT_ID` (serveur uniquement). Sans elles, le site annonce que l'abonnement n'est pas ouvert ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.10). Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
-- **Phase 9 (e-mails)** : `RESEND_API_KEY` et `EMAIL_FROM` (serveur uniquement). Sans elles, le site annonce que les e-mails ne sont pas disponibles ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.11).
+- **Phase 9 (e-mails)** : `RESEND_API_KEY` et `EMAIL_FROM` (serveur uniquement). Sans elles, le site annonce que les e-mails ne sont pas disponibles ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.11). `NEWSLETTER_DAILY_LIMIT` (facultatif) limite les envois de la newsletter (§ 4.12).
 - Ne jamais préfixer une clé secrète par `NEXT_PUBLIC_` et ne jamais committer `.env.local`.
 
 ---
@@ -250,8 +250,9 @@ cyberbrief-ai/
 | `/fr/tarifs`, `/en/pricing`                                        | GET       | Offres Gratuit et Pro ; prix lus dans Stripe                                                                                                                           |
 | `/api/v1/stripe/webhook`                                           | POST      | Messages signés de Stripe                                                                                                                                              |
 | `/fr/desinscription`, `/en/unsubscribe`                            | GET       | Désinscription des e-mails, sans connexion                                                                                                                             |
+| `/fr/confirmer-newsletter`, `/en/confirm-newsletter`               | GET       | Confirmation de l'inscription à la newsletter                                                                                                                          |
 | `/api/v1/email/unsubscribe`                                        | GET, POST | Désinscription en un clic depuis les messageries                                                                                                                       |
-| `/api/v1/automation/alert-emails`                                  | POST      | Envoi des e-mails d'alerte dus (webhook n8n signé HMAC)                                                                                                                |
+| `/api/v1/automation/alert-emails`                                  | POST      | Envoi des e-mails d'alerte dus et de la newsletter (webhook n8n signé HMAC)                                                                                            |
 | `/fr/tableau-de-bord/alertes`, `/en/dashboard/alerts`              | GET       | Alertes du lecteur (session requise, noindex)                                                                                                                          |
 | `/fr/tableau-de-bord/notifications`, `/en/dashboard/notifications` | GET       | Articles repérés par les alertes : `?page=` (session requise, noindex)                                                                                                 |
 | `/fr/auth/callback`, `/en/auth/callback`                           | GET       | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
