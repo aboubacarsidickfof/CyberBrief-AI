@@ -16,6 +16,7 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
 - [Routes disponibles (Phases 1–6)](#routes-disponibles-phases-16)
+- [Administration (Phase 7, tranche 1)](#administration-phase-7-tranche-1)
 - [Automatisation n8n (Phase 6)](#automatisation-n8n-phase-6)
 - [Couche IA (Phase 5)](#couche-ia-phase-5)
 - [Centre de contenu et API publique (Phase 4)](#centre-de-contenu-et-api-publique-phase-4)
@@ -109,6 +110,7 @@ npm run verify:db
 | `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test                                |
 | `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (129 contrôles) : aucun appel réseau réel, aucune écriture en base           |
 | `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (97 contrôles) : aucun réseau ni écriture |
+| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Relecture des articles : saisie, transitions, conflits, journal et langue (39 contrôles) : aucun réseau ni écriture                |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -237,6 +239,8 @@ cyberbrief-ai/
 | `/fr/reinitialiser-mot-de-passe`, `/en/reset-password`    | GET     | Formulaire de nouveau mot de passe (noindex) si session de récupération valide, sinon panneau « Lien invalide »                                                        |
 | `/fr/tableau-de-bord`, `/en/dashboard`                    | GET     | Espace personnel protégé (noindex) : salutation, e-mail, rôle, ancienneté, déconnexion. Sans session → 307 vers la connexion                                           |
 | `/fr/auth/callback`, `/en/auth/callback`                  | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
+| `/fr/admin`, `/en/admin`                                  | GET     | Relecture des articles (admin, noindex) : `?status=`, `?criticality=`, `?q=`, `?page=` ; articles à relire par défaut                                                  |
+| `/{locale}/admin/articles/:id`                            | GET     | Fiche de relecture : corriger, publier, rejeter, dépublier (admin, noindex)                                                                                            |
 | Slugs de mauvaise langue                                  | GET     | Redirection 307 vers le slug canonique de la langue courante en conservant la query string (`/fr/news` → `/fr/actualites`, `/en/tableau-de-bord` → `/en/dashboard`, …) |
 
 Assets de marque servis : `/favicon.ico` (16/32/48/256 px), `/icon.png` (256 px), `/apple-icon.png` (180 px), `/og-image.png` (1200×630).
@@ -255,6 +259,17 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Traçabilité et coûts** (`src/lib/ai/fingerprint.ts`, `src/lib/ai/pricing.ts`) : empreinte SHA-256 (URL normalisée sans paramètres de suivi + contenu + niveau + modèle + version de prompt) stockée dans `ai_analyses.content.fingerprint` ; cache complet si une analyse identique est déjà `completed` ; blocage si un article existe déjà pour la même URL source ; plafond mensuel `OPENAI_MONTHLY_BUDGET_USD` vérifié avant tout appel ; tokens, modèle, version de prompt et coût estimé enregistrés par appel. `OPENAI_INPUT_PRICE_PER_MTOK` / `OPENAI_OUTPUT_PRICE_PER_MTOK` fournissent des tarifs indicatifs (ignorés en mode `ollama`).
 - **Écriture serveur et validation humaine** (`src/server/ai/analyze.ts`, `repository.ts`, `analyze-source.ts`) : le cœur `analyzeSource()` reçoit client et dépôt par injection (testable sans réseau) ; le dépôt Supabase utilise `service_role` (`server-only`). Une analyse réussie crée une ligne `ai_analyses` (`completed`) et un article **`pending_review`** uniquement, avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null` ; l'analyse approfondie marque l'article `is_premium = true`. Aucune publication automatique : le webhook d'ingestion signé (Phase 6) est le seul déclencheur et appelle `analyzeSource()`.
 - **Vérification sans appel payant** : `npm run verify:ai` exécute **129/129 contrôles** avec des clients (OpenAI/Ollama via `fetch` simulé) et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`, requête et réponse Ollama, erreurs HTTP/JSON). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Administration (Phase 7, tranche 1)
+
+- **Relecture** : `/{locale}/admin` liste les articles à relire ; la fiche affiche la source d'origine, les CVE citées et l'historique à côté du texte de l'IA, entièrement modifiable.
+- **Décisions** : enregistrer, publier (confirmation), rejeter (motif obligatoire), dépublier. La publication enregistre le validateur et la date.
+- **Protection** : rôle revérifié à chaque action, écriture sous RLS, trace dans `admin_logs` écrite avant la modification, conflit détecté si l'article a changé depuis son ouverture.
+- **Langue** : les articles sont rédigés en français. Sans traduction publiée, le site anglais les signale comme version originale (français).
+- **Premier administrateur** : voir [DEPLOYMENT.md](DEPLOYMENT.md) § 4.7. `SUPABASE_SECRET_KEY` est requise pour écrire le journal.
+- **Vérification** : `npm run verify:admin` (39 contrôles, mocks uniquement).
 
 ---
 
@@ -307,7 +322,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Session** : cookies Supabase `httpOnly`, `SameSite=Lax`, `Secure` lorsque `NEXT_PUBLIC_APP_URL` est en HTTPS. Aucun client navigateur n'est utilisé pour l'authentification : la session est rafraîchie dans `src/proxy.ts` et l'identité est lue côté serveur via `getClaims()` (DAL `server-only`).
 - **Callback** `/{locale}/auth/callback` : gère `error`, l'échange PKCE (`code`) ou la vérification OTP (`token_hash` + `type` parmi `signup`, `invite`, `magiclink`, `recovery`, `email_change`, `email`), journalise les erreurs de façon générique et répond toujours en `Cache-Control: no-store`.
 - **Réinitialisation** : la session de récupération est exigée ; après succès, toutes les sessions sont révoquées (`signOut({ scope: "global" })`) et l'utilisateur est renvoyé vers la connexion avec le message de succès.
-- **Protection serveur** : le proxy effectue une redirection optimiste, mais chaque page protégée revérifie la session via `requireUser()` ; `requireAdmin()` est prêt pour la Phase 7. En cas de doute, le rôle le moins privilégié (`free`) est retenu.
+- **Protection serveur** : le proxy effectue une redirection optimiste, mais chaque page protégée revérifie la session via `requireUser()` ; `requireAdmin()` protège l'administration. En cas de doute, le rôle le moins privilégié (`free`) est retenu.
 - **Pages privées** (connexion, inscription, mot de passe, tableau de bord) en `noindex, nofollow`.
 
 ### Vérifications réalisées
@@ -351,20 +366,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                |
-| ----- | ----------------------------------- | ------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                          |
-| 2     | Identité visuelle et interface      | **Terminée**                          |
-| 3     | Base de données et authentification | **Terminée**                          |
-| 4     | Système d'actualités                | **Livrée — en attente de validation** |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation** |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation** |
-| 7     | Administration                      | Planifiée                             |
-| 8     | Comptes utilisateurs                | Planifiée                             |
-| 9     | Abonnements et paiements (Stripe)   | Planifiée                             |
-| 10    | PWA                                 | Planifiée                             |
-| 11    | Sécurité et tests                   | Planifiée                             |
-| 12    | Déploiement                         | Planifiée                             |
+| Phase | Contenu                             | Statut                                       |
+| ----- | ----------------------------------- | -------------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                                 |
+| 2     | Identité visuelle et interface      | **Terminée**                                 |
+| 3     | Base de données et authentification | **Terminée**                                 |
+| 4     | Système d'actualités                | **Livrée — en attente de validation**        |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation**        |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation**        |
+| 7     | Administration                      | **En cours** — relecture des articles livrée |
+| 8     | Comptes utilisateurs                | Planifiée                                    |
+| 9     | Abonnements et paiements (Stripe)   | Planifiée                                    |
+| 10    | PWA                                 | Planifiée                                    |
+| 11    | Sécurité et tests                   | Planifiée                                    |
+| 12    | Déploiement                         | Planifiée                                    |
 
 ---
 

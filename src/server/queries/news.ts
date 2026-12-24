@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Locale } from "@/lib/i18n/config";
+import { ARTICLE_BASE_LOCALE, resolveContentLanguage } from "@/lib/content/language";
 import {
   estimateReadingMinutes,
   safeHttpsUrl,
@@ -316,8 +317,7 @@ function toArticleCard(row: ArticleCardRow, locale: Locale): ArticleCard | null 
     isPremium: asBoolean(row.is_premium),
     publishedAt: asString(row.published_at),
     originalLocale,
-    contentLocale: translation ? locale : originalLocale,
-    isFallback: !translation && originalLocale !== locale,
+    ...resolveContentLanguage(locale, translation !== null),
     imageUrl: safeHttpsUrl(row.image_url),
     sourceName: asString(source?.name) ?? asString(row.source_name),
     sourceUrl: safeHttpsUrl(row.source_url) ?? safeHttpsUrl(source?.url),
@@ -379,11 +379,7 @@ function toArticleDetail(
   const publishedAt = asString(row.published_at);
   const updatedAt = asString(row.updated_at);
 
-  const localeSet = new Set<string>();
-
-  if (typeof originalLocale === "string") {
-    localeSet.add(originalLocale);
-  }
+  const localeSet = new Set<string>([ARTICLE_BASE_LOCALE]);
 
   for (const entry of publishedTranslations) {
     if (typeof entry.locale === "string") {
@@ -404,8 +400,7 @@ function toArticleDetail(
     publishedAt,
     updatedAt: updatedAt && publishedAt && updatedAt !== publishedAt ? updatedAt : null,
     originalLocale,
-    contentLocale: translation ? locale : originalLocale,
-    isFallback: !translation && originalLocale !== locale,
+    ...resolveContentLanguage(locale, translation !== null),
     availableLocales: availableLocales.length > 0 ? [...availableLocales] : [locale],
     imageUrl: safeHttpsUrl(row.image_url),
     imageCredit: asString(row.image_credit)?.trim() || null,

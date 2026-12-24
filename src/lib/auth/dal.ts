@@ -113,9 +113,9 @@ export async function requireUser(locale: Locale, nextPath: string): Promise<Cur
   return user;
 }
 
-/** Réservé aux futures fonctions d'administration (Phase 7). */
-export async function requireAdmin(locale: Locale): Promise<CurrentUser> {
-  const user = await requireUser(locale, authPath(locale, "dashboard"));
+/** Administration : redirige les autres rôles vers leur tableau de bord. */
+export async function requireAdmin(locale: Locale, nextPath: string): Promise<CurrentUser> {
+  const user = await requireUser(locale, nextPath);
 
   if (user.role !== "admin") {
     redirect(authPath(locale, "dashboard"));

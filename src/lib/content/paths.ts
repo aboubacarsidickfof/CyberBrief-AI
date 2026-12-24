@@ -60,6 +60,29 @@ export function vulnerabilityPath(locale: Locale, cveId: string): string {
   return `${vulnerabilitiesPath(locale)}/${encodeURIComponent(cveId)}`;
 }
 
+/** Administration : liste des articles (même segment dans les deux langues). */
+export function adminPath(locale: Locale): string {
+  return localizedPath(locale, "/admin");
+}
+
+/** Fiche de relecture d'un article. */
+export function adminArticlePath(locale: Locale, id: string): string {
+  return `${adminPath(locale)}/articles/${encodeURIComponent(id)}`;
+}
+
+/** Liste d'administration filtrée (`pending_review` est le statut par défaut). */
+export function adminListHref(
+  locale: Locale,
+  filters: { status: string; criticality?: string; q?: string; page?: number },
+): string {
+  return appendQuery(adminPath(locale), {
+    status: filters.status === "pending_review" ? undefined : filters.status,
+    criticality: filters.criticality,
+    q: filters.q,
+    page: filters.page && filters.page > 1 ? filters.page : undefined,
+  });
+}
+
 export type ArticleListHrefFilters = {
   q?: string;
   category?: string;
@@ -185,6 +208,12 @@ export function switchLocalePath(pathname: string, target: Locale): string {
 
   if (section === "vulnerabilites" || section === "vulnerabilities") {
     return tail[0] ? vulnerabilityPath(target, tail[0]) : vulnerabilitiesPath(target);
+  }
+
+  if (section === "admin") {
+    return tail[0] === "articles" && tail[1]
+      ? adminArticlePath(target, tail[1])
+      : adminPath(target);
   }
 
   for (const key of Object.keys(authRoutes) as AuthRouteKey[]) {

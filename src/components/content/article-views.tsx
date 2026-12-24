@@ -152,8 +152,8 @@ async function ArticleDetailContent({ locale, slug }: { locale: Locale; slug: st
   const updatedLabel = formatContentDate(article.updatedAt, locale);
   const originalLanguageLabel =
     dict.article.originalLanguages[
-      article.originalLocale as keyof typeof dict.article.originalLanguages
-    ] ?? article.originalLocale.toUpperCase();
+      article.contentLocale as keyof typeof dict.article.originalLanguages
+    ] ?? article.contentLocale.toUpperCase();
 
   return (
     <ArticleDetail
@@ -233,7 +233,8 @@ function ArticleDetail({
               {dict.article.publishedOn} {publishedLabel}
             </span>
           ) : null}
-          {updatedLabel ? (
+          {/* La publication modifie aussi la ligne : ne rien signaler le jour même. */}
+          {updatedLabel && updatedLabel !== publishedLabel ? (
             <span className="inline-flex items-center gap-1.5">
               <RefreshCw className="size-3.5" aria-hidden="true" />
               {dict.article.updatedOn} {updatedLabel}

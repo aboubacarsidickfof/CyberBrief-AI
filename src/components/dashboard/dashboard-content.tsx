@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/dal";
 import { authPath } from "@/lib/auth/paths";
+import { adminPath } from "@/lib/content/paths";
 import { localizedPath, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/types";
 
@@ -93,6 +94,11 @@ export async function DashboardContent({ locale, dict }: DashboardContentProps) 
           </h3>
           <p className="text-muted mt-2 text-sm leading-relaxed">{copy.sessionText}</p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
+            {user.role === "admin" ? (
+              <Link href={adminPath(locale)} className={buttonVariants({ size: "md" })}>
+                {dict.admin.dashboardLink}
+              </Link>
+            ) : null}
             <SignOutForm locale={locale} label={copy.logout} variant="page" />
             <Link
               href={localizedPath(locale)}

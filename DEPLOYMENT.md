@@ -134,6 +134,21 @@ npm run verify:db
 
 ---
 
+### 4.7 Nommer le premier administrateur
+
+Aucun compte n'est administrateur par défaut. Créer d'abord le compte sur le site, puis exécuter dans **Dashboard > SQL Editor**, avec l'adresse de ce compte :
+
+```sql
+update public.user_roles
+set role = 'admin'
+where user_id = (select id from auth.users where email = 'adresse@exemple.fr')
+returning user_id, role;
+```
+
+La requête doit retourner une ligne. L'administration est ensuite accessible depuis le tableau de bord. Pour retirer le rôle, exécuter la même requête avec `'free'` : l'accès est coupé dès l'action suivante.
+
+---
+
 ## 5. Développement local
 
 ```bash
@@ -243,6 +258,7 @@ npm run check                       # lint + typecheck + build
 npm run verify:db                   # matrice base + RLS (250 contrôles) sur la base cible de dev/staging
 npm run verify:ai                   # couche IA avec mocks (129 contrôles)
 npm run verify:automation           # automatisation n8n avec mocks (97 contrôles)
+npm run verify:admin                # relecture des articles avec mocks (39 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

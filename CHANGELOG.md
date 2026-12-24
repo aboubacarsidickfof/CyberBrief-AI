@@ -6,7 +6,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+### Ajouté
+
+- **Phase 7, tranche 1 : relecture des articles** (`/{locale}/admin`) : liste filtrable, fiche avec la source d'origine, correction, publication, rejet motivé et dépublication. Rôle revérifié à chaque action, trace dans `admin_logs`, détection des modifications simultanées. Aucune migration.
+- `npm run verify:admin` : **39/39** contrôles (mocks uniquement). Parcours complet vérifié dans un navigateur sur une base PostgreSQL locale jetable avec les migrations du projet ; non vérifié sur le Supabase hébergé.
+- Procédure pour nommer le premier administrateur (`DEPLOYMENT.md` § 4.7).
+
 ### Corrigé
+
+- **Langue affichée** : un article issu d'une source anglaise mais rédigé en français n'était pas signalé comme tel sur `/en`, et l'était à tort sur `/fr`.
+- **« Mis à jour le »** n'apparaît plus lorsque la date est celle de la publication.
 
 - **Ingestion bloquée** (`src/server/automation/ingest.ts`, `repository.ts`) : un élément resté en `processing` plus de 15 minutes après une interruption est désormais repris au lieu d'être traité indéfiniment comme un doublon. La reprise est réservée de façon atomique (statut et `attempts` inchangés) ; le début de traitement est stocké dans `raw_payload.processingStartedAt`, sans migration.
 - **Analyse interrompue avant la création de l'article** (`src/server/ai/analyze.ts`) : une analyse `completed` sans article ne compte plus comme cache ; l'article existant est retrouvé, sinon l'analyse est relancée.

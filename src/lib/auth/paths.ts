@@ -35,7 +35,7 @@ export function withNextParam(path: string, next?: string | null): string {
 
 /**
  * Indique si un chemin localisé correspond à l'espace personnel protégé
- * (tableau de bord et futures sous-routes).
+ * (tableau de bord et sous-routes) ou à l'administration.
  */
 export function isProtectedPath(pathname: string): boolean {
   const segments = pathname.split("/").filter(Boolean);
@@ -46,7 +46,7 @@ export function isProtectedPath(pathname: string): boolean {
   }
 
   const dashboardSegment = authRoutes.dashboard[rawLocale].slice(1);
-  return rest[0] === dashboardSegment;
+  return rest[0] === dashboardSegment || rest[0] === "admin";
 }
 
 /** N'accepte que des chemins internes à l'application (anti open redirect). */

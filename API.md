@@ -202,7 +202,7 @@ Liste paginée des **articles publiés** (`status = 'published'`), localisés da
 
 ### `GET /api/v1/articles/:slug`
 
-Fiche complète d'un article publié dans la langue demandée (`?locale=fr|en`, défaut `fr`). Si la traduction publiée n'existe pas, l'article original est renvoyé avec `isFallback: true` et `contentLocale` égal à la langue originale. `availableLocales` liste les langues disponibles (langue originale + traductions publiées). `contentLocale` vaut toujours `fr` ou `en` et le contenu localisé est prioritaire pour l'affichage.
+Fiche complète d'un article publié dans la langue demandée (`?locale=fr|en`, défaut `fr`). Si la traduction publiée n'existe pas, le texte français de l'article est renvoyé avec `isFallback: true` et `contentLocale: "fr"` (`originalLocale` est la langue de la source). `availableLocales` liste les langues disponibles (langue originale + traductions publiées). `contentLocale` vaut toujours `fr` ou `en` et le contenu localisé est prioritaire pour l'affichage.
 
 L'analyse approfondie (`deepAnalysis`) n'est renvoyée que pour les rôles **Pro, Business et Admin** (session Supabase lue côté serveur) ; pour les autres, `deepAnalysis` vaut `null` et `deepAnalysisLocked` vaut `true` lorsqu'une analyse existe. Les champs internes (`validated_by`, `search_vector`, etc.) ne sont jamais exposés.
 
