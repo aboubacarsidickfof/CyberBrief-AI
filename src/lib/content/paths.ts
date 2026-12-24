@@ -21,6 +21,7 @@ export const contentRoutes = {
   categories: { fr: "/categories", en: "/categories" },
   search: { fr: "/recherche", en: "/search" },
   vulnerabilities: { fr: "/vulnerabilites", en: "/vulnerabilities" },
+  pricing: { fr: "/tarifs", en: "/pricing" },
 } as const;
 
 export type ContentRouteKey = keyof typeof contentRoutes;
@@ -44,6 +45,10 @@ export function searchPath(locale: Locale): string {
 
 export function vulnerabilitiesPath(locale: Locale): string {
   return contentPath(locale, "vulnerabilities");
+}
+
+export function pricingPath(locale: Locale): string {
+  return contentPath(locale, "pricing");
 }
 
 /** Fiche article : `/fr/actualites/<slug>` ou `/en/news/<slug>`. */
@@ -270,6 +275,10 @@ export function switchLocalePath(pathname: string, target: Locale): string {
 
   if (section === "vulnerabilites" || section === "vulnerabilities") {
     return tail[0] ? vulnerabilityPath(target, tail[0]) : vulnerabilitiesPath(target);
+  }
+
+  if (section === "tarifs" || section === "pricing") {
+    return pricingPath(target);
   }
 
   if (section === "admin") {

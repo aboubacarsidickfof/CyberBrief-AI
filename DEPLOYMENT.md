@@ -59,7 +59,7 @@ Voir [`.env.example`](.env.example). Récapitulatif :
 | `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6 (**active** pour les webhooks)                           | Secret HMAC partagé avec n8n (`openssl rand -hex 32`) ; sans lui les webhooks `/api/v1/automation/*` répondent `503`                                 |
 | `STRIPE_SECRET_KEY`                    | **Serveur** | 9                                                          | Clé secrète Stripe                                                                                                                                   |
 | `STRIPE_WEBHOOK_SECRET`                | **Serveur** | 9                                                          | Secret de signature du webhook Stripe                                                                                                                |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`   | Publique    | 9                                                          | Clé publique Stripe                                                                                                                                  |
+| `STRIPE_PRO_PRODUCT_ID`                | Serveur     | 9                                                          | Produit « Pro » (`prod_…`) dont les prix actifs sont affichés                                                                                        |
 
 Règles : ne jamais committer `.env.local` ; ne jamais préfixer un secret par `NEXT_PUBLIC_` ; saisir les valeurs de production directement dans Vercel / Supabase.
 
@@ -171,6 +171,28 @@ Dans le **SQL Editor** :
 2. `20261224180000_phase8_alerts.sql`, **avant** de déployer le nouveau code. Sans elle, un article se publie quand même, mais l'administrateur voit « les alertes n'ont pas été envoyées » et la limite d'alertes n'est pas appliquée.
 
 Des contrôles de `npm run verify:db` échouent tant que les deux ne sont pas appliquées.
+
+### 4.10 Abonnements Stripe (Phase 9)
+
+Appliquer `20261224190000_phase9_subscriptions.sql` dans le **SQL Editor**, **avant** de déployer le code. Puis, dans Stripe, d'abord en **mode test** :
+
+1. **Catalogue de produits** : créer le produit « Pro » avec un prix récurrent au mois et, si souhaité, un autre à l'an. Copier l'identifiant du produit (`prod_…`) dans `STRIPE_PRO_PRODUCT_ID`.
+2. **Développeurs > Clés API** : copier la clé secrète dans `STRIPE_SECRET_KEY`.
+3. **Paramètres > Facturation > Portail client** : autoriser le changement de carte, les factures et l'annulation **en fin de période**, puis enregistrer. Sans cet enregistrement, l'espace client ne s'ouvre pas.
+4. **Développeurs > Webhooks** : ajouter `https://<domaine>/api/v1/stripe/webhook` avec les événements `checkout.session.completed` et `customer.subscription.*` (`created`, `updated`, `deleted`, `paused`, `resumed`). Copier le secret de signature dans `STRIPE_WEBHOOK_SECRET`.
+
+En local, Stripe ne peut pas joindre `localhost`. La [CLI Stripe](https://docs.stripe.com/stripe-cli) relaie les messages et affiche le secret à utiliser :
+
+```bash
+stripe listen --forward-to localhost:3000/api/v1/stripe/webhook
+```
+
+Essai : s'abonner avec la carte de test `4242 4242 4242 4242`, vérifier l'accès Pro, annuler depuis « Gérer mon abonnement », puis vérifier la date de fin affichée dans les réglages.
+
+- Tant qu'une des trois valeurs manque, le site annonce que l'abonnement n'est pas ouvert.
+- Un prix modifié dans Stripe apparaît sur le site en quelques minutes.
+- **Passage au réel** : refaire les quatre étapes hors du mode test. Les clients de test sont recréés au premier paiement ; un accès Pro obtenu en test est à retirer dans l'administration.
+- **Avant d'encaisser** : conditions de vente, mentions légales, politique de confidentialité et TVA doivent être prêtes.
 
 ---
 
@@ -284,7 +306,8 @@ npm run verify:db                   # matrice base + RLS (263 contrôles) sur la
 npm run verify:ai                   # couche IA avec mocks (151 contrôles)
 npm run verify:automation           # automatisation n8n avec mocks (103 contrôles)
 npm run verify:admin                # administration avec mocks (75 contrôles)
-npm run verify:account              # espace personnel avec mocks (41 contrôles)
+npm run verify:account              # espace personnel avec mocks (42 contrôles)
+npm run verify:billing              # abonnements avec mocks (42 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

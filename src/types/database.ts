@@ -88,6 +88,7 @@ export type UserRoleRow = Timestamps & {
   user_id: string;
   role: UserRole;
   granted_by: string | null;
+  from_subscription: boolean;
 };
 
 /** Ligne de la fonction `admin_list_users` (réservée aux administrateurs). */
@@ -126,6 +127,7 @@ export type SubscriptionRow = Timestamps & {
   current_period_start: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+  synced_at: string | null;
 };
 
 export type SourceRow = Timestamps & {
@@ -376,6 +378,20 @@ export type Database = {
       record_article_view: {
         Args: { p_article_id: string; p_visitor_hash: string };
         Returns: undefined;
+      };
+      apply_subscription: {
+        Args: {
+          p_user_id: string;
+          p_plan: "free" | "pro";
+          p_status: SubscriptionStatus;
+          p_read_at: string;
+          p_subscription_id: string | null;
+          p_price_id: string | null;
+          p_period_start: string | null;
+          p_period_end: string | null;
+          p_cancel_at_period_end: boolean;
+        };
+        Returns: boolean;
       };
       notify_article_alerts: { Args: { p_article_id: string }; Returns: number };
       admin_list_users: {

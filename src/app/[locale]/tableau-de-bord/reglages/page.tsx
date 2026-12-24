@@ -16,7 +16,10 @@ export async function generateMetadata({
   return privatePageMetadata(getDictionary(locale).dashboard.settings.title);
 }
 
-export default async function Page({ params }: PageProps<"/[locale]/tableau-de-bord/reglages">) {
+export default async function Page({
+  params,
+  searchParams,
+}: PageProps<"/[locale]/tableau-de-bord/reglages">) {
   const { locale } = await params;
 
   if (!isLocale(locale)) {
@@ -31,7 +34,7 @@ export default async function Page({ params }: PageProps<"/[locale]/tableau-de-b
 
   return (
     <DashboardShell locale={locale} dict={dict} current="settings">
-      <AccountSettings locale={locale} dict={dict} />
+      <AccountSettings locale={locale} dict={dict} searchParams={searchParams} />
     </DashboardShell>
   );
 }

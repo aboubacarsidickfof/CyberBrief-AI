@@ -282,11 +282,11 @@ L'authentification n'expose pas d'endpoint JSON : elle repose sur des Server Act
 
 ### Paiements (Phase 9)
 
-| Méthode | Route                      | Description                                                                               |
-| ------- | -------------------------- | ----------------------------------------------------------------------------------------- |
-| `POST`  | `/api/v1/stripe/webhook`   | Webhook Stripe à signature vérifiée (`STRIPE_WEBHOOK_SECRET`), met à jour `subscriptions` |
-| `POST`  | `/api/v1/billing/checkout` | Crée une session Stripe Checkout pour l'utilisateur authentifié                           |
-| `POST`  | `/api/v1/billing/portal`   | Ouvre le Customer Portal Stripe                                                           |
+| Méthode | Route                    | Description                                                                                                                                     |
+| ------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`  | `/api/v1/stripe/webhook` | **Livré.** Message signé par Stripe : `200` traité ou ignoré, `401` signature refusée, `413` trop volumineux, `503` non configuré ou à renvoyer |
+
+Le paiement et l'espace client Stripe s'ouvrent par des Server Actions (`subscribeAction`, `openPortalAction`), sans endpoint JSON.
 
 ### Newsletter (Phase 4/6)
 

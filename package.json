@@ -18,7 +18,8 @@
     "verify:ai": "tsx scripts/verify-ai.mts",
     "verify:automation": "tsx scripts/verify-automation.mts",
     "verify:admin": "tsx scripts/verify-admin.mts",
-    "verify:account": "tsx scripts/verify-account.mts"
+    "verify:account": "tsx scripts/verify-account.mts",
+    "verify:billing": "tsx scripts/verify-billing.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -30,6 +31,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "stripe": "^23.4.0",
     "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },

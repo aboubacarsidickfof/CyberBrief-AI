@@ -24,7 +24,6 @@ const clientEnvSchema = z.object({
   ),
   NEXT_PUBLIC_SUPABASE_URL: optionalUrl,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalString,
-  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optionalString,
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
@@ -50,7 +49,6 @@ export function getClientEnv(): ClientEnv {
       NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
       NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
     });
 
     if (!parsed.success) {

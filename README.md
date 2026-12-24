@@ -45,7 +45,7 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 | Classes CSS                      | clsx, tailwind-merge                                | 2.1.1 / 3.7.3     |
 | Runtime                          | Node.js ≥ 20.9 (testé avec Node 26.15.0)            | —                 |
 
-Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7), `stripe` (Phase 9), `serwist` (Phase 10), `vitest` (Phase 11). `tsx` (dev) exécute les vérifications IA et automatisation (`npm run verify:ai`, `npm run verify:automation`).
+Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7), `serwist` (Phase 10), `vitest` (Phase 11). `tsx` (dev) exécute les vérifications IA et automatisation (`npm run verify:ai`, `npm run verify:automation`).
 
 ---
 
@@ -112,7 +112,8 @@ npm run verify:db
 | `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base               |
 | `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture    |
 | `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (75 contrôles) : aucun réseau ni écriture          |
-| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (41 contrôles) : aucun réseau ni écriture |
+| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (42 contrôles) : aucun réseau ni écriture |
+| `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                      |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -130,7 +131,7 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 - **Phase 3** : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (client) et `SUPABASE_SECRET_KEY` (serveur uniquement, scripts et client admin `server-only`). Sans les deux premières, l'authentification est signalée comme indisponible ; la clé secrète n'est pas requise pour le parcours utilisateur.
 - **Phase 5** : `AI_PROVIDER` (`openai` par défaut ou `ollama` local/gratuit), `OPENAI_API_KEY`, `OPENAI_MODEL` (défaut `gpt-5-mini`), `OPENAI_MONTHLY_BUDGET_USD`, `OPENAI_TIMEOUT_MS`, `OPENAI_MAX_OUTPUT_TOKENS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`, `OPENAI_BASE_URL` (optionnel) ; en mode Ollama : `OLLAMA_BASE_URL` (défaut `http://127.0.0.1:11434`) et `OLLAMA_MODEL` (défaut `qwen3:8b`). En mode `openai`, sans clé la couche IA renvoie `unavailable` et aucun appel n'est effectué. En mode `ollama`, aucun coût n'est enregistré (tarifs forcés à 0) et aucune clé n'est requise. Les tarifs OpenAI sont indicatifs et servent à l'estimation dans `ai_analyses`.
 - **Phase 6** : `AUTOMATION_WEBHOOK_SECRET` (serveur uniquement, secret HMAC partagé avec n8n, généré avec `openssl rand -hex 32`). Sans lui, les webhooks `/api/v1/automation/*` répondent `503 service_unavailable`. Il n'est jamais préfixé `NEXT_PUBLIC_` ni versionné.
-- **Phase 9** : les clés Stripe deviendront nécessaires au moment des paiements. Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
+- **Phase 9** : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` et `STRIPE_PRO_PRODUCT_ID` (serveur uniquement). Sans elles, le site annonce que l'abonnement n'est pas ouvert ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.10). Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
 - Ne jamais préfixer une clé secrète par `NEXT_PUBLIC_` et ne jamais committer `.env.local`.
 
 ---
@@ -244,6 +245,8 @@ cyberbrief-ai/
 | `/fr/tableau-de-bord/historique`, `/en/dashboard/history`          | GET     | Historique de lecture : `?page=` (session requise, noindex)                                                                                                            |
 | `/fr/tableau-de-bord/ma-veille`, `/en/dashboard/my-feed`           | GET     | Articles des catégories suivies : `?page=` (session requise, noindex)                                                                                                  |
 | `/fr/tableau-de-bord/reglages`, `/en/dashboard/settings`           | GET     | Profil, langue, catégories suivies, suppression du compte (session requise, noindex)                                                                                   |
+| `/fr/tarifs`, `/en/pricing`                                        | GET     | Offres Gratuit et Pro ; prix lus dans Stripe                                                                                                                           |
+| `/api/v1/stripe/webhook`                                           | POST    | Messages signés de Stripe                                                                                                                                              |
 | `/fr/tableau-de-bord/alertes`, `/en/dashboard/alerts`              | GET     | Alertes du lecteur (session requise, noindex)                                                                                                                          |
 | `/fr/tableau-de-bord/notifications`, `/en/dashboard/notifications` | GET     | Articles repérés par les alertes : `?page=` (session requise, noindex)                                                                                                 |
 | `/fr/auth/callback`, `/en/auth/callback`                           | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
@@ -303,7 +306,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Migrations** : `20261224170000_phase8_personal_data_privacy.sql` et `20261224180000_phase8_alerts.sql` ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.9).
 - **Alertes** : par catégorie, mot-clé et criticité minimale ; 3 pour un compte gratuit, 20 pour Pro, Business et Admin (`ALERT_LIMITS` et la fonction `enforce_alert_limit` doivent rester égales).
 - **Notifications** : créées à la publication d'un article, une seule fois par article. Une cloche dans l'en-tête indique le nombre de non lues.
-- **Vérification** : `npm run verify:account` (41 contrôles, mocks uniquement).
+- **Vérification** : `npm run verify:account` (42 contrôles, mocks uniquement).
 
 ---
 
@@ -410,7 +413,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | 6     | Automatisation n8n                  | **Livrée — en attente de validation** |
 | 7     | Administration                      | **Livrée — en attente de validation** |
 | 8     | Comptes utilisateurs                | **Livrée** — en attente de validation |
-| 9     | Abonnements et paiements (Stripe)   | Planifiée                             |
+| 9     | Abonnements et paiements (Stripe)   | **En cours** (tranche 1 livrée)       |
 | 10    | PWA                                 | Planifiée                             |
 | 11    | Sécurité et tests                   | Planifiée                             |
 | 12    | Déploiement                         | Planifiée                             |

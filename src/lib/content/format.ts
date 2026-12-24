@@ -45,3 +45,15 @@ export function formatContentDateTime(value: string, locale: Locale): string {
 export function contentLanguageLabel(code: string, labels: Record<string, string>): string {
   return labels[code] ?? code.toUpperCase();
 }
+
+/** Prix Stripe, exprimé dans la plus petite unité de la devise ; décimales omises si nulles. */
+export function formatPrice(amount: number, currency: string, locale: Locale): string {
+  const options = { style: "currency", currency: currency.toUpperCase() } as const;
+  const tag = locale === "fr" ? "fr-FR" : "en-US";
+  const digits = new Intl.NumberFormat(tag, options).resolvedOptions().maximumFractionDigits ?? 2;
+
+  return new Intl.NumberFormat(tag, {
+    ...options,
+    ...(amount % 10 ** digits === 0 ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
+  }).format(amount / 10 ** digits);
+}

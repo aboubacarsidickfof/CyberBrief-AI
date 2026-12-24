@@ -13,7 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { authPath, withNextParam } from "@/lib/auth/paths";
 import { fillTemplate, formatContentDate } from "@/lib/content/format";
-import { articlePath, categoryPath, newsPath } from "@/lib/content/paths";
+import { articlePath, categoryPath, newsPath, pricingPath } from "@/lib/content/paths";
 import { localizedPath, type Locale } from "@/lib/i18n/config";
 import { getDictionary, type Dictionary } from "@/lib/i18n/dictionaries";
 import { publicPageMetadata } from "@/lib/seo";
@@ -419,6 +419,12 @@ function ArticleDetail({
           <p className="text-muted mt-2 text-sm leading-relaxed">
             {dict.article.deepAnalysisLockedText}
           </p>
+          <Link
+            href={pricingPath(locale)}
+            className={buttonVariants({ size: "sm", className: "mt-4" })}
+          >
+            {dict.article.deepAnalysisLockedLink}
+          </Link>
         </section>
       ) : null}
 

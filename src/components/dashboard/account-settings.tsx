@@ -9,16 +9,23 @@ import {
   DeleteAccountForm,
   ProfileForm,
 } from "@/components/dashboard/settings-forms";
+import { SubscriptionPanel } from "@/components/billing/subscription-panel";
 import { requireUser } from "@/lib/auth/dal";
 import { accountPath, authPath } from "@/lib/auth/paths";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/types";
+import type { SearchParamsRecord } from "@/lib/validation/content";
 import { getFollowedCategoryIds } from "@/server/queries/account";
 import { getCategoryList } from "@/server/queries/categories";
 
-type AccountSettingsProps = { locale: Locale; dict: Dictionary };
+type AccountSettingsProps = {
+  locale: Locale;
+  dict: Dictionary;
+  searchParams: Promise<SearchParamsRecord>;
+};
 
-export async function AccountSettings({ locale, dict }: AccountSettingsProps) {
+export async function AccountSettings({ locale, dict, searchParams }: AccountSettingsProps) {
+  const { abonnement } = await searchParams;
   const user = await requireUser(locale, accountPath(locale, "settings"));
   const [categories, followed] = await Promise.all([
     getCategoryList(locale),
@@ -29,6 +36,15 @@ export async function AccountSettings({ locale, dict }: AccountSettingsProps) {
 
   return (
     <div className="space-y-5">
+      <Section id="subscription" title={copy.subscription.title}>
+        <SubscriptionPanel
+          locale={locale}
+          dict={dict}
+          user={user}
+          returning={abonnement === "merci"}
+        />
+      </Section>
+
       <Section id="profile" title={copy.profileTitle}>
         <ProfileForm displayName={user.displayName} locale={user.locale ?? locale} copy={copy} />
       </Section>

@@ -71,11 +71,19 @@ export type DeletionRepository = {
     email: string,
     password: string,
   ) => Promise<"ok" | "invalid" | "rate_limited" | "error">;
+  /** Annule l'abonnement payant ; faux si un débit reste possible. */
+  cancelBilling: (userId: string) => Promise<boolean>;
   deleteUser: (userId: string) => Promise<boolean>;
 };
 
 export type DeletionResult =
-  "ok" | "admin" | "validator" | "invalid_password" | "rate_limited" | "unavailable";
+  | "ok"
+  | "admin"
+  | "validator"
+  | "invalid_password"
+  | "rate_limited"
+  | "billing_unavailable"
+  | "unavailable";
 
 /**
  * Suppression définitive. Un administrateur ne peut pas supprimer son compte :
@@ -107,6 +115,10 @@ export async function deleteAccount(
     case "error":
       return "unavailable";
     case "ok":
+      if (!(await repository.cancelBilling(user.id))) {
+        return "billing_unavailable";
+      }
+
       return (await repository.deleteUser(user.id)) ? "ok" : "unavailable";
   }
 }

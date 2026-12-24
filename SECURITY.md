@@ -153,14 +153,16 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 - **Suppression du compte (livrée)** : rôle relu en base, mot de passe revérifié, puis effacement en cascade par `service_role`. Refusée à un administrateur et à un validateur. `admin_logs` garde l'identifiant technique, sans nom ni e-mail.
 - **Alertes et notifications (livrées)** : écrites avec la session du lecteur. La base borne le nombre et la taille des alertes, car un client peut l'appeler directement. `notify_article_alerts` et `article_alert_runs` sont réservées à `service_role`. La migration `20261224180000` retire aux administrateurs la lecture des notifications des autres.
 - **Limite** : une session ouverte sur un autre appareil peut rester affichée jusqu'à l'expiration de son jeton (une heure par défaut), sans aucune donnée derrière.
-- **À traiter en Phase 9** : annuler l'abonnement Stripe avant de supprimer un compte payant ; effacer aussi l'adresse dans `newsletter_subscribers`, qui serait conservée (rien n'y écrit aujourd'hui).
+- **À traiter avec la newsletter (Phase 9)** : effacer aussi l'adresse dans `newsletter_subscribers`, qui serait conservée (rien n'y écrit aujourd'hui).
 - Exploitation des politiques RLS déjà en place (`auth.uid() = user_id`) sur favoris, historique, préférences, alertes, notifications.
 - Validation Zod de toutes les entrées ; limitation de débit sur inscription, connexion, réinitialisation, newsletter.
 
 ### Phase 9 — Paiements
 
-- Stripe Checkout / Customer Portal : aucune donnée de carte ne transite par nos serveurs.
-- Webhook Stripe à signature vérifiée ; seule source de vérité pour `subscriptions` (écriture `service_role`, clients en lecture seule).
+- **Paiement (livré)** : pages hébergées par Stripe, aucune donnée de carte ne transite par nos serveurs. Le navigateur ne choisit que la périodicité ; le prix vient de Stripe.
+- **Webhook (livré)** : signature et horodatage vérifiés sur le corps brut, borné à 512 Kio. Le message indique seulement quel client relire : l'état vient de l'API Stripe, et une lecture plus ancienne que la dernière enregistrée est ignorée.
+- **Rôle (livré)** : `apply_subscription`, réservée à `service_role`, écrit l'abonnement et le rôle ensemble. Elle ne donne `pro` qu'à un compte `free` et ne retire que le `pro` qu'elle a donné (`user_roles.from_subscription`).
+- **Suppression d'un compte (livrée)** : paiements en attente fermés et abonnements annulés d'abord ; au moindre échec, rien n'est effacé. La fiche client (e-mail) et les factures restent chez Stripe : à mentionner dans la politique de confidentialité.
 - Restrictions Premium vérifiées **côté serveur** (RLS + gardes de fonctionnalité), pas seulement masquées dans l'interface.
 
 ### Phase 10 — PWA

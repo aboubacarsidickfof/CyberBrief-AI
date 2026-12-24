@@ -329,6 +329,7 @@ async function tryDeletion(options: Partial<DeletionRepository> = {}) {
     getRole: options.getRole ?? traced("role", "free" as const),
     hasValidations: options.hasValidations ?? traced("validations", false),
     checkPassword: options.checkPassword ?? traced("password", "ok" as const),
+    cancelBilling: options.cancelBilling ?? traced("billing", true),
     deleteUser: options.deleteUser ?? traced("delete", true),
   };
   const result = await deleteAccount(
@@ -344,7 +345,14 @@ async function tryDeletion(options: Partial<DeletionRepository> = {}) {
   const { result, calls } = await tryDeletion();
   check(
     "suppression : mot de passe vérifié juste avant l'effacement",
-    result === "ok" && calls.join() === "role,validations,password,delete",
+    result === "ok" && calls.join() === "role,validations,password,billing,delete",
+  );
+}
+{
+  const { result, deleted } = await tryDeletion({ cancelBilling: async () => false });
+  check(
+    "suppression : refusée tant que l'abonnement n'est pas annulé",
+    result === "billing_unavailable" && !deleted,
   );
 }
 {

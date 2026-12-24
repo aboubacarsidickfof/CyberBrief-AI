@@ -27,6 +27,7 @@
     "signup": "Créer un compte",
     "dashboard": "Tableau de bord",
     "logout": "Se déconnecter",
+    "pricing": "Tarifs",
     "vulnerabilities": "Vulnérabilités",
     "notifications": "Notifications",
     "unreadNotifications": "Notifications non lues : {count}"
@@ -326,7 +327,7 @@
     "sessionText": "Vous êtes connecté avec une session sécurisée Supabase. La déconnexion invalide cette session.",
     "logout": "Se déconnecter",
     "comingTitle": "Prochainement",
-    "comingItems": ["Alertes et résumés par e-mail", "Abonnement Pro ou Business"],
+    "comingItems": ["Alertes et résumés par e-mail"],
     "homeLink": "Retour à l'accueil",
     "navLabel": "Espace personnel",
     "browseNews": "Parcourir les actualités",
@@ -384,11 +385,25 @@
       "categoriesTitle": "Catégories suivies",
       "categoriesText": "Leurs derniers articles sont réunis dans « Ma veille ».",
       "categoriesUnavailable": "Les catégories n'ont pas pu être chargées. Réessayez dans quelques instants.",
+      "subscription": {
+        "title": "Abonnement",
+        "free": "Vous utilisez l'offre gratuite.",
+        "granted": "Votre rôle {role} donne accès à tout le contenu Pro. Vous n'avez rien à payer.",
+        "renews": "Vous êtes abonné à Pro. Prochain renouvellement le {date}.",
+        "ends": "Votre abonnement Pro est annulé. Vous gardez l'accès jusqu'au {date}.",
+        "pastDue": "Votre dernier paiement a été refusé. Vous gardez l'accès pendant que Stripe réessaie : vérifiez votre moyen de paiement.",
+        "suspended": "Votre abonnement est suspendu et l'accès Pro est fermé. Ouvrez votre espace Stripe pour régulariser le paiement.",
+        "activated": "Merci ! Votre accès Pro est ouvert.",
+        "activating": "Merci ! Stripe confirme votre paiement, l'accès Pro s'ouvre en général en quelques secondes.",
+        "seePlans": "Voir les tarifs",
+        "manage": "Gérer mon abonnement",
+        "loadError": "Votre abonnement n'a pas pu être chargé. Réessayez dans quelques instants."
+      },
       "passwordTitle": "Mot de passe",
       "passwordText": "Pour le changer, demandez un lien de réinitialisation par e-mail.",
       "passwordLink": "Demander un lien",
       "deleteTitle": "Supprimer mon compte",
-      "deleteText": "Votre profil, vos favoris, votre historique, vos préférences et votre abonnement seront effacés immédiatement et définitivement.",
+      "deleteText": "Votre profil, vos favoris, votre historique, vos préférences et vos alertes seront effacés immédiatement et définitivement. Un abonnement payant est annulé aussitôt, sans remboursement du temps restant.",
       "delete": "Supprimer mon compte",
       "deleting": "Suppression…",
       "deleteConfirmTitle": "Supprimer définitivement votre compte ?",
@@ -402,6 +417,7 @@
         "display_name_invalid": "Le nom affiché doit contenir entre 2 et 80 caractères.",
         "admin": "Un administrateur ne peut pas supprimer son compte ici. Un autre administrateur doit d'abord changer son rôle.",
         "validator": "Ce compte a validé des contenus publiés, dont la trace doit être conservée. Il ne peut pas être supprimé ici : contactez l'équipe.",
+        "billing_unavailable": "Votre abonnement n'a pas pu être annulé auprès de Stripe. Rien n'a été effacé : réessayez dans quelques instants.",
         "invalid_password": "Mot de passe incorrect.",
         "rate_limited": "Trop de tentatives. Patientez quelques minutes avant de réessayer.",
         "unavailable": "L'opération n'a pas abouti. Réessayez dans quelques instants."
@@ -465,6 +481,37 @@
     "languageTitle": "Langue",
     "languageNote": "Interface disponible en français et en anglais.",
     "baseline": "Cyber Intelligence. Simplified."
+  },
+  "pricing": {
+    "metadataTitle": "Tarifs",
+    "eyebrow": "Tarifs",
+    "title": "Une offre gratuite, une offre Pro",
+    "description": "L'essentiel de la veille reste gratuit. Pro ouvre les articles Premium et les analyses approfondies.",
+    "freeFeatures": [
+      "Articles publiés non Premium, avec résumé et analyse technique",
+      "Favoris, historique et veille par catégorie",
+      "{limit} alertes sur le site"
+    ],
+    "proFeatures": [
+      "Tout ce que contient l'offre gratuite",
+      "Articles Premium",
+      "Analyses approfondies",
+      "{limit} alertes sur le site"
+    ],
+    "currentPlan": "Votre offre actuelle.",
+    "included": "Inclus dans votre offre.",
+    "alreadyPro": "Votre compte a déjà accès à tout le contenu Pro.",
+    "manageLink": "Voir mon abonnement",
+    "closed": "L'abonnement n'est pas encore ouvert.",
+    "error": "Les tarifs n'ont pas pu être chargés. Réessayez dans quelques instants.",
+    "per": { "month": "par mois", "year": "par an" },
+    "subscribe": { "month": "S'abonner au mois", "year": "S'abonner à l'année" },
+    "terms": "Paiement sur la page sécurisée de Stripe. L'abonnement se renouvelle automatiquement et s'annule à tout moment : l'accès reste ouvert jusqu'à la fin de la période payée.",
+    "form": {
+      "pending": "Ouverture de Stripe…",
+      "included": "Votre compte a déjà accès à tout le contenu Pro : vous n'avez rien à payer.",
+      "unavailable": "Stripe n'a pas pu être ouvert. Aucun paiement n'a été effectué : réessayez dans quelques instants."
+    }
   },
   "news": {
     "metadataTitle": "Actualités",
@@ -647,8 +694,9 @@
     "audiencesTitle": "Publics concernés",
     "recommendationsTitle": "Recommandations défensives",
     "deepAnalysisTitle": "Analyse approfondie",
-    "deepAnalysisLockedTitle": "Analyse approfondie réservée aux offres Pro et Business",
-    "deepAnalysisLockedText": "Le résumé et l'analyse technique restent accessibles. L'analyse approfondie sera débloquée avec les offres Pro et Business, disponibles prochainement.",
+    "deepAnalysisLockedTitle": "Analyse approfondie réservée à l'offre Pro",
+    "deepAnalysisLockedText": "Le résumé et l'analyse technique restent accessibles. L'analyse approfondie fait partie de l'offre Pro.",
+    "deepAnalysisLockedLink": "Voir les tarifs",
     "glossaryTitle": "Glossaire",
     "referencesTitle": "Références",
     "relatedTitle": "À lire également",

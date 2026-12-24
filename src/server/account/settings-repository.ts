@@ -6,6 +6,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { getSupabasePublicConfig } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ProfilePatch } from "@/lib/validation/account";
+import { cancelBeforeDeletion } from "@/server/billing/billing";
+import { createBillingStore } from "@/server/billing/store";
+import { createBillingGateway, getStripe } from "@/server/billing/stripe";
 
 import type { AccountRepository, DeletionRepository } from "./settings";
 
@@ -142,6 +145,18 @@ export function createDeletionRepository(): DeletionRepository | null {
 
       console.error("[account] password check failed", { code: error.code });
       return "error";
+    },
+
+    async cancelBilling(userId) {
+      const store = createBillingStore();
+      const stripe = getStripe();
+
+      return store
+        ? cancelBeforeDeletion(userId, {
+            store,
+            gateway: stripe ? createBillingGateway(stripe) : null,
+          })
+        : false;
     },
 
     async deleteUser(userId) {

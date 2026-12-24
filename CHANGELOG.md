@@ -14,6 +14,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Ajouté
 
+- **Phase 9, tranche 1 : abonnements Pro par Stripe** : page des tarifs, paiement et espace client hébergés par Stripe, accès ouvert ou retiré par les messages signés, abonnement annulé avant la suppression d'un compte. Migration `20261224190000` à appliquer **avant** le déploiement (`DEPLOYMENT.md` § 4.10). `verify:billing` **42/42**, `verify:account` **42/42** (mocks uniquement) ; migration et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur, avec un Stripe simulé. **Jamais essayé avec un vrai compte Stripe.**
 - **Phase 8, tranche 3 : alertes sur le site** : alertes, notifications et cloche dans l'en-tête. Migration `20261224180000` à appliquer **avant** le déploiement (`DEPLOYMENT.md` § 4.9). `verify:account` **41/41**, `verify:admin` **75/75** (mocks uniquement) ; migration, 18 cas de correspondance et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur.
 - `verify:db` : 3 contrôles ajoutés (263). **Pas encore exécuté** sur le Supabase hébergé.
 - **Phase 8, tranche 2 : préférences et compte** : réglages, catégories suivies, « Ma veille » et suppression du compte. `npm run verify:account` : **31/31** (mocks uniquement) ; migration et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur, avec un service d'authentification simulé.

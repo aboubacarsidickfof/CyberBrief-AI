@@ -27,6 +27,7 @@
     "signup": "Create account",
     "dashboard": "Dashboard",
     "logout": "Sign out",
+    "pricing": "Pricing",
     "vulnerabilities": "Vulnerabilities",
     "notifications": "Notifications",
     "unreadNotifications": "Unread notifications: {count}"
@@ -326,7 +327,7 @@
     "sessionText": "You are signed in with a secure Supabase session. Signing out revokes this session.",
     "logout": "Sign out",
     "comingTitle": "Coming soon",
-    "comingItems": ["Email alerts and digests", "Pro or Business subscription"],
+    "comingItems": ["Email alerts and digests"],
     "homeLink": "Back to home",
     "navLabel": "Personal area",
     "browseNews": "Browse the news",
@@ -384,11 +385,25 @@
       "categoriesTitle": "Followed categories",
       "categoriesText": "Their latest articles are gathered in “My feed”.",
       "categoriesUnavailable": "Categories could not be loaded. Please try again in a moment.",
+      "subscription": {
+        "title": "Subscription",
+        "free": "You are on the free plan.",
+        "granted": "Your {role} role gives access to all Pro content. You have nothing to pay.",
+        "renews": "You are subscribed to Pro. Next renewal on {date}.",
+        "ends": "Your Pro subscription is cancelled. You keep access until {date}.",
+        "pastDue": "Your last payment was declined. You keep access while Stripe retries: please check your payment method.",
+        "suspended": "Your subscription is suspended and Pro access is closed. Open your Stripe portal to settle the payment.",
+        "activated": "Thank you! Your Pro access is open.",
+        "activating": "Thank you! Stripe is confirming your payment; Pro access usually opens within a few seconds.",
+        "seePlans": "See pricing",
+        "manage": "Manage my subscription",
+        "loadError": "Your subscription could not be loaded. Please try again in a moment."
+      },
       "passwordTitle": "Password",
       "passwordText": "To change it, request a reset link by email.",
       "passwordLink": "Request a link",
       "deleteTitle": "Delete my account",
-      "deleteText": "Your profile, bookmarks, history, preferences and subscription will be erased immediately and permanently.",
+      "deleteText": "Your profile, bookmarks, history, preferences and alerts will be erased immediately and permanently. A paid subscription is cancelled at once, with no refund for the remaining time.",
       "delete": "Delete my account",
       "deleting": "Deleting…",
       "deleteConfirmTitle": "Permanently delete your account?",
@@ -402,6 +417,7 @@
         "display_name_invalid": "The display name must be between 2 and 80 characters.",
         "admin": "An administrator cannot delete their account here. Another administrator must change their role first.",
         "validator": "This account validated published content, and that record must be kept. It cannot be deleted here: please contact the team.",
+        "billing_unavailable": "Your subscription could not be cancelled with Stripe. Nothing was erased: please try again in a moment.",
         "invalid_password": "Incorrect password.",
         "rate_limited": "Too many attempts. Wait a few minutes before trying again.",
         "unavailable": "The operation did not complete. Please try again in a moment."
@@ -465,6 +481,37 @@
     "languageTitle": "Language",
     "languageNote": "Interface available in French and English.",
     "baseline": "Cyber Intelligence. Simplified."
+  },
+  "pricing": {
+    "metadataTitle": "Pricing",
+    "eyebrow": "Pricing",
+    "title": "One free plan, one Pro plan",
+    "description": "The essentials stay free. Pro opens Premium articles and deep analyses.",
+    "freeFeatures": [
+      "Published non-Premium articles, with summary and technical analysis",
+      "Bookmarks, history and category feed",
+      "{limit} on-site alerts"
+    ],
+    "proFeatures": [
+      "Everything in the free plan",
+      "Premium articles",
+      "Deep analyses",
+      "{limit} on-site alerts"
+    ],
+    "currentPlan": "Your current plan.",
+    "included": "Included in your plan.",
+    "alreadyPro": "Your account already has access to all Pro content.",
+    "manageLink": "See my subscription",
+    "closed": "Subscriptions are not open yet.",
+    "error": "Pricing could not be loaded. Please try again in a moment.",
+    "per": { "month": "per month", "year": "per year" },
+    "subscribe": { "month": "Subscribe monthly", "year": "Subscribe yearly" },
+    "terms": "Payment happens on Stripe's secure page. The subscription renews automatically and can be cancelled at any time: access stays open until the end of the paid period.",
+    "form": {
+      "pending": "Opening Stripe…",
+      "included": "Your account already has access to all Pro content: you have nothing to pay.",
+      "unavailable": "Stripe could not be opened. No payment was made: please try again in a moment."
+    }
   },
   "news": {
     "metadataTitle": "News",
@@ -647,8 +694,9 @@
     "audiencesTitle": "Affected audiences",
     "recommendationsTitle": "Defensive recommendations",
     "deepAnalysisTitle": "Deep analysis",
-    "deepAnalysisLockedTitle": "Deep analysis is reserved for Pro and Business plans",
-    "deepAnalysisLockedText": "The summary and technical analysis remain available. Deep analysis will unlock with the Pro and Business plans, coming soon.",
+    "deepAnalysisLockedTitle": "Deep analysis is part of the Pro plan",
+    "deepAnalysisLockedText": "The summary and technical analysis remain available. Deep analysis comes with the Pro plan.",
+    "deepAnalysisLockedLink": "See pricing",
     "glossaryTitle": "Glossary",
     "referencesTitle": "References",
     "relatedTitle": "Related reading",
