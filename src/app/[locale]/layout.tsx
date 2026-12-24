@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { HeaderAuth, type HeaderAuthLabels } from "@/components/auth/header-auth";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader, type NavItem } from "@/components/layout/site-header";
+import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import { categoriesPath, newsPath, searchPath, vulnerabilitiesPath } from "@/lib/content/paths";
 import { isLocale, localeOpenGraph, locales, localizedPath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -154,6 +155,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
         <div className="flex flex-1 flex-col">{children}</div>
 
         <SiteFooter locale={locale} dict={dict} />
+        <ServiceWorkerRegistration />
       </body>
     </html>
   );

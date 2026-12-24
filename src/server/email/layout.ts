@@ -1,3 +1,4 @@
+import { escapeHtml } from "@/lib/html";
 import type { Locale } from "@/lib/i18n/config";
 
 /** Mise en page commune des e-mails, en HTML et en texte. */
@@ -26,17 +27,6 @@ export type EmailContent = {
 
 const MAX_SUBJECT_LENGTH = 200;
 const SEPARATOR = "padding-top:16px;border-top:1px solid #e5e7eb";
-const ENTITIES: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ENTITIES[character] ?? character);
-}
 
 export function singleLine(value: string): string {
   return value.replace(/\s+/g, " ").trim();

@@ -45,7 +45,7 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 | Classes CSS                      | clsx, tailwind-merge                                | 2.1.1 / 3.7.3     |
 | Runtime                          | Node.js ≥ 20.9 (testé avec Node 26.15.0)            | —                 |
 
-Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7), `serwist` (Phase 10), `vitest` (Phase 11). `tsx` (dev) exécute les vérifications IA et automatisation (`npm run verify:ai`, `npm run verify:automation`).
+Dépendances prévues pour les phases suivantes (non installées tant qu'elles ne sont pas utilisées) : `recharts` (Phase 7), `vitest` (Phase 11). `tsx` (dev) exécute les vérifications IA et automatisation (`npm run verify:ai`, `npm run verify:automation`).
 
 ---
 
@@ -112,9 +112,10 @@ npm run verify:db
 | `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base                  |
 | `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture       |
 | `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (75 contrôles) : aucun réseau ni écriture             |
-| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (42 contrôles) : aucun réseau ni écriture    |
+| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (50 contrôles) : aucun réseau ni écriture    |
 | `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                         |
 | `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte et newsletter : contenu, inscription, reprises, désinscription et workflow n8n (39 contrôles) : aucun réseau ni écriture |
+| `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                  |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -251,6 +252,7 @@ cyberbrief-ai/
 | `/api/v1/stripe/webhook`                                           | POST      | Messages signés de Stripe                                                                                                                                              |
 | `/fr/desinscription`, `/en/unsubscribe`                            | GET       | Désinscription des e-mails, sans connexion                                                                                                                             |
 | `/fr/confirmer-newsletter`, `/en/confirm-newsletter`               | GET       | Confirmation de l'inscription à la newsletter                                                                                                                          |
+| `/manifest.webmanifest`, `/sw.js`                                  | GET       | Site installable et page de secours hors connexion                                                                                                                     |
 | `/api/v1/email/unsubscribe`                                        | GET, POST | Désinscription en un clic depuis les messageries                                                                                                                       |
 | `/api/v1/automation/alert-emails`                                  | POST      | Envoi des e-mails d'alerte dus et de la newsletter (webhook n8n signé HMAC)                                                                                            |
 | `/fr/tableau-de-bord/alertes`, `/en/dashboard/alerts`              | GET       | Alertes du lecteur (session requise, noindex)                                                                                                                          |
@@ -409,20 +411,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                 |
-| ----- | ----------------------------------- | -------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                           |
-| 2     | Identité visuelle et interface      | **Terminée**                           |
-| 3     | Base de données et authentification | **Terminée**                           |
-| 4     | Système d'actualités                | **Livrée — en attente de validation**  |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation**  |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation**  |
-| 7     | Administration                      | **Livrée — en attente de validation**  |
-| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation  |
-| 9     | Abonnements et paiements (Stripe)   | **En cours** (tranches 1 et 2 livrées) |
-| 10    | PWA                                 | Planifiée                              |
-| 11    | Sécurité et tests                   | Planifiée                              |
-| 12    | Déploiement                         | Planifiée                              |
+| Phase | Contenu                             | Statut                                |
+| ----- | ----------------------------------- | ------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                          |
+| 2     | Identité visuelle et interface      | **Terminée**                          |
+| 3     | Base de données et authentification | **Terminée**                          |
+| 4     | Système d'actualités                | **Livrée — en attente de validation** |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation** |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation** |
+| 7     | Administration                      | **Livrée — en attente de validation** |
+| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation |
+| 9     | Abonnements et paiements (Stripe)   | **Livrée**                            |
+| 10    | PWA                                 | **En cours** (tranche 1 livrée)       |
+| 11    | Sécurité et tests                   | Planifiée                             |
+| 12    | Déploiement                         | Planifiée                             |
 
 ---
 

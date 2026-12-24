@@ -180,7 +180,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 
 ### Phase 10 — PWA
 
-- Service worker limité aux ressources de l'application ; jamais de mise en cache de réponses personnalisées ou authentifiées.
+- **Service worker (livré)** : il n'utilise aucun cache et n'agit que si une page ne peut pas être jointe. Aucun article, compte ou contenu Premium ne reste donc sur l'appareil. La CSP de la Phase 11 devra autoriser `worker-src 'self'` et `manifest-src 'self'`.
 - HTTPS obligatoire en production (`Secure` sur les cookies de session).
 
 ### Phase 11 — Sécurité et tests

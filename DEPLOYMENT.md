@@ -266,6 +266,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
    - `GET /api/v1/health` → `200` avec `status: "ok"` et la version attendue ;
    - en-têtes de sécurité présents (dont HSTS) ;
    - cookie de session `Secure` + `HttpOnly` après connexion, parcours d'inscription et de réinitialisation fonctionnels ;
+   - installation du site depuis un iPhone et un téléphone Android, puis page de secours en mode avion ;
    - aucune erreur dans les journaux Vercel.
 
 ### Vérifications avant mise en production
@@ -338,7 +339,8 @@ npm run verify:automation           # automatisation n8n avec mocks (103 contrô
 npm run verify:admin                # administration avec mocks (75 contrôles)
 npm run verify:account              # espace personnel avec mocks (42 contrôles)
 npm run verify:billing              # abonnements avec mocks (42 contrôles)
-npm run verify:emails               # e-mails d'alerte avec mocks (27 contrôles)
+npm run verify:emails               # e-mails et newsletter avec mocks (39 contrôles)
+npm run verify:pwa                  # site installable (20 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

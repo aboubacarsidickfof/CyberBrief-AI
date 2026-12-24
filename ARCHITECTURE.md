@@ -11,7 +11,7 @@ Ce document décrit l'architecture cible et ce qui est réellement implémenté.
 ```text
                        ┌──────────────────────────────────────────────────┐
   Navigateur ─────────▶│  Next.js 16.5 — App Router                       │
-  (PWA en Phase 10)    │  • Pages /[locale]/... (Server Components)       │
+  (installable)        │  • Pages /[locale]/... (Server Components)       │
                        │  • Server Actions (authentification, mutations)  │
                        │  • Route Handlers /api/v1/* (JSON versionné)     │
                        │  • src/proxy.ts (i18n, session Supabase, garde)  │

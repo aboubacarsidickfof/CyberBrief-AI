@@ -419,6 +419,18 @@
         "invalid_password": "Incorrect password.",
         "rate_limited": "Too many attempts. Wait a few minutes before trying again.",
         "unavailable": "The operation did not complete. Please try again in a moment."
+      },
+      "install": {
+        "title": "Install the app",
+        "text": "CyberBrief AI then opens like an app, with its own icon. You still need a connection to read articles.",
+        "button": "Install",
+        "steps": {
+          "ios": "Tap “Share”, then “Add to Home Screen”.",
+          "android": "Open the browser menu, then “Install app” or “Add to Home screen”.",
+          "macSafari": "In Safari's “File” menu, choose “Add to Dock”.",
+          "desktop": "Click the install icon in the address bar, or look for “Install” in the browser menu.",
+          "other": "This browser does not always offer it. Open the site in Chrome, Edge or Safari to install it."
+        }
       }
     },
     "alerts": {
@@ -1208,5 +1220,10 @@
         "unavailable": "The change could not be confirmed. Reload the page before trying again."
       }
     }
+  },
+  "offline": {
+    "title": "No connection",
+    "text": "The site could not be reached. Check your internet connection, then try again.",
+    "retry": "Try again"
   }
 }
