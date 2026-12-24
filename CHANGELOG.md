@@ -12,6 +12,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Ajouté
 
+- **Phase 8, tranche 1 : favoris et historique de lecture**, avec leurs pages et un nouveau tableau de bord. Aucune migration. `npm run verify:account` : **16/16** (mocks uniquement) ; parcours vérifié dans un navigateur sur une base PostgreSQL locale jetable, pas sur le Supabase hébergé.
 - **Phase 7, tranche 3** : utilisateurs et rôles, catégories, traductions anglaises préparées par l'IA et publiées par un administrateur. Deux migrations à appliquer dans l'ordre (`DEPLOYMENT.md` § 4.8).
 - Contrôles après la tranche 3 : `verify:admin` **71/71**, `verify:ai` **151/151**, `verify:automation` **103/103** (mocks uniquement). Migrations et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur, avec un fournisseur d'IA simulé.
 - `verify:db` : 10 contrôles ajoutés (260). **Pas encore exécuté** sur le Supabase hébergé.

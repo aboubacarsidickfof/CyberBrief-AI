@@ -9,7 +9,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { ArticleCard as ArticleCardData } from "@/server/queries/news";
 import type { CriticalityLevel } from "@/types/database";
 
-const criticalityClasses: Record<CriticalityLevel, string> = {
+export const criticalityClasses: Record<CriticalityLevel, string> = {
   low: "border-sky-400/30 bg-sky-400/10 text-sky-200",
   medium: "border-amber-400/30 bg-amber-400/10 text-amber-200",
   high: "border-orange-400/30 bg-orange-400/10 text-orange-200",

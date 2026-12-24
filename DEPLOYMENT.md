@@ -271,10 +271,11 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 
 ```bash
 npm run check                       # lint + typecheck + build
-npm run verify:db                   # matrice base + RLS (250 contrôles) sur la base cible de dev/staging
-npm run verify:ai                   # couche IA avec mocks (134 contrôles)
+npm run verify:db                   # matrice base + RLS (260 contrôles) sur la base cible de dev/staging
+npm run verify:ai                   # couche IA avec mocks (151 contrôles)
 npm run verify:automation           # automatisation n8n avec mocks (103 contrôles)
-npm run verify:admin                # administration avec mocks (51 contrôles)
+npm run verify:admin                # administration avec mocks (71 contrôles)
+npm run verify:account              # espace personnel avec mocks (16 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

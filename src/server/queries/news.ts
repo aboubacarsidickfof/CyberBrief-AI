@@ -186,7 +186,8 @@ type ArticleDetailRow = {
 // Sélections et normalisation
 // -----------------------------------------------------------------------------
 
-function cardSelect(innerCategory: boolean): string {
+/** Colonnes d'une carte d'article, aussi imbriquées dans les listes du lecteur. */
+export function cardSelect(innerCategory: boolean): string {
   const categoryJoin = innerCategory ? "article_categories!inner" : "article_categories";
 
   return `
@@ -297,7 +298,7 @@ function normalizeCategories(value: unknown, locale: Locale): ArticleCategory[] 
   return categories;
 }
 
-function toArticleCard(row: ArticleCardRow, locale: Locale): ArticleCard | null {
+export function toArticleCard(row: ArticleCardRow, locale: Locale): ArticleCard | null {
   const id = asString(row.id);
   const slug = asString(row.slug);
   const baseTitle = asString(row.title);

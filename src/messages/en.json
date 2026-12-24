@@ -314,7 +314,7 @@
     "title": "Dashboard",
     "greeting": "Hello",
     "defaultName": "member",
-    "subtitle": "Your account is active. This page is a preview: the full dashboard will be built in Phase 8.",
+    "subtitle": "Find your saved articles and your latest reads.",
     "accountTitle": "Account",
     "emailLabel": "Email address",
     "roleLabel": "Plan",
@@ -324,11 +324,44 @@
     "logout": "Sign out",
     "comingTitle": "Coming soon",
     "comingItems": [
-      "Bookmarks and reading history",
-      "Alerts and preferences",
+      "Preferences and followed categories",
+      "On-site alerts",
       "Pro or Business subscription"
     ],
-    "homeLink": "Back to home"
+    "homeLink": "Back to home",
+    "navLabel": "Personal area",
+    "browseNews": "Browse the news",
+    "remove": "Remove",
+    "unavailableTitle": "List temporarily unavailable",
+    "unavailableText": "Your articles could not be loaded. Please try again in a moment.",
+    "errors": {
+      "signed_out": "Your session has expired. Sign in again, then retry.",
+      "not_found": "This article is no longer available.",
+      "unavailable": "The change was not saved. Please try again in a moment."
+    },
+    "bookmarks": {
+      "title": "Bookmarks",
+      "description": "The articles you saved, most recent first.",
+      "emptyTitle": "No bookmarks",
+      "emptyText": "Use “Save” on an article to find it here.",
+      "viewAll": "View all ({total})",
+      "dateLabel": "Saved on {date}",
+      "removeLabel": "Remove bookmark: {title}"
+    },
+    "history": {
+      "title": "History",
+      "description": "An article is added after about ten seconds of reading.",
+      "emptyTitle": "Nothing read yet",
+      "emptyText": "Articles you read while signed in will appear here.",
+      "viewAll": "View all ({total})",
+      "dateLabel": "Read on {date}",
+      "removeLabel": "Remove from history: {title}",
+      "clear": "Clear history",
+      "clearTitle": "Clear your whole history?",
+      "clearText": "All your reads will be permanently deleted. Your bookmarks are kept.",
+      "clearConfirm": "Clear all",
+      "cancel": "Cancel"
+    }
   },
   "footer": {
     "rights": "All rights reserved.",
@@ -525,7 +558,12 @@
     "loading": "Loading article…",
     "updatedOn": "Updated on",
     "imageCreditPrefix": "Credit",
-    "imageAltPrefix": "Article illustration:"
+    "imageAltPrefix": "Article illustration:",
+    "bookmark": {
+      "add": "Save",
+      "remove": "Remove bookmark",
+      "signIn": "Sign in to save"
+    }
   },
   "admin": {
     "metadataTitle": "Administration",

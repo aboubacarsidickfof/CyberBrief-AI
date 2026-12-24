@@ -19,6 +19,18 @@ export function authPath(locale: Locale, route: AuthRouteKey): string {
   return localizedPath(locale, authRoutes[route][locale]);
 }
 
+/** Pages de l'espace personnel, sous le tableau de bord. */
+export const accountRoutes = {
+  bookmarks: { fr: "/favoris", en: "/bookmarks" },
+  history: { fr: "/historique", en: "/history" },
+} as const;
+
+export type AccountRouteKey = keyof typeof accountRoutes;
+
+export function accountPath(locale: Locale, route: AccountRouteKey): string {
+  return `${authPath(locale, "dashboard")}${accountRoutes[route][locale]}`;
+}
+
 export function authCallbackPath(locale: Locale): string {
   return localizedPath(locale, "/auth/callback");
 }

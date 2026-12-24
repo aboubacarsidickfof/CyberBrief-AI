@@ -4,7 +4,7 @@
 
 Plateforme internationale de veille et d'information en cybersécurité : actualités, vulnérabilités et analyses structurées, vérifiables et validées par un humain.
 
-> **Statut : Phase 6 livrée (automatisation n8n), en attente de validation.** Le centre de contenu FR/EN et l'API publique (Phase 4) reposent sur le schéma Supabase et la RLS ; la couche IA (Phase 5) orchestre des analyses structurées validées et les enregistre en `pending_review`, sans jamais publier automatiquement. Le fournisseur est configurable : OpenAI (clé requise, payant) ou **Ollama local** (gratuit, sans clé, `AI_PROVIDER=ollama`). L'automatisation (Phase 6) expose des webhooks signés HMAC protégés contre le rejeu et la SSRF, une ingestion idempotente (`ingest_items.url_hash`) et un workflow n8n versionné (RSS → signature → ingestion). Les vérifications IA et automatisation sont réalisées avec des mocks (aucun appel réseau ni écriture en base). Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
+> **Statut : Phase 7 livrée (administration), en attente de validation ; Phase 8 en cours (comptes utilisateurs).** Le centre de contenu FR/EN et l'API publique (Phase 4) reposent sur le schéma Supabase et la RLS ; la couche IA (Phase 5) orchestre des analyses structurées validées et les enregistre en `pending_review`, sans jamais publier automatiquement. Le fournisseur est configurable : OpenAI (clé requise, payant) ou **Ollama local** (gratuit, sans clé, `AI_PROVIDER=ollama`). L'automatisation (Phase 6) expose des webhooks signés HMAC protégés contre le rejeu et la SSRF, une ingestion idempotente (`ingest_items.url_hash`) et un workflow n8n versionné (RSS → signature → ingestion). Les vérifications IA et automatisation sont réalisées avec des mocks (aucun appel réseau ni écriture en base). Aucune donnée fictive n'est publiée, aucun paiement n'a été engagé et aucun déploiement en production n'a été effectué à ce stade.
 
 ---
 
@@ -17,6 +17,7 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 - [Structure du projet](#structure-du-projet)
 - [Routes disponibles (Phases 1–6)](#routes-disponibles-phases-16)
 - [Administration (Phase 7)](#administration-phase-7)
+- [Espace personnel (Phase 8)](#espace-personnel-phase-8)
 - [Automatisation n8n (Phase 6)](#automatisation-n8n-phase-6)
 - [Couche IA (Phase 5)](#couche-ia-phase-5)
 - [Centre de contenu et API publique (Phase 4)](#centre-de-contenu-et-api-publique-phase-4)
@@ -111,6 +112,7 @@ npm run verify:db
 | `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base            |
 | `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture |
 | `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (71 contrôles) : aucun réseau ni écriture       |
+| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique et adresses (16 contrôles) : aucun réseau ni écriture                                        |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -238,6 +240,8 @@ cyberbrief-ai/
 | `/fr/mot-de-passe-oublie`, `/en/forgot-password`          | GET     | Demande de réinitialisation (noindex), réponse générique anti-énumération                                                                                              |
 | `/fr/reinitialiser-mot-de-passe`, `/en/reset-password`    | GET     | Formulaire de nouveau mot de passe (noindex) si session de récupération valide, sinon panneau « Lien invalide »                                                        |
 | `/fr/tableau-de-bord`, `/en/dashboard`                    | GET     | Espace personnel protégé (noindex) : salutation, e-mail, rôle, ancienneté, déconnexion. Sans session → 307 vers la connexion                                           |
+| `/fr/tableau-de-bord/favoris`, `/en/dashboard/bookmarks`  | GET     | Favoris du lecteur : `?page=` (session requise, noindex)                                                                                                               |
+| `/fr/tableau-de-bord/historique`, `/en/dashboard/history` | GET     | Historique de lecture : `?page=` (session requise, noindex)                                                                                                            |
 | `/fr/auth/callback`, `/en/auth/callback`                  | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
 | `/fr/admin`, `/en/admin`                                  | GET     | Relecture des articles (admin, noindex) : `?status=`, `?criticality=`, `?q=`, `?page=` ; articles à relire par défaut                                                  |
 | `/{locale}/admin/articles/:id`                            | GET     | Fiche de relecture : corriger, publier, rejeter, dépublier (admin, noindex)                                                                                            |
@@ -280,6 +284,17 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Langue** : les articles sont rédigés en français. Sans traduction publiée, le site anglais les signale comme version originale (français).
 - **Premier administrateur** : voir [DEPLOYMENT.md](DEPLOYMENT.md) § 4.7. `SUPABASE_SECRET_KEY` est requise pour écrire le journal et lire l'analyse approfondie, y compris sur le site public. Deux migrations sont nécessaires : § 4.8.
 - **Vérification** : `npm run verify:admin` (71 contrôles, mocks uniquement).
+
+---
+
+## Espace personnel (Phase 8)
+
+- **Favoris** : « Enregistrer » sur la fiche d'un article. Un visiteur passe par la connexion, puis revient à l'article.
+- **Historique** : un article y entre après 10 secondes d'affichage, onglet visible. Le lecteur peut retirer une ligne ou tout effacer.
+- **Tableau de bord** : 3 derniers favoris et 3 dernières lectures, avec une page complète pour chaque liste.
+- **Visibilité** : un article dépublié, ou Premium pour un compte gratuit, est masqué des listes sans en être supprimé.
+- **À venir** : préférences et compte, puis alertes sur le site.
+- **Vérification** : `npm run verify:account` (16 contrôles, mocks uniquement).
 
 ---
 
@@ -376,20 +391,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                                         |
-| ----- | ----------------------------------- | -------------------------------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                                                   |
-| 2     | Identité visuelle et interface      | **Terminée**                                                   |
-| 3     | Base de données et authentification | **Terminée**                                                   |
-| 4     | Système d'actualités                | **Livrée — en attente de validation**                          |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation**                          |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation**                          |
-| 7     | Administration                      | **En cours** — relecture des articles, sources et suivi livrés |
-| 8     | Comptes utilisateurs                | Planifiée                                                      |
-| 9     | Abonnements et paiements (Stripe)   | Planifiée                                                      |
-| 10    | PWA                                 | Planifiée                                                      |
-| 11    | Sécurité et tests                   | Planifiée                                                      |
-| 12    | Déploiement                         | Planifiée                                                      |
+| Phase | Contenu                             | Statut                                      |
+| ----- | ----------------------------------- | ------------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                                |
+| 2     | Identité visuelle et interface      | **Terminée**                                |
+| 3     | Base de données et authentification | **Terminée**                                |
+| 4     | Système d'actualités                | **Livrée — en attente de validation**       |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation**       |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation**       |
+| 7     | Administration                      | **Livrée — en attente de validation**       |
+| 8     | Comptes utilisateurs                | **En cours** — favoris et historique livrés |
+| 9     | Abonnements et paiements (Stripe)   | Planifiée                                   |
+| 10    | PWA                                 | Planifiée                                   |
+| 11    | Sécurité et tests                   | Planifiée                                   |
+| 12    | Déploiement                         | Planifiée                                   |
 
 ---
 

@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 
-import { ConfirmButton } from "@/components/admin/confirm-button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { FormAlert } from "@/components/auth/form-alert";
 import { FieldError } from "@/components/auth/form-field";
 import { inputClassName, textareaClassName } from "@/components/auth/form-styles";

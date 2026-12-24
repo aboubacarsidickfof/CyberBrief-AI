@@ -121,7 +121,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 - Aucune donnée personnelle utilisateur envoyée à l'IA ; entrée limitée au contenu source et à ses métadonnées éditoriales.
 - Plafond mensuel (`OPENAI_MONTHLY_BUDGET_USD`) vérifié avant appel, `max_output_tokens`, cache par empreinte (aucun appel si analyse identique `completed`), blocage si un article existe déjà pour l'URL source.
 - Journalisation des tokens, du modèle, de la version de prompt et du coût estimé dans `ai_analyses` ; article créé uniquement en `pending_review` (`published_at`, `created_by`, `validated_by`, `validated_at` nuls).
-- Vérification dédiée sans réseau ni écriture : `npm run verify:ai` (`scripts/verify-ai.mts`), **134/134 contrôles** avec clients (OpenAI/Ollama via `fetch` simulé) et dépôt simulés.
+- Vérification dédiée sans réseau ni écriture : `npm run verify:ai` (`scripts/verify-ai.mts`), **151/151 contrôles** avec clients (OpenAI/Ollama via `fetch` simulé) et dépôt simulés.
 
 ### Phase 6 — Automatisation n8n (livrée)
 
@@ -148,6 +148,8 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 
 ### Phase 8 — Comptes utilisateurs
 
+- **Favoris et historique (livrés)** : lus et écrits avec la session du lecteur (RLS), jamais `service_role`. L'identité vient de la session, pas du formulaire, et chaque requête filtre aussi sur `user_id`.
+- **Limite connue** : les politiques de la Phase 3 laissent un administrateur lire les favoris et l'historique des autres par l'API Supabase. Aucun écran ne les affiche ; la fermeture demande une migration.
 - Exploitation des politiques RLS déjà en place (`auth.uid() = user_id`) sur favoris, historique, préférences, alertes, notifications.
 - Validation Zod de toutes les entrées ; limitation de débit sur inscription, connexion, réinitialisation, newsletter.
 

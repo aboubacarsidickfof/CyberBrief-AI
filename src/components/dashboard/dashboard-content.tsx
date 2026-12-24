@@ -4,6 +4,7 @@ import { CalendarDays, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { SignOutForm } from "@/components/auth/sign-out-form";
+import { RecentEntries } from "@/components/dashboard/reading-list";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/dal";
@@ -47,6 +48,11 @@ export async function DashboardContent({ locale, dict }: DashboardContentProps) 
           {copy.subtitle}
         </p>
       </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <RecentEntries locale={locale} dict={dict} list="bookmarks" userId={user.id} />
+        <RecentEntries locale={locale} dict={dict} list="history" userId={user.id} />
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <section

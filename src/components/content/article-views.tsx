@@ -5,10 +5,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { ArticleCard } from "@/components/content/article-card";
+import { BookmarkButton } from "@/components/content/bookmark-button";
+import { ReadingTracker } from "@/components/content/reading-tracker";
 import { StatePanel } from "@/components/content/state-panel";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
+import { authPath, withNextParam } from "@/lib/auth/paths";
 import { fillTemplate, formatContentDate } from "@/lib/content/format";
 import { articlePath, categoryPath, newsPath } from "@/lib/content/paths";
 import { localizedPath, type Locale } from "@/lib/i18n/config";
@@ -21,6 +24,7 @@ import {
   type ArticleCard as ArticleCardData,
   type ArticleDetail as ArticleDetailData,
 } from "@/server/queries/news";
+import { isBookmarked } from "@/server/queries/reading-list";
 import type { UserRole } from "@/types/database";
 
 const DEEP_ANALYSIS_ROLES: readonly UserRole[] = ["pro", "business", "admin"];
@@ -133,6 +137,7 @@ async function ArticleDetailContent({ locale, slug }: { locale: Locale; slug: st
 
   const article = result.article;
   const primaryCategory = article.categories[0] ?? null;
+  const saved = user ? await isBookmarked(user.id, article.id) : false;
   let relatedArticles: ArticleCardData[] = [];
 
   if (primaryCategory) {
@@ -164,6 +169,7 @@ async function ArticleDetailContent({ locale, slug }: { locale: Locale; slug: st
       publishedLabel={publishedLabel}
       updatedLabel={updatedLabel}
       originalLanguageLabel={originalLanguageLabel}
+      reader={user ? { saved } : null}
     />
   );
 }
@@ -176,6 +182,8 @@ type ArticleDetailProps = {
   publishedLabel: string | null;
   updatedLabel: string | null;
   originalLanguageLabel: string;
+  /** `null` pour un visiteur non connecté. */
+  reader: { saved: boolean } | null;
 };
 
 function ArticleDetail({
@@ -186,6 +194,7 @@ function ArticleDetail({
   publishedLabel,
   updatedLabel,
   originalLanguageLabel,
+  reader,
 }: ArticleDetailProps) {
   return (
     <article className="space-y-10">
@@ -278,6 +287,24 @@ function ArticleDetail({
             </a>
           </p>
         ) : null}
+
+        <div className="mt-6">
+          <BookmarkButton
+            articleId={article.id}
+            saved={reader?.saved ?? false}
+            {...(reader
+              ? {}
+              : {
+                  loginHref: withNextParam(
+                    authPath(locale, "login"),
+                    articlePath(locale, article.slug),
+                  ),
+                })}
+            copy={dict.article.bookmark}
+            errors={dict.dashboard.errors}
+          />
+        </div>
+        {reader ? <ReadingTracker articleId={article.id} /> : null}
       </header>
 
       {article.isFallback ? (

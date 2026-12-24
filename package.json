@@ -17,7 +17,8 @@
     "verify:db": "node scripts/verify-database.mjs",
     "verify:ai": "tsx scripts/verify-ai.mts",
     "verify:automation": "tsx scripts/verify-automation.mts",
-    "verify:admin": "tsx scripts/verify-admin.mts"
+    "verify:admin": "tsx scripts/verify-admin.mts",
+    "verify:account": "tsx scripts/verify-account.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

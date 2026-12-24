@@ -314,7 +314,7 @@
     "title": "Tableau de bord",
     "greeting": "Bonjour",
     "defaultName": "membre",
-    "subtitle": "Votre compte est actif. Cette page est un aperçu : le tableau de bord complet sera construit en Phase 8.",
+    "subtitle": "Retrouvez vos articles enregistrés et vos dernières lectures.",
     "accountTitle": "Compte",
     "emailLabel": "Adresse e-mail",
     "roleLabel": "Formule",
@@ -324,11 +324,44 @@
     "logout": "Se déconnecter",
     "comingTitle": "Prochainement",
     "comingItems": [
-      "Favoris et historique de lecture",
-      "Alertes et préférences",
+      "Préférences et catégories suivies",
+      "Alertes sur le site",
       "Abonnement Pro ou Business"
     ],
-    "homeLink": "Retour à l'accueil"
+    "homeLink": "Retour à l'accueil",
+    "navLabel": "Espace personnel",
+    "browseNews": "Parcourir les actualités",
+    "remove": "Retirer",
+    "unavailableTitle": "Liste momentanément indisponible",
+    "unavailableText": "Vos articles n'ont pas pu être chargés. Réessayez dans quelques instants.",
+    "errors": {
+      "signed_out": "Votre session a expiré. Reconnectez-vous, puis réessayez.",
+      "not_found": "Cet article n'est plus disponible.",
+      "unavailable": "La modification n'a pas été enregistrée. Réessayez dans quelques instants."
+    },
+    "bookmarks": {
+      "title": "Favoris",
+      "description": "Les articles que vous avez enregistrés, du plus récent au plus ancien.",
+      "emptyTitle": "Aucun favori",
+      "emptyText": "Utilisez « Enregistrer » sur un article pour le retrouver ici.",
+      "viewAll": "Tout voir ({total})",
+      "dateLabel": "Enregistré le {date}",
+      "removeLabel": "Retirer des favoris : {title}"
+    },
+    "history": {
+      "title": "Historique",
+      "description": "Un article est ajouté après une dizaine de secondes de lecture.",
+      "emptyTitle": "Aucune lecture",
+      "emptyText": "Les articles que vous lisez en étant connecté apparaîtront ici.",
+      "viewAll": "Tout voir ({total})",
+      "dateLabel": "Lu le {date}",
+      "removeLabel": "Retirer de l'historique : {title}",
+      "clear": "Effacer l'historique",
+      "clearTitle": "Effacer tout l'historique ?",
+      "clearText": "Toutes vos lectures seront supprimées définitivement. Vos favoris sont conservés.",
+      "clearConfirm": "Tout effacer",
+      "cancel": "Annuler"
+    }
   },
   "footer": {
     "rights": "Tous droits réservés.",
@@ -525,7 +558,12 @@
     "loading": "Chargement de l'article…",
     "updatedOn": "Mis à jour le",
     "imageCreditPrefix": "Crédit",
-    "imageAltPrefix": "Illustration de l'article :"
+    "imageAltPrefix": "Illustration de l'article :",
+    "bookmark": {
+      "add": "Enregistrer",
+      "remove": "Retirer des favoris",
+      "signIn": "Se connecter pour enregistrer"
+    }
   },
   "admin": {
     "metadataTitle": "Administration",

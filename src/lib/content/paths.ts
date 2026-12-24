@@ -1,4 +1,11 @@
-import { authPath, authRoutes, type AuthRouteKey } from "@/lib/auth/paths";
+import {
+  accountPath,
+  accountRoutes,
+  authPath,
+  authRoutes,
+  type AccountRouteKey,
+  type AuthRouteKey,
+} from "@/lib/auth/paths";
 import { isLocale, localizedPath, type Locale } from "@/lib/i18n/config";
 import { MONITORING_VIEWS, type MonitoringFilters } from "@/lib/validation/admin-monitoring";
 
@@ -133,6 +140,11 @@ export function adminTranslationPath(locale: Locale, articleId: string): string 
   return `${adminArticlePath(locale, articleId)}/translation`;
 }
 
+/** Favoris ou historique du lecteur, avec pagination. */
+export function accountListHref(locale: Locale, route: AccountRouteKey, page: number): string {
+  return appendQuery(accountPath(locale, route), { page: page > 1 ? page : undefined });
+}
+
 export type ArticleListHrefFilters = {
   q?: string;
   category?: string;
@@ -263,6 +275,14 @@ export function switchLocalePath(pathname: string, target: Locale): string {
   if (section === "admin") {
     // Mêmes segments dans les deux langues.
     return `/${[target, ...segments.slice(1)].join("/")}`;
+  }
+
+  if (section === authRoutes.dashboard[rawLocale].slice(1) && tail[0]) {
+    for (const key of Object.keys(accountRoutes) as AccountRouteKey[]) {
+      if (tail[0] === accountRoutes[key][rawLocale].slice(1)) {
+        return accountPath(target, key);
+      }
+    }
   }
 
   for (const key of Object.keys(authRoutes) as AuthRouteKey[]) {
