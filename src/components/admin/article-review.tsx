@@ -3,15 +3,20 @@ import "server-only";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 
 import { ArticleReviewForm } from "@/components/admin/article-review-form";
+import { Panel } from "@/components/admin/panel";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { linkClassName } from "@/components/auth/form-styles";
 import { StatePanel } from "@/components/content/state-panel";
 import { requireAdmin } from "@/lib/auth/dal";
 import { contentLanguageLabel, formatContentDateTime } from "@/lib/content/format";
-import { adminArticlePath, adminPath, articlePath } from "@/lib/content/paths";
+import {
+  adminArticlePath,
+  adminPath,
+  adminTranslationPath,
+  articlePath,
+} from "@/lib/content/paths";
 import { safeHttpsUrl } from "@/lib/content/structure";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/types";
@@ -43,7 +48,8 @@ export async function ArticleReview({ locale, dict, id }: ArticleReviewProps) {
     );
   }
 
-  const { article, categories, selectedCategoryIds, cveIds, unknowns, history } = result.detail;
+  const { article, translation, categories, selectedCategoryIds, cveIds, unknowns, history } =
+    result.detail;
   const copy = dict.admin.review;
   const sourceUrl = safeHttpsUrl(article.source_url);
 
@@ -122,6 +128,19 @@ export async function ArticleReview({ locale, dict, id }: ArticleReviewProps) {
           )}
         </Panel>
 
+        <Panel title={dict.admin.translation.title}>
+          <p className={translation?.isStale ? "text-amber-200" : "text-foreground/90"}>
+            {translation
+              ? translation.isStale
+                ? dict.admin.translation.stale
+                : dict.admin.translation.status[translation.status]
+              : dict.admin.translation.none}
+          </p>
+          <Link href={adminTranslationPath(locale, article.id)} className={linkClassName}>
+            {translation ? dict.admin.translation.open : dict.admin.translation.prepare}
+          </Link>
+        </Panel>
+
         {cveIds.length > 0 ? (
           <Panel title={copy.cveTitle}>
             <p className="font-mono text-xs leading-relaxed">{cveIds.join(", ")}</p>
@@ -151,15 +170,6 @@ export async function ArticleReview({ locale, dict, id }: ArticleReviewProps) {
         </Panel>
       </ArticleReviewForm>
     </div>
-  );
-}
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="border-line/80 bg-surface/40 space-y-3 rounded-2xl border p-5 text-sm">
-      <h2 className="text-foreground text-base font-semibold">{title}</h2>
-      {children}
-    </section>
   );
 }
 

@@ -16,7 +16,7 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
 - [Routes disponibles (Phases 1–6)](#routes-disponibles-phases-16)
-- [Administration (Phase 7, tranches 1 et 2)](#administration-phase-7-tranches-1-et-2)
+- [Administration (Phase 7)](#administration-phase-7)
 - [Automatisation n8n (Phase 6)](#automatisation-n8n-phase-6)
 - [Couche IA (Phase 5)](#couche-ia-phase-5)
 - [Centre de contenu et API publique (Phase 4)](#centre-de-contenu-et-api-publique-phase-4)
@@ -107,10 +107,10 @@ npm run verify:db
 | `npm run format`            | `prettier --write .`                | Formate le code                                                                                                                     |
 | `npm run format:check`      | `prettier --check .`                | Vérifie le formatage                                                                                                                |
 | `npm run check`             | lint + typecheck + build            | Contrôle complet                                                                                                                    |
-| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test                                 |
-| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (134 contrôles) : aucun appel réseau réel, aucune écriture en base            |
+| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (260 contrôles) : crée puis supprime ses propres données de test                                 |
+| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base            |
 | `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture |
-| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, sources, suivi, conflits et journal (51 contrôles) : aucun réseau ni écriture                           |
+| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (71 contrôles) : aucun réseau ni écriture       |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -241,6 +241,9 @@ cyberbrief-ai/
 | `/fr/auth/callback`, `/en/auth/callback`                  | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
 | `/fr/admin`, `/en/admin`                                  | GET     | Relecture des articles (admin, noindex) : `?status=`, `?criticality=`, `?q=`, `?page=` ; articles à relire par défaut                                                  |
 | `/{locale}/admin/articles/:id`                            | GET     | Fiche de relecture : corriger, publier, rejeter, dépublier (admin, noindex)                                                                                            |
+| `/{locale}/admin/articles/:id/translation`                | GET     | Traduction anglaise : préparer par l'IA, corriger, publier, dépublier (admin, noindex)                                                                                 |
+| `/{locale}/admin/categories`, `/new`, `/:id`              | GET     | Catégories : textes FR/EN, ordre, activation (admin, noindex)                                                                                                          |
+| `/{locale}/admin/users`, `/:id`                           | GET     | Utilisateurs : `?q=`, `?role=`, `?page=` ; changement de rôle, abonnement en lecture seule (admin, noindex)                                                            |
 | `/{locale}/admin/sources`, `/new`, `/:id`                 | GET     | Sources d'ingestion : liste, ajout, modification, désactivation (admin, noindex)                                                                                       |
 | `/{locale}/admin/monitoring`                              | GET     | Suivi : `?view=items\|analyses\|logs`, `?status=`, `?page=` (admin, noindex)                                                                                           |
 | Slugs de mauvaise langue                                  | GET     | Redirection 307 vers le slug canonique de la langue courante en conservant la query string (`/fr/news` → `/fr/actualites`, `/en/tableau-de-bord` → `/en/dashboard`, …) |
@@ -260,20 +263,23 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Sorties structurées et validées** (`src/lib/ai/schemas.ts`, `src/lib/ai/sanitize.ts`) : trois schémas stricts (`quick_summary`, `technical_analysis`, `deep_analysis`) validés par Zod, quel que soit le fournisseur ; nouvelle tentative bornée (`OPENAI_MAX_ATTEMPTS`) avec note de correction, puis statut `failed` sans article. Les références sont limitées à l'URL source et aux URL `https://` réellement présentes dans la source ; les identifiants CVE ne sont conservés que s'ils y figurent ; les caractères de contrôle sont retirés.
 - **Traçabilité et coûts** (`src/lib/ai/fingerprint.ts`, `src/lib/ai/pricing.ts`) : empreinte SHA-256 (URL normalisée sans paramètres de suivi + contenu + niveau + modèle + version de prompt) stockée dans `ai_analyses.content.fingerprint` ; cache complet si une analyse identique est déjà `completed` ; blocage si un article existe déjà pour la même URL source ; plafond mensuel `OPENAI_MONTHLY_BUDGET_USD` vérifié avant tout appel ; tokens, modèle, version de prompt et coût estimé enregistrés par appel. `OPENAI_INPUT_PRICE_PER_MTOK` / `OPENAI_OUTPUT_PRICE_PER_MTOK` fournissent des tarifs indicatifs (ignorés en mode `ollama`).
 - **Écriture serveur et validation humaine** (`src/server/ai/analyze.ts`, `repository.ts`, `analyze-source.ts`) : le cœur `analyzeSource()` reçoit client et dépôt par injection (testable sans réseau) ; le dépôt Supabase utilise `service_role` (`server-only`). Une analyse réussie crée une ligne `ai_analyses` (`completed`) et un article **`pending_review`** uniquement, avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null` ; l'analyse approfondie marque l'article `is_premium = true`. Aucune publication automatique : le webhook d'ingestion signé (Phase 6) est le seul déclencheur et appelle `analyzeSource()`.
-- **Vérification sans appel payant** : `npm run verify:ai` exécute **134/134 contrôles** avec des clients (OpenAI/Ollama via `fetch` simulé) et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`, requête et réponse Ollama, erreurs HTTP/JSON). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
+- **Vérification sans appel payant** : `npm run verify:ai` exécute **151/151 contrôles** avec des clients (OpenAI/Ollama via `fetch` simulé) et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`, requête et réponse Ollama, erreurs HTTP/JSON). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Administration (Phase 7, tranches 1 et 2)
+## Administration (Phase 7)
 
 - **Relecture** : `/{locale}/admin` liste les articles à relire ; la fiche affiche la source d'origine, les CVE citées et l'historique à côté du texte de l'IA, entièrement modifiable.
 - **Décisions** : enregistrer, publier (confirmation), rejeter (motif obligatoire), dépublier. La publication enregistre le validateur et la date.
 - **Sources** : `/{locale}/admin/sources` liste, ajoute, modifie et désactive les sources. L'identifiant est figé après création (n8n s'en sert) ; l'adresse du flux se règle aussi dans n8n.
+- **Traductions anglaises** : « Préparer la traduction », depuis la fiche d'un article, fait rédiger un brouillon par l'IA (un appel par clic, compté dans le plafond). L'administrateur le corrige à côté du français, puis le publie. Si le français change ensuite, la traduction est signalée à revoir, sans être retirée du site.
+- **Catégories** : `/{locale}/admin/categories` ajoute, renomme, ordonne et désactive. L'identifiant est figé ; l'IA ne classe que dans les 12 catégories d'origine.
+- **Utilisateurs** : `/{locale}/admin/users` cherche par nom ou e-mail et change un rôle après confirmation. Personne ne modifie son propre rôle. L'abonnement est en lecture seule : seul le rôle ouvre l'accès.
 - **Suivi** : `/{locale}/admin/monitoring` affiche le coût IA du mois face au plafond, les éléments reçus (échecs et blocages d'abord), les analyses en échec et les journaux n8n.
 - **Protection** : rôle revérifié à chaque action, écriture sous RLS, trace dans `admin_logs` écrite avant la modification, conflit détecté si l'article a changé depuis son ouverture.
 - **Langue** : les articles sont rédigés en français. Sans traduction publiée, le site anglais les signale comme version originale (français).
-- **Premier administrateur** : voir [DEPLOYMENT.md](DEPLOYMENT.md) § 4.7. `SUPABASE_SECRET_KEY` est requise pour écrire le journal.
-- **Vérification** : `npm run verify:admin` (51 contrôles, mocks uniquement).
+- **Premier administrateur** : voir [DEPLOYMENT.md](DEPLOYMENT.md) § 4.7. `SUPABASE_SECRET_KEY` est requise pour écrire le journal et lire l'analyse approfondie, y compris sur le site public. Deux migrations sont nécessaires : § 4.8.
+- **Vérification** : `npm run verify:admin` (71 contrôles, mocks uniquement).
 
 ---
 

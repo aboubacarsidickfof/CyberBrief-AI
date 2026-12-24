@@ -632,14 +632,20 @@
         "article.save": "Saved",
         "article.publish": "Published",
         "article.to_review": "Returned to review",
-        "article.reject": "Rejected"
+        "article.reject": "Rejected",
+        "translation.prepare": "Translation drafted by AI",
+        "translation.save": "Translation saved",
+        "translation.publish": "Translation published",
+        "translation.unpublish": "Translation unpublished"
       }
     },
     "nav": {
       "label": "Administration sections",
       "articles": "Articles",
       "sources": "Sources",
-      "monitoring": "Monitoring"
+      "monitoring": "Monitoring",
+      "categories": "Categories",
+      "users": "Users"
     },
     "sources": {
       "title": "Sources",
@@ -753,7 +759,171 @@
       "tokens": "Tokens",
       "unknownCost": "unknown",
       "run": "Run",
-      "details": "Error details"
+      "details": "Error details",
+      "translation": "English translation of an article"
+    },
+    "users": {
+      "title": "Users",
+      "description": "Registered accounts, their role and subscription.",
+      "editTitle": "User",
+      "back": "Back to users",
+      "filtersLabel": "Filter users",
+      "searchLabel": "Name or email",
+      "role": "Role",
+      "allRoles": "All roles",
+      "emptyTitle": "No users",
+      "emptyText": "No account matches these filters.",
+      "resultsOne": "user",
+      "resultsMany": "users",
+      "unnamed": "Unnamed",
+      "registeredOn": "Joined",
+      "self": "You cannot change your own role.",
+      "roleHints": {
+        "visitor": "No restricted access.",
+        "free": "Published non-Premium articles.",
+        "pro": "Premium articles and in-depth analyses.",
+        "business": "Premium articles and in-depth analyses.",
+        "admin": "All content and the whole administration, including roles."
+      },
+      "change": "Change role",
+      "confirmTitle": "Change role?",
+      "confirmText": "The role will change from {from} to {to}, effective immediately.",
+      "confirm": "Confirm change",
+      "cancel": "Cancel",
+      "pending": "Working…",
+      "saved": "Role changed.",
+      "subscription": "Subscription",
+      "noSubscription": "No subscription.",
+      "subscriptionHint": "Read-only. The role is what grants access: changing it does not change the subscription.",
+      "endsOn": "ends on",
+      "renewsOn": "current period until",
+      "subscriptionStatus": {
+        "active": "Active",
+        "trialing": "Trial",
+        "past_due": "Past due",
+        "canceled": "Canceled",
+        "incomplete": "Incomplete",
+        "incomplete_expired": "Expired",
+        "unpaid": "Unpaid",
+        "paused": "Paused"
+      },
+      "history": "Role changes",
+      "historyEmpty": "No recorded change.",
+      "errors": {
+        "forbidden": "Your session has expired or lacks administration rights.",
+        "invalid": "Invalid role. Reload the page.",
+        "self": "You cannot change your own role.",
+        "not_found": "This account no longer exists.",
+        "conflict": "This role was changed since the page was opened. Reload it.",
+        "unavailable": "The change could not be confirmed. Reload the page before trying again."
+      }
+    },
+    "categories": {
+      "title": "Categories",
+      "description": "The sections offered to readers, in display order.",
+      "add": "Add a category",
+      "newTitle": "New category",
+      "newDescription": "AI only files into the original categories: a new one is assigned during review.",
+      "editTitle": "Edit category",
+      "back": "Back to categories",
+      "emptyTitle": "No categories",
+      "emptyText": "Add a first category.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "english": "English",
+      "missing": "name missing",
+      "fields": {
+        "slug": "Identifier",
+        "name_fr": "French name",
+        "description_fr": "French description",
+        "name_en": "English name",
+        "description_en": "English description",
+        "sort_order": "Order"
+      },
+      "hints": {
+        "slug": "Lowercase letters, digits and hyphens. Part of the page address, it cannot be changed later.",
+        "slugLocked": "Part of the page address, it cannot be changed.",
+        "sort_order": "Smaller numbers are shown first.",
+        "active": "An inactive category disappears from the site. Its articles stay online."
+      },
+      "isActive": "Active category",
+      "create": "Add category",
+      "save": "Save",
+      "pending": "Working…",
+      "saved": "Category saved.",
+      "openCreated": "Open the category",
+      "errors": {
+        "forbidden": "Your session has expired or lacks administration rights.",
+        "invalid": "Some fields need correcting. Your input is kept.",
+        "conflict": "This category was changed since you opened it. Nothing was overwritten: reload the page.",
+        "slug_taken": "This identifier is already in use.",
+        "not_found": "This category no longer exists.",
+        "texts_failed": "The category is saved, but not its texts. Save them again.",
+        "unavailable": "The change could not be confirmed. Reload the page before trying again."
+      },
+      "fieldErrors": {
+        "required": "This field is required.",
+        "too_long": "Text too long.",
+        "invalid": "Invalid value.",
+        "taken": "This identifier is already in use."
+      }
+    },
+    "translation": {
+      "title": "English translation",
+      "back": "Back to the article",
+      "viewPublic": "View the English page",
+      "none": "No translation",
+      "stale": "Needs review: the French has changed",
+      "open": "Open the translation",
+      "staleHint": "The French text has changed since the last review. Check the translation, then save it to clear this notice.",
+      "status": {
+        "draft": "Draft",
+        "pending_review": "To review",
+        "published": "Published",
+        "rejected": "Rejected"
+      },
+      "prepare": "Prepare the translation",
+      "prepareAgain": "Prepare a new translation",
+      "preparing": "Translating…",
+      "prepareHint": "AI translates the saved French text. Each click costs one call, counted in the monthly cap. Nothing is published without you.",
+      "prepared": "Translation ready for review.",
+      "replaceTitle": "Replace the draft?",
+      "replaceText": "Your corrections to this draft will be lost. A new AI call will be counted.",
+      "replaceConfirm": "Replace the draft",
+      "prepareErrors": {
+        "forbidden": "Your session has expired or lacks administration rights.",
+        "configuration": "The AI provider is not configured.",
+        "not_found": "This article no longer exists.",
+        "invalid_status": "A rejected or archived article cannot be translated.",
+        "published": "This translation is online. Unpublish it before preparing another.",
+        "conflict": "The translation has changed since the page was opened. Nothing was replaced: reload the page.",
+        "budget_exceeded": "The monthly AI cap has been reached.",
+        "failed": "AI did not return a complete translation. Nothing was saved, but the call is counted: see monitoring for details.",
+        "unavailable": "The translation could not be saved. Reload the page before trying again."
+      },
+      "french": "French",
+      "english": "English",
+      "publish": "Publish the translation",
+      "publishTitle": "Publish this translation?",
+      "publishText": "Your corrections will be saved. The English version is visible as soon as the article itself is online.",
+      "publishConfirm": "Confirm publication",
+      "unpublish": "Unpublish the translation",
+      "unpublishTitle": "Unpublish this translation?",
+      "unpublishText": "The English page will show the French text again. Unsaved changes will be lost.",
+      "unpublishConfirm": "Confirm unpublication",
+      "success": {
+        "save": "Translation saved.",
+        "publish": "Translation published.",
+        "unpublish": "Translation unpublished."
+      },
+      "errors": {
+        "forbidden": "Your session has expired or lacks administration rights.",
+        "invalid": "Some fields need correcting. Your input is kept.",
+        "conflict": "This translation was changed since you opened it. Nothing was overwritten: copy your corrections, then reload the page.",
+        "invalid_transition": "This action is no longer possible. Reload the page.",
+        "not_found": "This translation no longer exists.",
+        "unavailable": "The change could not be confirmed. Reload the page before trying again."
+      }
     }
   }
 }

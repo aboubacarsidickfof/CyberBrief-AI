@@ -632,14 +632,20 @@
         "article.save": "Enregistré",
         "article.publish": "Publié",
         "article.to_review": "Remis en relecture",
-        "article.reject": "Rejeté"
+        "article.reject": "Rejeté",
+        "translation.prepare": "Traduction préparée par l'IA",
+        "translation.save": "Traduction enregistrée",
+        "translation.publish": "Traduction publiée",
+        "translation.unpublish": "Traduction dépubliée"
       }
     },
     "nav": {
       "label": "Sections d'administration",
       "articles": "Articles",
       "sources": "Sources",
-      "monitoring": "Suivi"
+      "monitoring": "Suivi",
+      "categories": "Catégories",
+      "users": "Utilisateurs"
     },
     "sources": {
       "title": "Sources",
@@ -753,7 +759,171 @@
       "tokens": "Jetons",
       "unknownCost": "inconnu",
       "run": "Exécution",
-      "details": "Détails de l'erreur"
+      "details": "Détails de l'erreur",
+      "translation": "Traduction anglaise d'un article"
+    },
+    "users": {
+      "title": "Utilisateurs",
+      "description": "Les comptes inscrits, leur rôle et leur abonnement.",
+      "editTitle": "Utilisateur",
+      "back": "Retour aux utilisateurs",
+      "filtersLabel": "Filtrer les utilisateurs",
+      "searchLabel": "Nom ou e-mail",
+      "role": "Rôle",
+      "allRoles": "Tous les rôles",
+      "emptyTitle": "Aucun utilisateur",
+      "emptyText": "Aucun compte ne correspond à ces filtres.",
+      "resultsOne": "utilisateur",
+      "resultsMany": "utilisateurs",
+      "unnamed": "Sans nom",
+      "registeredOn": "Inscrit le",
+      "self": "Vous ne pouvez pas modifier votre propre rôle.",
+      "roleHints": {
+        "visitor": "Aucun accès réservé.",
+        "free": "Articles publiés non Premium.",
+        "pro": "Articles Premium et analyses approfondies.",
+        "business": "Articles Premium et analyses approfondies.",
+        "admin": "Tout le contenu et toute l'administration, y compris les rôles."
+      },
+      "change": "Changer le rôle",
+      "confirmTitle": "Changer le rôle ?",
+      "confirmText": "Le rôle passera de {from} à {to}, avec effet immédiat.",
+      "confirm": "Confirmer le changement",
+      "cancel": "Annuler",
+      "pending": "En cours…",
+      "saved": "Rôle modifié.",
+      "subscription": "Abonnement",
+      "noSubscription": "Aucun abonnement.",
+      "subscriptionHint": "Lecture seule. C'est le rôle qui ouvre l'accès : le modifier ne change pas l'abonnement.",
+      "endsOn": "prend fin le",
+      "renewsOn": "période en cours jusqu'au",
+      "subscriptionStatus": {
+        "active": "Actif",
+        "trialing": "Essai",
+        "past_due": "Paiement en retard",
+        "canceled": "Résilié",
+        "incomplete": "Incomplet",
+        "incomplete_expired": "Expiré",
+        "unpaid": "Impayé",
+        "paused": "En pause"
+      },
+      "history": "Changements de rôle",
+      "historyEmpty": "Aucun changement enregistré.",
+      "errors": {
+        "forbidden": "Votre session a expiré ou n'a pas les droits d'administration.",
+        "invalid": "Rôle invalide. Rechargez la page.",
+        "self": "Vous ne pouvez pas modifier votre propre rôle.",
+        "not_found": "Ce compte n'existe plus.",
+        "conflict": "Ce rôle a été modifié depuis l'ouverture de la page. Rechargez-la.",
+        "unavailable": "L'enregistrement n'a pas pu être confirmé. Rechargez la page avant de réessayer."
+      }
+    },
+    "categories": {
+      "title": "Catégories",
+      "description": "Les rubriques proposées aux lecteurs, dans leur ordre d'affichage.",
+      "add": "Ajouter une catégorie",
+      "newTitle": "Nouvelle catégorie",
+      "newDescription": "L'IA ne classe que dans les catégories d'origine : une nouvelle s'attribue à la relecture.",
+      "editTitle": "Modifier la catégorie",
+      "back": "Retour aux catégories",
+      "emptyTitle": "Aucune catégorie",
+      "emptyText": "Ajoutez une première catégorie.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "english": "Anglais",
+      "missing": "nom manquant",
+      "fields": {
+        "slug": "Identifiant",
+        "name_fr": "Nom français",
+        "description_fr": "Description française",
+        "name_en": "Nom anglais",
+        "description_en": "Description anglaise",
+        "sort_order": "Ordre"
+      },
+      "hints": {
+        "slug": "Minuscules, chiffres et tirets. Présent dans l'adresse de la page, il ne pourra plus être modifié.",
+        "slugLocked": "Présent dans l'adresse de la page, il ne peut pas être modifié.",
+        "sort_order": "Les plus petits nombres s'affichent en premier.",
+        "active": "Une catégorie inactive disparaît du site. Ses articles restent en ligne."
+      },
+      "isActive": "Catégorie active",
+      "create": "Ajouter la catégorie",
+      "save": "Enregistrer",
+      "pending": "En cours…",
+      "saved": "Catégorie enregistrée.",
+      "openCreated": "Ouvrir la catégorie",
+      "errors": {
+        "forbidden": "Votre session a expiré ou n'a pas les droits d'administration.",
+        "invalid": "Certains champs sont à corriger. Votre saisie est conservée.",
+        "conflict": "Cette catégorie a été modifiée depuis son ouverture. Rien n'a été écrasé : rechargez la page.",
+        "slug_taken": "Cet identifiant est déjà utilisé.",
+        "not_found": "Cette catégorie n'existe plus.",
+        "texts_failed": "La catégorie est enregistrée, mais pas ses textes. Enregistrez-les à nouveau.",
+        "unavailable": "L'enregistrement n'a pas pu être confirmé. Rechargez la page avant de réessayer."
+      },
+      "fieldErrors": {
+        "required": "Ce champ est requis.",
+        "too_long": "Texte trop long.",
+        "invalid": "Valeur invalide.",
+        "taken": "Cet identifiant est déjà utilisé."
+      }
+    },
+    "translation": {
+      "title": "Traduction anglaise",
+      "back": "Retour à l'article",
+      "viewPublic": "Voir la page anglaise",
+      "none": "Aucune traduction",
+      "stale": "À revoir : le français a changé",
+      "open": "Ouvrir la traduction",
+      "staleHint": "Le texte français a changé depuis la dernière relecture. Vérifiez la traduction, puis enregistrez-la pour lever ce signalement.",
+      "status": {
+        "draft": "Brouillon",
+        "pending_review": "À relire",
+        "published": "Publiée",
+        "rejected": "Rejetée"
+      },
+      "prepare": "Préparer la traduction",
+      "prepareAgain": "Préparer une nouvelle traduction",
+      "preparing": "Traduction en cours…",
+      "prepareHint": "L'IA traduit le texte français enregistré. Chaque clic coûte un appel, compté dans le plafond du mois. Rien n'est publié sans vous.",
+      "prepared": "Traduction prête à relire.",
+      "replaceTitle": "Remplacer le brouillon ?",
+      "replaceText": "Vos corrections sur ce brouillon seront perdues. Un nouvel appel à l'IA sera compté.",
+      "replaceConfirm": "Remplacer le brouillon",
+      "prepareErrors": {
+        "forbidden": "Votre session a expiré ou n'a pas les droits d'administration.",
+        "configuration": "Le fournisseur d'IA n'est pas configuré.",
+        "not_found": "Cet article n'existe plus.",
+        "invalid_status": "Un article rejeté ou archivé ne se traduit pas.",
+        "published": "Cette traduction est en ligne. Dépubliez-la avant d'en préparer une autre.",
+        "conflict": "La traduction a changé depuis l'ouverture de la page. Rien n'a été remplacé : rechargez la page.",
+        "budget_exceeded": "Le plafond IA du mois est atteint.",
+        "failed": "L'IA n'a pas rendu de traduction complète. Rien n'a été enregistré, mais l'appel est compté : le détail est dans le suivi.",
+        "unavailable": "La traduction n'a pas pu être enregistrée. Rechargez la page avant de réessayer."
+      },
+      "french": "Français",
+      "english": "Anglais",
+      "publish": "Publier la traduction",
+      "publishTitle": "Publier cette traduction ?",
+      "publishText": "Vos corrections seront enregistrées. La version anglaise sera visible dès que l'article est lui-même en ligne.",
+      "publishConfirm": "Confirmer la publication",
+      "unpublish": "Dépublier la traduction",
+      "unpublishTitle": "Dépublier cette traduction ?",
+      "unpublishText": "La page anglaise affichera de nouveau le texte français. Les modifications non enregistrées seront perdues.",
+      "unpublishConfirm": "Confirmer la dépublication",
+      "success": {
+        "save": "Traduction enregistrée.",
+        "publish": "Traduction publiée.",
+        "unpublish": "Traduction dépubliée."
+      },
+      "errors": {
+        "forbidden": "Votre session a expiré ou n'a pas les droits d'administration.",
+        "invalid": "Certains champs sont à corriger. Votre saisie est conservée.",
+        "conflict": "Cette traduction a été modifiée depuis son ouverture. Rien n'a été écrasé : copiez vos corrections, puis rechargez la page.",
+        "invalid_transition": "Cette action n'est plus possible. Rechargez la page.",
+        "not_found": "Cette traduction n'existe plus.",
+        "unavailable": "L'enregistrement n'a pas pu être confirmé. Rechargez la page avant de réessayer."
+      }
     }
   }
 }

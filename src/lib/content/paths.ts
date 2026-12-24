@@ -103,6 +103,36 @@ export function adminMonitoringHref(locale: Locale, filters?: MonitoringFilters)
   });
 }
 
+/** Liste des utilisateurs ; les valeurs par défaut sont omises. */
+export function adminUsersHref(
+  locale: Locale,
+  filters?: { q?: string; role?: string; page: number },
+): string {
+  return appendQuery(`${adminPath(locale)}/users`, {
+    q: filters?.q,
+    role: filters?.role,
+    page: filters && filters.page > 1 ? filters.page : undefined,
+  });
+}
+
+export function adminUserPath(locale: Locale, id: string): string {
+  return `${adminPath(locale)}/users/${encodeURIComponent(id)}`;
+}
+
+export function adminCategoriesPath(locale: Locale): string {
+  return `${adminPath(locale)}/categories`;
+}
+
+/** Fiche d'une catégorie (`new` : formulaire de création). */
+export function adminCategoryPath(locale: Locale, id: string): string {
+  return `${adminCategoriesPath(locale)}/${encodeURIComponent(id)}`;
+}
+
+/** Traduction anglaise d'un article. */
+export function adminTranslationPath(locale: Locale, articleId: string): string {
+  return `${adminArticlePath(locale, articleId)}/translation`;
+}
+
 export type ArticleListHrefFilters = {
   q?: string;
   category?: string;

@@ -245,7 +245,9 @@ function Rows({
       return result.rows.map((analysis) => (
         <Row
           key={analysis.id}
-          title={analysis.title ?? copy.untitled}
+          title={
+            analysis.level === "translation" ? copy.translation : (analysis.title ?? copy.untitled)
+          }
           status={copy.status[analysis.status]}
           isAlert={analysis.status === "failed"}
           details={[

@@ -96,6 +96,11 @@ function info(message) {
  * Requête PostgREST brute. Sans jeton utilisateur : clé publiable seule (anon).
  * `service: true` : clé secrète (service_role). `token` : JWT utilisateur.
  */
+const READABLE_COLUMNS = {
+  articles: "id,slug,title,status,is_premium",
+  article_translations: "article_id,locale,title,status",
+};
+
 async function rest(method, path, options = {}) {
   const headers = {
     apikey: options.service ? SECRET_KEY : PUBLISHABLE_KEY,
@@ -113,6 +118,13 @@ async function rest(method, path, options = {}) {
 
   if (options.headers) {
     Object.assign(headers, options.headers);
+  }
+
+  // `deep_analysis` n'est lisible par aucun client : la représentation d'une
+  // écriture doit nommer ses colonnes, sinon PostgREST les demande toutes.
+  const columns = READABLE_COLUMNS[path.split("?")[0]];
+  if (options.prefer && !options.service && columns && !path.includes("select=")) {
+    path += `${path.includes("?") ? "&" : "?"}select=${columns}`;
   }
 
   let body;
@@ -1555,6 +1567,39 @@ async function runTests() {
       "admin voit l'article premium",
       adminAll.ok &&
         adminAll.rows.find((row) => row.id === d.article.pubPremium.id)?.is_premium === true,
+    );
+  }
+
+  // --- analyse approfondie (service_role uniquement) ------------------------
+  group("Colonne deep_analysis");
+  for (const table of ["articles", "article_translations"]) {
+    for (const [label, token] of [
+      ["anon", undefined],
+      ["free", tokens.a],
+      ["pro", tokens.pro],
+      ["admin", tokens.admin],
+    ]) {
+      const res = await rest("GET", `${table}?select=deep_analysis&limit=1`, { token });
+      check(
+        `${label} ne peut pas lire ${table}.deep_analysis directement`,
+        !res.ok && res.error?.code === "42501",
+        errorText(res),
+      );
+    }
+  }
+
+  // --- admin_list_users ----------------------------------------------------
+  group("Fonction admin_list_users");
+  {
+    const body = { p_user_id: users.a.id };
+    const free = await rest("POST", "rpc/admin_list_users", { token: tokens.a, body });
+    check("un free ne peut pas lister les utilisateurs", !free.ok, errorText(free));
+
+    const admin = await rest("POST", "rpc/admin_list_users", { token: tokens.admin, body });
+    check(
+      "admin retrouve un utilisateur et son rôle",
+      admin.ok && admin.rows.length === 1 && admin.rows[0].role === "free",
+      errorText(admin),
     );
   }
 

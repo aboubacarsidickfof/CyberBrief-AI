@@ -6,8 +6,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+### Sécurité
+
+- **Analyse approfondie lisible sans droit** : celle d'un article publié non Premium pouvait être lue avec la clé publique, directement sur l'API Supabase. Elle n'est plus lisible que par le serveur, qui la fournit aux rôles Pro, Business et Admin. **Effectif seulement après la migration `20261224160100`.**
+
 ### Ajouté
 
+- **Phase 7, tranche 3** : utilisateurs et rôles, catégories, traductions anglaises préparées par l'IA et publiées par un administrateur. Deux migrations à appliquer dans l'ordre (`DEPLOYMENT.md` § 4.8).
+- Contrôles après la tranche 3 : `verify:admin` **71/71**, `verify:ai` **151/151**, `verify:automation` **103/103** (mocks uniquement). Migrations et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur, avec un fournisseur d'IA simulé.
+- `verify:db` : 10 contrôles ajoutés (260). **Pas encore exécuté** sur le Supabase hébergé.
 - **Phase 7, tranche 2 : sources et suivi** : ajout, modification et désactivation des sources (`/{locale}/admin/sources`) ; coût IA du mois, éléments reçus, analyses en échec et journaux n8n (`/{locale}/admin/monitoring`). Aucune migration.
 - **Workflow n8n** : un journal signé par exécution (réussite, partiel, échec) ; un élément refusé n'interrompt plus les autres. Workflow à réimporter ; non testé dans une instance n8n réelle.
 - Contrôles après la tranche 2 : `verify:admin` **51/51**, `verify:ai` **134/134**, `verify:automation` **103/103** (mocks uniquement).

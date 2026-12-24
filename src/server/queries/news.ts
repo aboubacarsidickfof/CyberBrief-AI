@@ -11,6 +11,7 @@ import {
   type GlossaryEntry,
   type LinkItem,
 } from "@/lib/content/structure";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { CriticalityLevel, Database } from "@/types/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -22,8 +23,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * requête : la RLS s'applique selon le rôle réel (anonyme, free, pro,
  * business, admin). Les requêtes filtrent en plus explicitement
  * `status = 'published'` pour qu'un administrateur ne voie jamais de
- * brouillon sur les pages publiques. L'analyse approfondie n'est renvoyée
- * que si `includeDeepAnalysis` est vrai (rôles Pro, Business, Admin).
+ * brouillon sur les pages publiques.
+ *
+ * L'analyse approfondie n'est lisible par aucun client : elle est lue avec
+ * `service_role`, une fois l'article rendu visible par la RLS, et n'est
+ * renvoyée que si `includeDeepAnalysis` est vrai (rôles Pro, Business, Admin).
  */
 
 export type ArticleCategory = {
@@ -141,10 +145,11 @@ type ArticleDetailTranslationRow = {
   title?: unknown;
   summary?: unknown;
   technical_analysis?: unknown;
-  deep_analysis?: unknown;
   potential_impacts?: unknown;
   affected_audiences?: unknown;
   defensive_recommendations?: unknown;
+  confirmed_facts?: unknown;
+  hypotheses?: unknown;
   glossary?: unknown;
   status?: unknown;
 };
@@ -165,7 +170,6 @@ type ArticleDetailRow = {
   source_url?: unknown;
   source_name?: unknown;
   technical_analysis?: unknown;
-  deep_analysis?: unknown;
   potential_impacts?: unknown;
   affected_audiences?: unknown;
   defensive_recommendations?: unknown;
@@ -197,10 +201,11 @@ function cardSelect(innerCategory: boolean): string {
 const ARTICLE_DETAIL_SELECT = `
   id, slug, title, summary, criticality, is_featured, is_premium, published_at, updated_at,
   original_locale, image_url, image_credit, source_url, source_name,
-  technical_analysis, deep_analysis, potential_impacts, affected_audiences,
+  technical_analysis, potential_impacts, affected_audiences,
   defensive_recommendations, confirmed_facts, hypotheses, reference_links, glossary,
-  article_translations ( locale, title, summary, technical_analysis, deep_analysis,
-    potential_impacts, affected_audiences, defensive_recommendations, glossary, status ),
+  article_translations ( locale, title, summary, technical_analysis,
+    potential_impacts, affected_audiences, defensive_recommendations, confirmed_facts,
+    hypotheses, glossary, status ),
   article_categories ( categories ( slug, icon, category_translations ( locale, name ) ) ),
   sources ( name, slug, url )
 `;
@@ -325,8 +330,38 @@ function toArticleCard(row: ArticleCardRow, locale: Locale): ArticleCard | null 
   };
 }
 
+/** À n'appeler que pour un article déjà renvoyé par la RLS au lecteur courant. */
+async function readDeepAnalysis(articleId: string, locale: Locale): Promise<string | null> {
+  const trusted = createSupabaseAdminClient();
+
+  if (!trusted) {
+    console.error("[news] deep analysis unavailable", { code: "not_configured" });
+    return null;
+  }
+
+  const [article, translation] = await Promise.all([
+    trusted.from("articles").select("deep_analysis").eq("id", articleId).maybeSingle(),
+    trusted
+      .from("article_translations")
+      .select("deep_analysis")
+      .eq("article_id", articleId)
+      .eq("locale", locale)
+      .eq("status", "published")
+      .maybeSingle(),
+  ]);
+  const error = article.error ?? translation.error;
+
+  if (error) {
+    console.error("[news] deep analysis read failed", { code: error.code });
+    return null;
+  }
+
+  return translation.data?.deep_analysis ?? article.data?.deep_analysis ?? null;
+}
+
 function toArticleDetail(
   row: ArticleDetailRow,
+  rawDeepAnalysis: string | null,
   locale: Locale,
   includeDeepAnalysis: boolean,
 ): ArticleDetail | null {
@@ -358,12 +393,16 @@ function toArticleDetail(
     : baseTitle;
   const summary = translation ? asString(translation.summary) : asString(row.summary);
   const technicalAnalysis = pickLocalized("technical_analysis");
-  const rawDeepAnalysis = pickLocalized("deep_analysis");
   const hasDeepAnalysis = Boolean(rawDeepAnalysis && rawDeepAnalysis.trim());
   const deepAnalysis = includeDeepAnalysis && hasDeepAnalysis ? rawDeepAnalysis : null;
 
   const localizedList = (
-    key: "potential_impacts" | "affected_audiences" | "defensive_recommendations",
+    key:
+      | "potential_impacts"
+      | "affected_audiences"
+      | "defensive_recommendations"
+      | "confirmed_facts"
+      | "hypotheses",
   ) => {
     if (translation && translation[key] !== undefined && translation[key] !== null) {
       return toStringList(translation[key]);
@@ -410,8 +449,8 @@ function toArticleDetail(
     technicalAnalysis: technicalAnalysis?.trim() ? technicalAnalysis : null,
     deepAnalysis: deepAnalysis?.trim() ? deepAnalysis : null,
     deepAnalysisLocked: hasDeepAnalysis && !includeDeepAnalysis,
-    confirmedFacts: toStringList(row.confirmed_facts),
-    hypotheses: toStringList(row.hypotheses),
+    confirmedFacts: localizedList("confirmed_facts"),
+    hypotheses: localizedList("hypotheses"),
     potentialImpacts: localizedList("potential_impacts"),
     affectedAudiences: localizedList("affected_audiences"),
     defensiveRecommendations: localizedList("defensive_recommendations"),
@@ -775,8 +814,10 @@ export async function getArticleBySlug(params: {
       return { status: "not_found" };
     }
 
+    const row = asRecord(data) as ArticleDetailRow;
     const article = toArticleDetail(
-      asRecord(data) as ArticleDetailRow,
+      row,
+      await readDeepAnalysis(String(row.id), params.locale),
       params.locale,
       params.includeDeepAnalysis,
     );

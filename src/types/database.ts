@@ -16,6 +16,9 @@ export type CveSeverity = "none" | "low" | "medium" | "high" | "critical";
 
 export type AiAnalysisLevel = "quick_summary" | "technical_analysis" | "deep_analysis";
 
+/** Usage de l'IA enregistré dans `ai_analyses` : analyses et traductions. */
+export type AiUsageLevel = AiAnalysisLevel | "translation";
+
 export type AiAnalysisStatus = "pending" | "completed" | "failed" | "rejected";
 
 export type TranslationStatus = "draft" | "pending_review" | "published" | "rejected";
@@ -85,6 +88,17 @@ export type UserRoleRow = Timestamps & {
   user_id: string;
   role: UserRole;
   granted_by: string | null;
+};
+
+/** Ligne de la fonction `admin_list_users` (réservée aux administrateurs). */
+export type AdminUserRow = {
+  user_id: string;
+  email: string | null;
+  display_name: string | null;
+  role: UserRole;
+  role_updated_at: string;
+  created_at: string | null;
+  total: number;
 };
 
 export type UserPreferencesRow = Timestamps & {
@@ -172,6 +186,10 @@ export type ArticleTranslationRow = Timestamps & {
   affected_audiences: string[];
   defensive_recommendations: string[];
   glossary: unknown[];
+  confirmed_facts: string[];
+  hypotheses: string[];
+  /** Empreinte du texte français relu (voir `computeSourceFingerprint`). */
+  source_fingerprint: string | null;
   status: TranslationStatus;
   translated_by: string | null;
   validated_by: string | null;
@@ -205,7 +223,7 @@ export type AiAnalysisRow = {
   id: string;
   article_id: string | null;
   ingest_item_id: string | null;
-  level: AiAnalysisLevel;
+  level: AiUsageLevel;
   status: AiAnalysisStatus;
   content: Record<string, unknown> | null;
   model: string | null;
@@ -359,13 +377,23 @@ export type Database = {
         Args: { p_article_id: string; p_visitor_hash: string };
         Returns: undefined;
       };
+      admin_list_users: {
+        Args: {
+          p_search?: string;
+          p_role?: UserRole;
+          p_user_id?: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: AdminUserRow[];
+      };
     };
     Enums: {
       user_role: UserRole;
       article_status: ArticleStatus;
       criticality_level: CriticalityLevel;
       cve_severity: CveSeverity;
-      ai_analysis_level: AiAnalysisLevel;
+      ai_analysis_level: AiUsageLevel;
       ai_analysis_status: AiAnalysisStatus;
       translation_status: TranslationStatus;
       source_kind: SourceKind;

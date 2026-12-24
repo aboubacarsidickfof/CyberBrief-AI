@@ -4,6 +4,7 @@ import {
   adminArticlePath,
   adminListHref,
   adminMonitoringHref,
+  adminUsersHref,
   switchLocalePath,
 } from "../src/lib/content/paths";
 import {
@@ -13,7 +14,18 @@ import {
   toFormValues,
 } from "../src/lib/validation/admin";
 import { parseSourceForm, toSourceFormValues } from "../src/lib/validation/admin-sources";
+import { parseCategoryForm, toCategoryFormValues } from "../src/lib/validation/admin-categories";
 import { parseMonitoringFilters } from "../src/lib/validation/admin-monitoring";
+import {
+  parseTranslationForm,
+  toTranslationFormValues,
+} from "../src/lib/validation/admin-translations";
+import { parseRoleForm, parseUserFilters } from "../src/lib/validation/admin-users";
+import {
+  saveCategory,
+  type AdminCategoryRecord,
+  type CategoryRepository,
+} from "../src/server/admin/categories";
 import type { AdminLogEntry } from "../src/server/admin/log";
 import { saveSource, type SourceRepository } from "../src/server/admin/sources";
 import { isIngestStuck } from "../src/server/automation/ingest";
@@ -22,7 +34,14 @@ import {
   type ArticlePatch,
   type ReviewRepository,
 } from "../src/server/admin/review";
-import type { ArticleRow, SourceRow } from "../src/types/database";
+import {
+  computeSourceFingerprint,
+  manageTranslation,
+  type TranslationPatch,
+  type TranslationRepository,
+} from "../src/server/admin/translation";
+import { changeUserRole, type UserRepository } from "../src/server/admin/users";
+import type { ArticleRow, ArticleTranslationRow, SourceRow } from "../src/types/database";
 
 /**
  * Vérification de l'administration (Phase 7) sans réseau ni écriture en base :
@@ -631,6 +650,362 @@ check(
     switchLocalePath("/fr/admin/sources/new", "en") === "/en/admin/sources/new" &&
     switchLocalePath("/en/admin/monitoring", "fr") === "/fr/admin/monitoring",
 );
+
+// --- Utilisateurs ---------------------------------------------------------------
+
+function formOf(values: Record<string, string | null>): FormData {
+  const form = new FormData();
+
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== null) {
+      form.set(key, value);
+    }
+  }
+
+  return form;
+}
+
+type Trace = { events: string[]; logs: AdminLogEntry[] };
+
+function traceWriter({ events, logs }: Trace, failLog = false) {
+  return {
+    async insertLog(entry: AdminLogEntry) {
+      if (failLog) {
+        return null;
+      }
+
+      events.push("log");
+      logs.push(entry);
+      return logs.length;
+    },
+    async markLogFailed(_id: number, _entry: AdminLogEntry, outcome: string) {
+      events.push(outcome);
+    },
+  };
+}
+
+{
+  const USER_ID = "99999999-9999-4999-8999-999999999999";
+
+  async function change(
+    overrides: Record<string, string | null> = {},
+    options: { update?: "conflict" | "error"; failLog?: boolean; actorId?: string } = {},
+  ) {
+    const trace: Trace = { events: [], logs: [] };
+    const writes: unknown[] = [];
+    const repository: UserRepository = {
+      ...traceWriter(trace, options.failLog),
+      async getUserRole(id) {
+        return id === USER_ID
+          ? { status: "ok", role: "free", version: VERSION }
+          : { status: "not_found" };
+      },
+      async updateUserRole(...args) {
+        trace.events.push("update");
+        writes.push(args);
+        return options.update ?? "updated";
+      },
+    };
+    const parsed = parseRoleForm(
+      formOf({ userId: USER_ID, version: VERSION, role: "pro", ...overrides }),
+    );
+    const result = parsed
+      ? await changeUserRole(parsed, { repository, actorId: options.actorId ?? ADMIN_ID })
+      : null;
+
+    return { result, writes, ...trace };
+  }
+
+  const changed = await change();
+  check(
+    "utilisateur : rôle modifié, trace écrite avant avec l'ancien et le nouveau rôle",
+    changed.result?.status === "ok" &&
+      changed.events.join() === "log,update" &&
+      changed.logs[0]?.action === "user.role" &&
+      JSON.stringify(changed.logs[0].metadata) === JSON.stringify({ from: "free", to: "pro" }) &&
+      JSON.stringify(changed.writes[0]) === JSON.stringify([USER_ID, VERSION, "pro", ADMIN_ID]),
+  );
+  const self = await change({}, { actorId: USER_ID });
+  check(
+    "utilisateur : un administrateur ne modifie jamais son propre rôle",
+    self.result?.status === "self" && self.events.length === 0,
+  );
+  check(
+    "utilisateur : rôle, version ou identifiant invalide refusé",
+    (await change({ role: "visitor" })).result === null &&
+      (await change({ role: null })).result === null &&
+      (await change({ version: "hier" })).result === null &&
+      (await change({ userId: "x" })).result === null,
+  );
+  const same = await change({ role: "free" });
+  check(
+    "utilisateur : rôle identique → aucune écriture",
+    same.result?.status === "ok" && same.events.length === 0,
+  );
+  check(
+    "utilisateur : version périmée, compte absent ou trace impossible → aucune écriture",
+    (await change({ version: "2026-12-19T08:00:00+00:00" })).result?.status === "conflict" &&
+      (await change({ userId: ARTICLE_ID })).result?.status === "not_found" &&
+      (await change({}, { failLog: true })).events.length === 0,
+  );
+  check(
+    "utilisateur : modification concurrente → trace annotée",
+    (await change({}, { update: "conflict" })).events.join() === "log,update,conflict",
+  );
+  check(
+    "utilisateurs : filtres tolérants et URL sans valeur par défaut",
+    JSON.stringify(parseUserFilters({ q: "  Ana  ", role: "pro", page: "2" })) ===
+      JSON.stringify({ q: "Ana", role: "pro", page: 2 }) &&
+      JSON.stringify(parseUserFilters({ role: "visitor", page: "0" })) ===
+        JSON.stringify({ page: 1 }) &&
+      adminUsersHref("fr", { page: 1 }) === "/fr/admin/users" &&
+      adminUsersHref("en", { q: "a b", role: "pro", page: 2 }) ===
+        "/en/admin/users?q=a+b&role=pro&page=2",
+  );
+}
+
+// --- Catégories -----------------------------------------------------------------
+
+{
+  const CATEGORY: AdminCategoryRecord = {
+    id: CATEGORY_ID,
+    slug: "cloud",
+    sort_order: 5,
+    is_active: true,
+    updated_at: VERSION,
+    texts: {
+      fr: { name: "Cloud", description: "Sécurité du cloud" },
+      en: { name: "Cloud", description: null },
+    },
+  };
+  const values = toCategoryFormValues(CATEGORY);
+  const create = (overrides: Record<string, string | null> = {}) =>
+    formOf({ ...values, isActive: "on", ...overrides });
+  const edit = (overrides: Record<string, string | null> = {}) =>
+    create({ categoryId: CATEGORY_ID, version: VERSION, ...overrides });
+  const errors = (form: FormData) => {
+    const parsed = parseCategoryForm(form);
+    return parsed.ok ? {} : parsed.fieldErrors;
+  };
+
+  async function save(
+    form: FormData,
+    options: { insert?: "slug_taken"; update?: "conflict"; failTexts?: boolean } = {},
+  ) {
+    const parsed = parseCategoryForm(form);
+
+    if (!parsed.ok) {
+      throw new Error("Formulaire de test invalide");
+    }
+
+    const trace: Trace = { events: [], logs: [] };
+    const writes: unknown[] = [];
+    const repository: CategoryRepository = {
+      ...traceWriter(trace),
+      async getCategory(id) {
+        return id === CATEGORY_ID ? { status: "ok", category: CATEGORY } : { status: "not_found" };
+      },
+      async insertCategory(row) {
+        trace.events.push("insert");
+        writes.push(row);
+        return options.insert ?? "created";
+      },
+      async updateCategory(_id, _version, patch) {
+        trace.events.push("update");
+        writes.push(patch);
+        return options.update ?? "updated";
+      },
+      async saveTexts() {
+        trace.events.push("texts");
+        return !options.failTexts;
+      },
+    };
+    const result = await saveCategory(parsed.request, {
+      repository,
+      actorId: ADMIN_ID,
+      createId: () => CATEGORY_ID,
+    });
+
+    return { result, writes, ...trace };
+  }
+
+  check(
+    "catégorie : noms FR et EN requis, ordre et identifiant contrôlés",
+    JSON.stringify(
+      errors(create({ slug: "Cloud Public", sort_order: "1.5", name_fr: " ", name_en: "" })),
+    ) ===
+      JSON.stringify({
+        slug: "invalid",
+        name_fr: "required",
+        name_en: "required",
+        sort_order: "invalid",
+      }) &&
+      errors(create({ sort_order: "40000" })).sort_order === "invalid" &&
+      errors(create({ sort_order: "" })).sort_order === "invalid" &&
+      errors(create({ description_fr: "a".repeat(601) })).description_fr === "too_long",
+  );
+  const created = await save(create({ description_en: "" }));
+  check(
+    "catégorie : création journalisée avant l'écriture",
+    created.result.status === "ok" &&
+      created.events.join() === "log,insert,texts" &&
+      created.logs[0]?.action === "category.create" &&
+      JSON.stringify(created.writes[0]) ===
+        JSON.stringify({ id: CATEGORY_ID, slug: "cloud", sort_order: 5, is_active: true }),
+  );
+  check(
+    "catégorie : identifiant déjà pris → trace annotée, textes non écrits",
+    (await save(create(), { insert: "slug_taken" })).events.join() === "log,insert,conflict",
+  );
+  const updated = await save(edit({ slug: "autre", isActive: null, name_fr: "Nuage" }));
+  check(
+    "catégorie : identifiant jamais modifié, champs changés tracés",
+    updated.result.status === "ok" &&
+      JSON.stringify(updated.writes[0]) === JSON.stringify({ sort_order: 5, is_active: false }) &&
+      JSON.stringify(updated.logs[0]?.metadata) ===
+        JSON.stringify({ changed_fields: ["is_active", "name_fr"], is_active: false }),
+  );
+  check(
+    "catégorie : version périmée → conflit sans écriture",
+    (await save(edit({ version: "2026-12-19T08:00:00+00:00" }))).events.length === 0 &&
+      (await save(edit(), { update: "conflict" })).events.join() === "log,update,conflict",
+  );
+  check(
+    "catégorie : textes non enregistrés signalés",
+    (await save(edit(), { failTexts: true })).result.status === "texts_failed",
+  );
+}
+
+// --- Traductions ----------------------------------------------------------------
+
+{
+  const TRANSLATION: ArticleTranslationRow = {
+    article_id: ARTICLE_ID,
+    locale: "en",
+    title: "Flaw in a router",
+    summary: "Summary of the flaw.",
+    technical_analysis: "Analysis.",
+    deep_analysis: null,
+    potential_impacts: ["Service outage"],
+    affected_audiences: [],
+    defensive_recommendations: ["Apply the fix"],
+    glossary: [{ term: "Router", definition: "Network device" }],
+    confirmed_facts: ["Version 1.2 is affected"],
+    hypotheses: [],
+    source_fingerprint: null,
+    status: "pending_review",
+    translated_by: ADMIN_ID,
+    validated_by: null,
+    validated_at: null,
+    created_at: VERSION,
+    updated_at: VERSION,
+  };
+  const FINGERPRINT = computeSourceFingerprint(ARTICLE);
+  const REPUBLISHED: ArticleRow = {
+    ...ARTICLE,
+    status: "published",
+    updated_at: "2027-01-01T00:00:00Z",
+    glossary: [{ definition: "Équipement réseau | niveau 3", term: "Routeur" }],
+  };
+  const form = (overrides: Record<string, string | null> = {}) =>
+    formOf({
+      ...toTranslationFormValues(TRANSLATION),
+      articleId: ARTICLE_ID,
+      version: VERSION,
+      sourceFingerprint: FINGERPRINT,
+      intent: "save",
+      ...overrides,
+    });
+
+  async function manage(
+    formData: FormData,
+    translation: ArticleTranslationRow | null = TRANSLATION,
+    options: { save?: "conflict" } = {},
+  ) {
+    const parsed = parseTranslationForm(formData);
+
+    if (!parsed.ok) {
+      throw new Error("Formulaire de test invalide");
+    }
+
+    const trace: Trace = { events: [], logs: [] };
+    const patches: TranslationPatch[] = [];
+    const repository: TranslationRepository = {
+      ...traceWriter(trace),
+      async getTranslation() {
+        return { status: "ok", translation };
+      },
+      async saveTranslation(_id, _version, patch) {
+        trace.events.push("save");
+        patches.push(patch);
+        return options.save ?? "updated";
+      },
+    };
+    const result = await manageTranslation(parsed.request, {
+      repository,
+      actorId: ADMIN_ID,
+      now: () => NOW,
+    });
+
+    return { result, patch: patches[0], ...trace };
+  }
+
+  check(
+    "traduction : l'empreinte suit le texte français, pas son statut ni l'ordre des clés",
+    FINGERPRINT === computeSourceFingerprint(REPUBLISHED) &&
+      FINGERPRINT !== computeSourceFingerprint({ ...ARTICLE, hypotheses: ["Nouvelle"] }),
+  );
+
+  const published = await manage(form({ intent: "publish", title: "Router flaw" }));
+  check(
+    "traduction : publication validée, journalisée et liée au français relu",
+    published.result.status === "ok" &&
+      published.events.join() === "log,save" &&
+      published.logs[0]?.action === "translation.publish" &&
+      published.logs[0].entity_id === ARTICLE_ID &&
+      published.patch?.status === "published" &&
+      published.patch.title === "Router flaw" &&
+      published.patch.validated_by === ADMIN_ID &&
+      published.patch.validated_at === NOW.toISOString() &&
+      published.patch.source_fingerprint === FINGERPRINT,
+  );
+  const saved = await manage(form());
+  check(
+    "traduction : enregistrer un brouillon ne le publie pas",
+    saved.result.status === "ok" &&
+      saved.patch !== undefined &&
+      !("status" in saved.patch) &&
+      !("validated_by" in saved.patch),
+  );
+  const live: ArticleTranslationRow = { ...TRANSLATION, status: "published" };
+  const removed = await manage(form({ intent: "unpublish", title: "" }), live);
+  check(
+    "traduction : dépublication sans toucher au texte",
+    removed.result.status === "ok" &&
+      JSON.stringify(removed.patch) ===
+        JSON.stringify({ status: "pending_review", validated_by: null, validated_at: null }),
+  );
+  check(
+    "traduction : transitions impossibles refusées",
+    (await manage(form({ intent: "publish" }), live)).result.status === "invalid_transition" &&
+      (await manage(form({ intent: "unpublish" }))).result.status === "invalid_transition",
+  );
+  check(
+    "traduction : absente, périmée ou modifiée ailleurs → rien d'écrasé",
+    (await manage(form(), null)).result.status === "not_found" &&
+      (await manage(form({ version: "2026-12-19T08:00:00+00:00" }))).events.length === 0 &&
+      (await manage(form(), TRANSLATION, { save: "conflict" })).events.join() ===
+        "log,save,conflict",
+  );
+  const invalid = parseTranslationForm(form({ title: "", glossary: "Router" }));
+  check(
+    "traduction : champs contrôlés comme ceux de l'article",
+    !invalid.ok &&
+      invalid.fieldErrors.title === "required" &&
+      invalid.fieldErrors.glossary === "invalid_line" &&
+      !parseTranslationForm(form({ sourceFingerprint: "x" })).ok,
+  );
+}
 
 console.log(`${passed}/${passed + failed} contrôles réussis (administration, mocks uniquement)`);
 

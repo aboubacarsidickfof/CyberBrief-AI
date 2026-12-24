@@ -140,7 +140,7 @@ function pairs<T>(
 
 type PairBuilder<T> = (left: string, right: string) => T | null;
 
-const contentSchema = z.object({
+export const contentSchema = z.object({
   title: requiredText(300).transform(singleLine),
   summary: requiredText(2500),
   technical_analysis: optionalText(12_000),
@@ -182,7 +182,7 @@ const categoryIdsSchema = z.array(z.guid()).max(20);
 
 const ERROR_CODES: readonly string[] = ["required", "too_long", "too_many", "invalid_line"];
 
-function toErrorCode(message: string): ReviewFieldError {
+export function toErrorCode(message: string): ReviewFieldError {
   return ERROR_CODES.includes(message) ? (message as ReviewFieldError) : "invalid";
 }
 
@@ -275,7 +275,9 @@ function pairsToText(items: readonly unknown[], left: string, right: string): st
 }
 
 /** Textes initiaux du formulaire de relecture. */
-export function toFormValues(article: ArticleRow): Record<ReviewTextField, string> {
+export function toFormValues(
+  article: Pick<ArticleRow, ReviewTextField>,
+): Record<ReviewTextField, string> {
   return {
     title: article.title,
     summary: article.summary ?? "",

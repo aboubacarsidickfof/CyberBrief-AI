@@ -7,9 +7,10 @@ import { createAdminLogWriter } from "./log";
 import type { ReviewRepository } from "./review";
 
 /**
- * Dépôt de relecture. Les articles sont lus et écrits avec la session de
- * l'administrateur : la RLS (`is_admin()`) reste active. Le client
- * `service_role` ne sert qu'à `admin_logs`, qu'aucun client ne peut écrire.
+ * Dépôt de relecture. Les articles sont écrits avec la session de
+ * l'administrateur : la RLS (`is_admin()`) reste active. `service_role` sert à
+ * écrire `admin_logs` et à lire l'article entier : `deep_analysis` n'est lisible
+ * par aucun client. L'action vérifie le rôle avant de créer ce dépôt.
  */
 export async function createReviewRepository(): Promise<ReviewRepository | null> {
   const session = await createSupabaseServerClient();
@@ -23,7 +24,7 @@ export async function createReviewRepository(): Promise<ReviewRepository | null>
     ...createAdminLogWriter(trusted),
 
     async getArticle(id) {
-      const { data, error } = await session.from("articles").select("*").eq("id", id).maybeSingle();
+      const { data, error } = await trusted.from("articles").select("*").eq("id", id).maybeSingle();
 
       if (error) {
         return { status: "error" };

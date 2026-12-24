@@ -1,7 +1,7 @@
 import type { SourceContent, SourceRequest } from "@/lib/validation/admin-sources";
 import type { SourceRow } from "@/types/database";
 
-import type { AdminLogEntry, AdminLogWriter } from "./log";
+import { traced, type AdminLogWriter } from "./log";
 
 /**
  * Cœur de la gestion des sources, indépendant de Supabase (dépôt injecté).
@@ -80,25 +80,4 @@ export async function saveSource(
     },
     () => repository.updateSource(sourceId, version, content),
   );
-}
-
-async function traced(
-  repository: SourceRepository,
-  entry: AdminLogEntry,
-  write: () => Promise<"created" | "updated" | "conflict" | "slug_taken" | "error">,
-): Promise<SaveSourceResult> {
-  const logId = await repository.insertLog(entry);
-
-  if (logId === null) {
-    return { status: "unavailable" };
-  }
-
-  const outcome = await write();
-
-  if (outcome === "created" || outcome === "updated") {
-    return { status: "ok" };
-  }
-
-  await repository.markLogFailed(logId, entry, outcome === "error" ? "error" : "conflict");
-  return { status: outcome === "error" ? "unavailable" : outcome };
 }

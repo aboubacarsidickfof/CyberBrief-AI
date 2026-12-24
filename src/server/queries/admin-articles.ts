@@ -2,14 +2,18 @@ import "server-only";
 
 import type { Locale } from "@/lib/i18n/config";
 import { toStringList } from "@/lib/content/structure";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AdminFilters } from "@/lib/validation/admin";
-import type { AdminLogRow, ArticleRow } from "@/types/database";
+import { TRANSLATION_LOCALE } from "@/lib/validation/admin-translations";
+import { computeSourceFingerprint } from "@/server/admin/translation";
+import type { AdminLogRow, ArticleRow, TranslationStatus } from "@/types/database";
 
 /**
  * Lectures de l'administration, avec la session courante : la RLS ne renvoie
  * les brouillons, analyses et journaux qu'à un administrateur. Les appelants
- * vérifient d'abord le rôle avec `requireAdmin()`.
+ * vérifient d'abord le rôle avec `requireAdmin()`. Seul l'article entier est lu
+ * en `service_role` : `deep_analysis` n'est lisible par aucun client.
  */
 
 export const ADMIN_PAGE_SIZE = 20;
@@ -79,6 +83,8 @@ export type AdminHistoryEntry = Pick<AdminLogRow, "id" | "action" | "created_at"
 
 export type AdminArticleDetail = {
   article: ArticleRow;
+  /** Traduction anglaise ; `isStale` : le français a changé depuis sa relecture. */
+  translation: { status: TranslationStatus; isStale: boolean } | null;
   categories: AdminCategory[];
   selectedCategoryIds: string[];
   cveIds: string[];
@@ -93,13 +99,20 @@ export type AdminArticleResult =
 
 export async function getAdminArticle(id: string, locale: Locale): Promise<AdminArticleResult> {
   const supabase = await createSupabaseServerClient();
+  const trusted = createSupabaseAdminClient();
 
-  if (!supabase) {
+  if (!supabase || !trusted) {
     return { status: "unavailable" };
   }
 
-  const [article, links, categories, names, analysis, logs] = await Promise.all([
-    supabase.from("articles").select("*").eq("id", id).maybeSingle(),
+  const [article, translation, links, categories, names, analysis, logs] = await Promise.all([
+    trusted.from("articles").select("*").eq("id", id).maybeSingle(),
+    supabase
+      .from("article_translations")
+      .select("status, source_fingerprint")
+      .eq("article_id", id)
+      .eq("locale", TRANSLATION_LOCALE)
+      .maybeSingle(),
     supabase.from("article_categories").select("category_id").eq("article_id", id),
     supabase.from("categories").select("id, slug, is_active").order("sort_order"),
     supabase.from("category_translations").select("category_id, name").eq("locale", locale),
@@ -108,6 +121,8 @@ export async function getAdminArticle(id: string, locale: Locale): Promise<Admin
       .select("content")
       .eq("article_id", id)
       .eq("status", "completed")
+      // Une traduction ne porte ni CVE ni inconnues.
+      .neq("level", "translation")
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -121,7 +136,9 @@ export async function getAdminArticle(id: string, locale: Locale): Promise<Admin
       .limit(20),
   ]);
 
-  const failure = [article, links, categories, names, analysis, logs].find(({ error }) => error);
+  const failure = [article, translation, links, categories, names, analysis, logs].find(
+    ({ error }) => error,
+  );
 
   if (failure?.error) {
     console.error("[admin] article read failed", { code: failure.error.code });
@@ -146,6 +163,12 @@ export async function getAdminArticle(id: string, locale: Locale): Promise<Admin
     status: "ok",
     detail: {
       article: article.data,
+      translation: translation.data
+        ? {
+            status: translation.data.status,
+            isStale: translation.data.source_fingerprint !== computeSourceFingerprint(article.data),
+          }
+        : null,
       // Une catégorie désactivée reste visible si l'article l'utilise déjà.
       categories: (categories.data ?? [])
         .filter((row) => row.is_active || selectedCategoryIds.includes(row.id))

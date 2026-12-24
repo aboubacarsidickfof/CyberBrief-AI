@@ -1,21 +1,13 @@
 "use client";
 
-import {
-  startTransition,
-  useActionState,
-  useId,
-  useRef,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 
+import { ConfirmButton } from "@/components/admin/confirm-button";
 import { FormAlert } from "@/components/auth/form-alert";
 import { FieldError } from "@/components/auth/form-field";
-import { inputClassName } from "@/components/auth/form-styles";
+import { inputClassName, textareaClassName } from "@/components/auth/form-styles";
 import { buttonVariants } from "@/components/ui/button";
 import type { Dictionary } from "@/lib/i18n/types";
-import { cn } from "@/lib/utils";
 import type { ReviewFieldErrors, ReviewIntent, ReviewTextField } from "@/lib/validation/admin";
 import { reviewArticleAction } from "@/server/actions/admin-articles";
 import type { ArticleStatus, CriticalityLevel } from "@/types/database";
@@ -55,7 +47,6 @@ const TEXT_FIELDS: {
 ];
 
 const LEVELS = ["low", "medium", "high", "critical"] as const;
-const textareaClassName = cn(inputClassName, "h-auto resize-y py-2.5 leading-relaxed");
 const labelClassName = "text-foreground/90 block text-sm font-medium";
 
 /** Conserve le résultat de l'action quand une nouvelle version recharge les champs. */
@@ -325,76 +316,5 @@ function ReviewFields({
         {children}
       </div>
     </form>
-  );
-}
-
-type ConfirmButtonProps = {
-  intent: ReviewIntent;
-  variant: "primary" | "ghost";
-  label: string;
-  title: string;
-  text: string;
-  confirm: string;
-  cancel: string;
-  pending: boolean;
-  children?: ReactNode;
-};
-
-/** Bouton suivi d'une confirmation dans une boîte de dialogue native. */
-function ConfirmButton({
-  intent,
-  variant,
-  label,
-  title,
-  text,
-  confirm,
-  cancel,
-  pending,
-  children,
-}: ConfirmButtonProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-
-  return (
-    <>
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() => dialogRef.current?.showModal()}
-        className={buttonVariants({ variant, className: "w-full disabled:opacity-60" })}
-      >
-        {label}
-      </button>
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={titleId}
-        className="border-line bg-surface text-foreground m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border p-6 backdrop:bg-black/60"
-      >
-        <div className="space-y-3">
-          <h3 id={titleId} className="text-lg font-semibold">
-            {title}
-          </h3>
-          <p className="text-muted text-sm leading-relaxed">{text}</p>
-          {children}
-          <div className="flex flex-wrap justify-end gap-3 pt-3">
-            <button
-              type="button"
-              onClick={() => dialogRef.current?.close()}
-              className={buttonVariants({ variant: "secondary", size: "sm" })}
-            >
-              {cancel}
-            </button>
-            <button
-              type="submit"
-              name="intent"
-              value={intent}
-              className={buttonVariants({ size: "sm" })}
-            >
-              {confirm}
-            </button>
-          </div>
-        </div>
-      </dialog>
-    </>
   );
 }

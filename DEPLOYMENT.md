@@ -147,6 +147,22 @@ returning user_id, role;
 
 La requête doit retourner une ligne. L'administration est ensuite accessible depuis le tableau de bord. Pour retirer le rôle, exécuter la même requête avec `'free'` : l'accès est coupé dès l'action suivante.
 
+### 4.8 Migrations de la Phase 7
+
+Deux migrations, dans cet ordre, dans le **SQL Editor** :
+
+1. `20261224160000_phase7_admin_additions.sql`, **avant** de déployer le nouveau code.
+2. Déployer le code, avec `SUPABASE_SECRET_KEY` renseignée.
+3. `20261224160100_phase7_deep_analysis_lockdown.sql`, **juste après** : elle ferme l'accès direct à l'analyse approfondie.
+
+> `supabase db push` appliquerait les deux d'un coup. L'ancien code ne pourrait alors plus afficher les fiches d'articles jusqu'au déploiement du nouveau.
+
+Vérifier la fermeture avec la clé publique ; la réponse attendue est une erreur `42501` :
+
+```bash
+curl "https://<projet>.supabase.co/rest/v1/articles?select=deep_analysis&limit=1" -H "apikey: <clé publique>"
+```
+
 ---
 
 ## 5. Développement local
@@ -194,7 +210,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 ### Vérifications avant mise en production
 
 - [ ] Toutes les migrations appliquées sur le projet Supabase de production.
-- [ ] RLS activée et `npm run verify:db` exécuté sur un projet de staging (jamais sur la production) : 250/250.
+- [ ] RLS activée et `npm run verify:db` exécuté sur un projet de staging (jamais sur la production) : 260/260.
 - [ ] Variables d'environnement de production complètes, aucune clé de test.
 - [ ] `NEXT_PUBLIC_APP_URL` en HTTPS et Site URL / Redirect URLs Supabase alignés sur le domaine.
 - [ ] SMTP personnalisé configuré et testé (confirmation d'inscription, réinitialisation).

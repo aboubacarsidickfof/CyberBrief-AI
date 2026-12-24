@@ -27,6 +27,7 @@ export type MonitoredItem = Pick<
 export type MonitoredAnalysis = Pick<
   AiAnalysisRow,
   | "id"
+  | "level"
   | "status"
   | "model"
   | "input_tokens"
@@ -152,7 +153,7 @@ async function listAnalyses(
   let query = supabase
     .from("ai_analyses")
     .select(
-      "id, status, model, input_tokens, output_tokens, estimated_cost_usd, error_message, created_at, article_id, ingest_item_id",
+      "id, level, status, model, input_tokens, output_tokens, estimated_cost_usd, error_message, created_at, article_id, ingest_item_id",
       { count: "exact" },
     );
 
