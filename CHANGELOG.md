@@ -25,6 +25,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Corrigé
 
+- **Filtre par catégorie sans effet** : les pages de catégorie, le filtre des actualités, l'API et « À lire également » renvoyaient les articles de toutes les catégories. La jointure est maintenant imposée à chaque niveau.
 - **Plafond de budget IA** : la dépense du mois était lue en une requête, que Supabase borne à 1 000 lignes par défaut ; au-delà, elle était sous-estimée. Elle est maintenant lue en entier, sinon l'analyse est refusée.
 - **Langue affichée** : un article issu d'une source anglaise mais rédigé en français n'était pas signalé comme tel sur `/en`, et l'était à tort sur `/fr`.
 - **« Mis à jour le »** n'apparaît plus lorsque la date est celle de la publication.

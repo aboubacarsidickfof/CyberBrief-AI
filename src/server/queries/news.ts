@@ -188,13 +188,15 @@ type ArticleDetailRow = {
 
 /** Colonnes d'une carte d'article, aussi imbriquées dans les listes du lecteur. */
 export function cardSelect(innerCategory: boolean): string {
-  const categoryJoin = innerCategory ? "article_categories!inner" : "article_categories";
+  // PostgREST n'écarte un article que si la jointure est imposée à chaque
+  // niveau : sans `categories!inner`, le filtre par catégorie serait sans effet.
+  const join = innerCategory ? "!inner" : "";
 
   return `
     id, slug, title, summary, criticality, is_featured, is_premium, published_at,
     original_locale, image_url, source_url, source_name,
     article_translations ( locale, title, summary, status ),
-    ${categoryJoin} ( categories ( slug, icon, category_translations ( locale, name ) ) ),
+    article_categories${join} ( categories${join} ( slug, icon, category_translations ( locale, name ) ) ),
     sources ( name, slug, url )
   `;
 }
