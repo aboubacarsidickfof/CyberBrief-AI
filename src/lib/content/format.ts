@@ -30,6 +30,17 @@ export function formatContentDate(value: string | null | undefined, locale: Loca
   }).format(date);
 }
 
+/** Date et heure courtes, en UTC (journaux d'administration). */
+export function formatContentDateTime(value: string, locale: Locale): string {
+  const formatted = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(new Date(value));
+
+  return `${formatted} UTC`;
+}
+
 /** Nom lisible d'une langue à partir de son code (repli : code en majuscules). */
 export function contentLanguageLabel(code: string, labels: Record<string, string>): string {
   return labels[code] ?? code.toUpperCase();

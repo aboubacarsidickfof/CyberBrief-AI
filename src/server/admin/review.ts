@@ -1,10 +1,7 @@
-import {
-  allowedIntents,
-  type ArticleContent,
-  type ReviewIntent,
-  type ReviewRequest,
-} from "@/lib/validation/admin";
+import { allowedIntents, type ArticleContent, type ReviewRequest } from "@/lib/validation/admin";
 import type { ArticleRow } from "@/types/database";
+
+import type { AdminLogEntry, AdminLogWriter } from "./log";
 
 /**
  * Cœur de la relecture d'un article, indépendant de Supabase (dépôt injecté).
@@ -19,21 +16,10 @@ export type ArticlePatch = Partial<
   ArticleContent & Pick<ArticleRow, "status" | "published_at" | "validated_by" | "validated_at">
 >;
 
-export type AdminLogEntry = {
-  actor_id: string;
-  action: `article.${ReviewIntent}`;
-  entity_type: "article";
-  entity_id: string;
-  metadata: Record<string, unknown>;
-};
-
-export type ReviewRepository = {
+export type ReviewRepository = AdminLogWriter & {
   getArticle(
     id: string,
   ): Promise<{ status: "ok"; article: ArticleRow } | { status: "not_found" } | { status: "error" }>;
-  /** Retourne l'identifiant de la trace, ou `null` en cas d'échec. */
-  insertLog(entry: AdminLogEntry): Promise<number | null>;
-  markLogFailed(id: number, entry: AdminLogEntry, outcome: "conflict" | "error"): Promise<void>;
   updateArticle(
     id: string,
     version: string,

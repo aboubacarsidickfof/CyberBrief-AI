@@ -18,6 +18,9 @@ import type { ArticleRow, ArticleStatus, CriticalityLevel } from "@/types/databa
  * (jamais ignorée), sous forme de code traduit par l'interface.
  */
 
+/** Identifiant présent dans une URL d'administration. */
+export const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export const REVIEW_INTENTS = ["save", "publish", "to_review", "reject"] as const;
 export type ReviewIntent = (typeof REVIEW_INTENTS)[number];
 

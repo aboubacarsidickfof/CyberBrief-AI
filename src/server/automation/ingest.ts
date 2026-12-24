@@ -146,15 +146,17 @@ export function resolveProcessingStartedAt(rawPayload: unknown, receivedAt: stri
   return receivedAt;
 }
 
+/** Traitement interrompu : resté en `processing` au-delà du délai de reprise. */
+export function isIngestStuck(status: IngestStatus, startedAt: string, now: Date): boolean {
+  return status === "processing" && now.getTime() - Date.parse(startedAt) > STALE_PROCESSING_MS;
+}
+
 function canResume(item: AutomationIngestItem, now: Date): boolean {
   if (item.status === "failed" || item.status === "rejected") {
     return true;
   }
 
-  return (
-    item.status === "processing" &&
-    now.getTime() - Date.parse(item.processingStartedAt) > STALE_PROCESSING_MS
-  );
+  return isIngestStuck(item.status, item.processingStartedAt, now);
 }
 
 export function describeUrlVerificationFailure(reason: UrlVerificationFailureReason): string {

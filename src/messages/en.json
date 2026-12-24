@@ -634,6 +634,126 @@
         "article.to_review": "Returned to review",
         "article.reject": "Rejected"
       }
+    },
+    "nav": {
+      "label": "Administration sections",
+      "articles": "Articles",
+      "sources": "Sources",
+      "monitoring": "Monitoring"
+    },
+    "sources": {
+      "title": "Sources",
+      "description": "The sources that automation is allowed to send.",
+      "add": "Add a source",
+      "newTitle": "New source",
+      "newDescription": "A source must exist and be active for its items to be accepted.",
+      "editTitle": "Edit source",
+      "back": "Back to sources",
+      "emptyTitle": "No sources",
+      "emptyText": "Add a first source to allow ingestion.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "lastReceived": "Last received",
+      "never": "Never",
+      "failures": "Failures in 30 days",
+      "reliabilityShort": "Reliability",
+      "kinds": {
+        "official": "Official",
+        "vendor": "Vendor",
+        "rss": "RSS feed",
+        "api": "API",
+        "gmail": "Gmail",
+        "manual": "Manual"
+      },
+      "fields": {
+        "name": "Name",
+        "slug": "Identifier",
+        "kind": "Type",
+        "url": "Website",
+        "feed_url": "Feed address",
+        "gmail_label": "Gmail label",
+        "reliability": "Reliability (1 to 5)"
+      },
+      "hints": {
+        "slug": "Lowercase letters, digits and hyphens, for example cert-fr. n8n uses it, so it cannot be changed later.",
+        "slugLocked": "Used by n8n (CYBERBRIEF_SOURCE_SLUG), it cannot be changed.",
+        "feed_url": "For reference: the address actually read is also set in n8n.",
+        "active": "An inactive source is refused at ingestion."
+      },
+      "noReliability": "Not rated",
+      "isActive": "Active source",
+      "create": "Add source",
+      "save": "Save",
+      "pending": "Working…",
+      "saved": "Source saved.",
+      "errors": {
+        "forbidden": "Your session has expired or lacks administrator rights.",
+        "invalid": "Some fields need correcting. Your input has been kept.",
+        "conflict": "This source was changed after you opened it. Nothing was overwritten: reload the page.",
+        "slug_taken": "This identifier is already in use.",
+        "not_found": "This source no longer exists.",
+        "unavailable": "The change could not be confirmed. Reload the page before trying again."
+      },
+      "fieldErrors": {
+        "required": "This field is required.",
+        "too_long": "Text is too long.",
+        "invalid": "Invalid value.",
+        "taken": "This identifier is already in use."
+      }
+    },
+    "monitoring": {
+      "title": "Monitoring",
+      "description": "What automation and AI processed, missed and cost.",
+      "usage": {
+        "title": "AI cost this month",
+        "of": "of {budget}",
+        "used": "{percent}% of the cap",
+        "analyses": "Analyses",
+        "failures": "Failed",
+        "warning": "More than 80% of the cap has been used.",
+        "exceeded": "Cap reached: new analyses are refused until next month or until the cap is raised.",
+        "unavailable": "This month's cost could not be read in full. As a safeguard, new analyses are also refused in that case."
+      },
+      "viewsLabel": "Monitoring views",
+      "statusLabel": "Status",
+      "views": {
+        "items": "Received items",
+        "analyses": "AI analyses",
+        "logs": "n8n logs"
+      },
+      "status": {
+        "attention": "Needs attention",
+        "all": "All",
+        "failed": "Failed",
+        "processing": "In progress",
+        "processed": "Processed",
+        "duplicate": "Duplicate",
+        "received": "Received",
+        "rejected": "Refused",
+        "completed": "Completed",
+        "pending": "Pending",
+        "partial": "Partial",
+        "running": "Running",
+        "success": "Succeeded",
+        "stuck": "Stuck"
+      },
+      "emptyTitle": "Nothing to show",
+      "emptyText": {
+        "items": "No received item matches this filter.",
+        "analyses": "No analysis matches this filter.",
+        "logs": "No log received. The latest version of the supplied n8n workflow sends one per run: import it again if needed."
+      },
+      "untitled": "Untitled",
+      "unknownSource": "Unknown source",
+      "attempts": "Attempts",
+      "openArticle": "Open article",
+      "openSource": "Original page",
+      "model": "Model",
+      "cost": "Cost",
+      "tokens": "Tokens",
+      "unknownCost": "unknown",
+      "run": "Run",
+      "details": "Error details"
     }
   }
 }

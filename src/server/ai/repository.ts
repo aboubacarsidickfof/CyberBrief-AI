@@ -9,6 +9,7 @@ import type {
   NewAiAnalysisRow,
   NewArticleRow,
 } from "./analyze";
+import { readMonthlyUsage } from "./usage";
 
 /**
  * Dépôt Supabase de la couche IA (`service_role`, `server-only`).
@@ -19,8 +20,6 @@ import type {
  * filtrée via le chemin JSON `content->>fingerprint`.
  */
 
-const MONTHLY_ROWS_LIMIT = 5000;
-
 export function createSupabaseAiAnalysisRepository(): AiAnalysisRepository | null {
   const supabase = createSupabaseAdminClient();
 
@@ -30,29 +29,7 @@ export function createSupabaseAiAnalysisRepository(): AiAnalysisRepository | nul
 
   return {
     async getMonthlySpendUsd(monthStartIso: string): Promise<number | null> {
-      const { data, error } = await supabase
-        .from("ai_analyses")
-        .select("estimated_cost_usd")
-        .gte("created_at", monthStartIso)
-        .order("created_at", { ascending: false })
-        .limit(MONTHLY_ROWS_LIMIT);
-
-      if (error) {
-        return null;
-      }
-
-      let total = 0;
-
-      for (const row of data ?? []) {
-        const raw = row.estimated_cost_usd;
-        const value = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : 0;
-
-        if (Number.isFinite(value) && value > 0) {
-          total += value;
-        }
-      }
-
-      return Math.round(total * 1_000_000) / 1_000_000;
+      return (await readMonthlyUsage(supabase, monthStartIso))?.totalUsd ?? null;
     },
 
     async findCompletedAnalysisByFingerprint(

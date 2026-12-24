@@ -16,7 +16,7 @@ Plateforme internationale de veille et d'information en cybersécurité : actual
 - [Variables d'environnement](#variables-denvironnement)
 - [Structure du projet](#structure-du-projet)
 - [Routes disponibles (Phases 1–6)](#routes-disponibles-phases-16)
-- [Administration (Phase 7, tranche 1)](#administration-phase-7-tranche-1)
+- [Administration (Phase 7, tranches 1 et 2)](#administration-phase-7-tranches-1-et-2)
 - [Automatisation n8n (Phase 6)](#automatisation-n8n-phase-6)
 - [Couche IA (Phase 5)](#couche-ia-phase-5)
 - [Centre de contenu et API publique (Phase 4)](#centre-de-contenu-et-api-publique-phase-4)
@@ -97,20 +97,20 @@ npm run verify:db
 
 ## Scripts npm
 
-| Script                      | Commande                            | Rôle                                                                                                                               |
-| --------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`               | `next dev`                          | Serveur de développement                                                                                                           |
-| `npm run build`             | `next build`                        | Build de production                                                                                                                |
-| `npm start`                 | `next start`                        | Serveur de production (après build)                                                                                                |
-| `npm run lint`              | `eslint .`                          | Analyse statique                                                                                                                   |
-| `npm run typecheck`         | `next typegen && tsc --noEmit`      | Génère les types de routes puis vérifie TypeScript                                                                                 |
-| `npm run format`            | `prettier --write .`                | Formate le code                                                                                                                    |
-| `npm run format:check`      | `prettier --check .`                | Vérifie le formatage                                                                                                               |
-| `npm run check`             | lint + typecheck + build            | Contrôle complet                                                                                                                   |
-| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test                                |
-| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (129 contrôles) : aucun appel réseau réel, aucune écriture en base           |
-| `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (97 contrôles) : aucun réseau ni écriture |
-| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Relecture des articles : saisie, transitions, conflits, journal et langue (39 contrôles) : aucun réseau ni écriture                |
+| Script                      | Commande                            | Rôle                                                                                                                                |
+| --------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`               | `next dev`                          | Serveur de développement                                                                                                            |
+| `npm run build`             | `next build`                        | Build de production                                                                                                                 |
+| `npm start`                 | `next start`                        | Serveur de production (après build)                                                                                                 |
+| `npm run lint`              | `eslint .`                          | Analyse statique                                                                                                                    |
+| `npm run typecheck`         | `next typegen && tsc --noEmit`      | Génère les types de routes puis vérifie TypeScript                                                                                  |
+| `npm run format`            | `prettier --write .`                | Formate le code                                                                                                                     |
+| `npm run format:check`      | `prettier --check .`                | Vérifie le formatage                                                                                                                |
+| `npm run check`             | lint + typecheck + build            | Contrôle complet                                                                                                                    |
+| `npm run verify:db`         | `node scripts/verify-database.mjs`  | Matrice de vérification base + RLS (250 contrôles) : crée puis supprime ses propres données de test                                 |
+| `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (134 contrôles) : aucun appel réseau réel, aucune écriture en base            |
+| `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture |
+| `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, sources, suivi, conflits et journal (51 contrôles) : aucun réseau ni écriture                           |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -241,6 +241,8 @@ cyberbrief-ai/
 | `/fr/auth/callback`, `/en/auth/callback`                  | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
 | `/fr/admin`, `/en/admin`                                  | GET     | Relecture des articles (admin, noindex) : `?status=`, `?criticality=`, `?q=`, `?page=` ; articles à relire par défaut                                                  |
 | `/{locale}/admin/articles/:id`                            | GET     | Fiche de relecture : corriger, publier, rejeter, dépublier (admin, noindex)                                                                                            |
+| `/{locale}/admin/sources`, `/new`, `/:id`                 | GET     | Sources d'ingestion : liste, ajout, modification, désactivation (admin, noindex)                                                                                       |
+| `/{locale}/admin/monitoring`                              | GET     | Suivi : `?view=items\|analyses\|logs`, `?status=`, `?page=` (admin, noindex)                                                                                           |
 | Slugs de mauvaise langue                                  | GET     | Redirection 307 vers le slug canonique de la langue courante en conservant la query string (`/fr/news` → `/fr/actualites`, `/en/tableau-de-bord` → `/en/dashboard`, …) |
 
 Assets de marque servis : `/favicon.ico` (16/32/48/256 px), `/icon.png` (256 px), `/apple-icon.png` (180 px), `/og-image.png` (1200×630).
@@ -258,18 +260,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Sorties structurées et validées** (`src/lib/ai/schemas.ts`, `src/lib/ai/sanitize.ts`) : trois schémas stricts (`quick_summary`, `technical_analysis`, `deep_analysis`) validés par Zod, quel que soit le fournisseur ; nouvelle tentative bornée (`OPENAI_MAX_ATTEMPTS`) avec note de correction, puis statut `failed` sans article. Les références sont limitées à l'URL source et aux URL `https://` réellement présentes dans la source ; les identifiants CVE ne sont conservés que s'ils y figurent ; les caractères de contrôle sont retirés.
 - **Traçabilité et coûts** (`src/lib/ai/fingerprint.ts`, `src/lib/ai/pricing.ts`) : empreinte SHA-256 (URL normalisée sans paramètres de suivi + contenu + niveau + modèle + version de prompt) stockée dans `ai_analyses.content.fingerprint` ; cache complet si une analyse identique est déjà `completed` ; blocage si un article existe déjà pour la même URL source ; plafond mensuel `OPENAI_MONTHLY_BUDGET_USD` vérifié avant tout appel ; tokens, modèle, version de prompt et coût estimé enregistrés par appel. `OPENAI_INPUT_PRICE_PER_MTOK` / `OPENAI_OUTPUT_PRICE_PER_MTOK` fournissent des tarifs indicatifs (ignorés en mode `ollama`).
 - **Écriture serveur et validation humaine** (`src/server/ai/analyze.ts`, `repository.ts`, `analyze-source.ts`) : le cœur `analyzeSource()` reçoit client et dépôt par injection (testable sans réseau) ; le dépôt Supabase utilise `service_role` (`server-only`). Une analyse réussie crée une ligne `ai_analyses` (`completed`) et un article **`pending_review`** uniquement, avec `published_at`, `created_by`, `validated_by` et `validated_at` à `null` ; l'analyse approfondie marque l'article `is_premium = true`. Aucune publication automatique : le webhook d'ingestion signé (Phase 6) est le seul déclencheur et appelle `analyzeSource()`.
-- **Vérification sans appel payant** : `npm run verify:ai` exécute **129/129 contrôles** avec des clients (OpenAI/Ollama via `fetch` simulé) et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`, requête et réponse Ollama, erreurs HTTP/JSON). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
+- **Vérification sans appel payant** : `npm run verify:ai` exécute **134/134 contrôles** avec des clients (OpenAI/Ollama via `fetch` simulé) et un dépôt simulés (prompts et injection, schémas, nettoyage CVE/URL, empreinte, coût, retries, échecs, plafond, cache, doublon, slug, statut `pending_review`, requête et réponse Ollama, erreurs HTTP/JSON). Détail dans [SECURITY.md](SECURITY.md) et [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Administration (Phase 7, tranche 1)
+## Administration (Phase 7, tranches 1 et 2)
 
 - **Relecture** : `/{locale}/admin` liste les articles à relire ; la fiche affiche la source d'origine, les CVE citées et l'historique à côté du texte de l'IA, entièrement modifiable.
 - **Décisions** : enregistrer, publier (confirmation), rejeter (motif obligatoire), dépublier. La publication enregistre le validateur et la date.
+- **Sources** : `/{locale}/admin/sources` liste, ajoute, modifie et désactive les sources. L'identifiant est figé après création (n8n s'en sert) ; l'adresse du flux se règle aussi dans n8n.
+- **Suivi** : `/{locale}/admin/monitoring` affiche le coût IA du mois face au plafond, les éléments reçus (échecs et blocages d'abord), les analyses en échec et les journaux n8n.
 - **Protection** : rôle revérifié à chaque action, écriture sous RLS, trace dans `admin_logs` écrite avant la modification, conflit détecté si l'article a changé depuis son ouverture.
 - **Langue** : les articles sont rédigés en français. Sans traduction publiée, le site anglais les signale comme version originale (français).
 - **Premier administrateur** : voir [DEPLOYMENT.md](DEPLOYMENT.md) § 4.7. `SUPABASE_SECRET_KEY` est requise pour écrire le journal.
-- **Vérification** : `npm run verify:admin` (39 contrôles, mocks uniquement).
+- **Vérification** : `npm run verify:admin` (51 contrôles, mocks uniquement).
 
 ---
 
@@ -282,7 +286,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Journalisation** (`src/server/automation/logs.ts`) : `automation_logs` (écriture `service_role` uniquement) avec `runId`, `workflowName`, `status` (`running`, `success`, `partial`, `failed`), étape, message, erreurs, durée et références optionnelles vérifiées (`sourceSlug`, `ingestItemId`, `articleId`) ; réponse `201`.
 - **Dépôt et routes** (`src/server/automation/repository.ts`, `service.ts`, `src/app/api/v1/automation/*`) : dépôt Supabase `service_role` (`server-only`), `await connection()`, `maxDuration = 60` sur l'ingestion, `Cache-Control: no-store`. Aucune migration supplémentaire : `sources`, `ingest_items` et `automation_logs` existent déjà.
 - **Workflow n8n** : [`automation/n8n/cyberbrief-rss-to-ingest.json`](automation/n8n/cyberbrief-rss-to-ingest.json) (planification → flux RSS → normalisation + signature HMAC → `POST /api/v1/automation/ingest`, livré inactif et sans secret) et [`automation/n8n/README.md`](automation/n8n/README.md) (contrat des webhooks, prérequis Docker, exemple SQL pour créer une source active, variantes Gmail/NVD/KEV, exemple de signature).
-- **Vérification sans réseau** : `npm run verify:automation` exécute **97/97 contrôles** avec dépôts, `fetch` et `lookup` simulés (HMAC, anti-rejeu, corps borné, schémas, anti-SSRF, ingestion nominale/cache/doublon/course/reprise/échecs/URL refusée, journaux). Aucun workflow n8n réel ni écriture en base lors de cette vérification.
+- **Vérification sans réseau** : `npm run verify:automation` exécute **103/103 contrôles** avec dépôts, `fetch` et `lookup` simulés (HMAC, anti-rejeu, corps borné, schémas, anti-SSRF, ingestion nominale/cache/doublon/course/reprise/échecs/URL refusée, journaux). Aucun workflow n8n réel ni écriture en base lors de cette vérification.
 
 ---
 
@@ -366,20 +370,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                       |
-| ----- | ----------------------------------- | -------------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                                 |
-| 2     | Identité visuelle et interface      | **Terminée**                                 |
-| 3     | Base de données et authentification | **Terminée**                                 |
-| 4     | Système d'actualités                | **Livrée — en attente de validation**        |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation**        |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation**        |
-| 7     | Administration                      | **En cours** — relecture des articles livrée |
-| 8     | Comptes utilisateurs                | Planifiée                                    |
-| 9     | Abonnements et paiements (Stripe)   | Planifiée                                    |
-| 10    | PWA                                 | Planifiée                                    |
-| 11    | Sécurité et tests                   | Planifiée                                    |
-| 12    | Déploiement                         | Planifiée                                    |
+| Phase | Contenu                             | Statut                                                         |
+| ----- | ----------------------------------- | -------------------------------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                                                   |
+| 2     | Identité visuelle et interface      | **Terminée**                                                   |
+| 3     | Base de données et authentification | **Terminée**                                                   |
+| 4     | Système d'actualités                | **Livrée — en attente de validation**                          |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation**                          |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation**                          |
+| 7     | Administration                      | **En cours** — relecture des articles, sources et suivi livrés |
+| 8     | Comptes utilisateurs                | Planifiée                                                      |
+| 9     | Abonnements et paiements (Stripe)   | Planifiée                                                      |
+| 10    | PWA                                 | Planifiée                                                      |
+| 11    | Sécurité et tests                   | Planifiée                                                      |
+| 12    | Déploiement                         | Planifiée                                                      |
 
 ---
 

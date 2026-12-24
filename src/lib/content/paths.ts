@@ -1,5 +1,6 @@
 import { authPath, authRoutes, type AuthRouteKey } from "@/lib/auth/paths";
 import { isLocale, localizedPath, type Locale } from "@/lib/i18n/config";
+import { MONITORING_VIEWS, type MonitoringFilters } from "@/lib/validation/admin-monitoring";
 
 /**
  * Routes publiques du centre de contenu, déclinées par langue.
@@ -80,6 +81,25 @@ export function adminListHref(
     criticality: filters.criticality,
     q: filters.q,
     page: filters.page && filters.page > 1 ? filters.page : undefined,
+  });
+}
+
+export function adminSourcesPath(locale: Locale): string {
+  return `${adminPath(locale)}/sources`;
+}
+
+/** Fiche d'une source (`new` : formulaire de création). */
+export function adminSourcePath(locale: Locale, id: string): string {
+  return `${adminSourcesPath(locale)}/${encodeURIComponent(id)}`;
+}
+
+/** Suivi de l'automatisation et de l'IA ; les valeurs par défaut sont omises. */
+export function adminMonitoringHref(locale: Locale, filters?: MonitoringFilters): string {
+  return appendQuery(`${adminPath(locale)}/monitoring`, {
+    view: filters && filters.view !== "items" ? filters.view : undefined,
+    status:
+      filters && filters.status !== MONITORING_VIEWS[filters.view][0] ? filters.status : undefined,
+    page: filters && filters.page > 1 ? filters.page : undefined,
   });
 }
 
@@ -211,9 +231,8 @@ export function switchLocalePath(pathname: string, target: Locale): string {
   }
 
   if (section === "admin") {
-    return tail[0] === "articles" && tail[1]
-      ? adminArticlePath(target, tail[1])
-      : adminPath(target);
+    // Mêmes segments dans les deux langues.
+    return `/${[target, ...segments.slice(1)].join("/")}`;
   }
 
   for (const key of Object.keys(authRoutes) as AuthRouteKey[]) {

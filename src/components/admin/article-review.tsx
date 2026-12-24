@@ -10,15 +10,13 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { linkClassName } from "@/components/auth/form-styles";
 import { StatePanel } from "@/components/content/state-panel";
 import { requireAdmin } from "@/lib/auth/dal";
-import { contentLanguageLabel } from "@/lib/content/format";
+import { contentLanguageLabel, formatContentDateTime } from "@/lib/content/format";
 import { adminArticlePath, adminPath, articlePath } from "@/lib/content/paths";
 import { safeHttpsUrl } from "@/lib/content/structure";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/types";
-import { allowedIntents, toFormValues } from "@/lib/validation/admin";
+import { allowedIntents, toFormValues, UUID_PATTERN } from "@/lib/validation/admin";
 import { getAdminArticle, type AdminHistoryEntry } from "@/server/queries/admin-articles";
-
-const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 type ArticleReviewProps = { locale: Locale; dict: Dictionary; id: string };
 
@@ -175,17 +173,11 @@ function HistoryItem({
   locale: Locale;
 }) {
   const label = copy.history[entry.action as keyof typeof copy.history] ?? entry.action;
-  const date = new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "UTC",
-  }).format(new Date(entry.created_at));
-
   return (
     <li>
       <p className="text-foreground">{label}</p>
       <p className="text-muted text-xs">
-        {entry.actorName ?? copy.unknownActor} · {date} UTC
+        {entry.actorName ?? copy.unknownActor} · {formatContentDateTime(entry.created_at, locale)}
       </p>
       {entry.reason ? <p className="text-foreground/90 mt-1">{entry.reason}</p> : null}
     </li>

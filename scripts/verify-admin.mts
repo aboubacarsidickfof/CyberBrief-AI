@@ -1,19 +1,28 @@
 import { isProtectedPath } from "../src/lib/auth/paths";
 import { resolveContentLanguage } from "../src/lib/content/language";
-import { adminArticlePath, adminListHref, switchLocalePath } from "../src/lib/content/paths";
+import {
+  adminArticlePath,
+  adminListHref,
+  adminMonitoringHref,
+  switchLocalePath,
+} from "../src/lib/content/paths";
 import {
   allowedIntents,
   parseAdminFilters,
   parseReviewForm,
   toFormValues,
 } from "../src/lib/validation/admin";
+import { parseSourceForm, toSourceFormValues } from "../src/lib/validation/admin-sources";
+import { parseMonitoringFilters } from "../src/lib/validation/admin-monitoring";
+import type { AdminLogEntry } from "../src/server/admin/log";
+import { saveSource, type SourceRepository } from "../src/server/admin/sources";
+import { isIngestStuck } from "../src/server/automation/ingest";
 import {
   reviewArticle,
-  type AdminLogEntry,
   type ArticlePatch,
   type ReviewRepository,
 } from "../src/server/admin/review";
-import type { ArticleRow } from "../src/types/database";
+import type { ArticleRow, SourceRow } from "../src/types/database";
 
 /**
  * Vérification de l'administration (Phase 7) sans réseau ni écriture en base :
@@ -429,6 +438,198 @@ check(
     resolveContentLanguage("en", false).isFallback &&
     resolveContentLanguage("en", false).contentLocale === "fr" &&
     !resolveContentLanguage("en", true).isFallback,
+);
+
+// --- Sources --------------------------------------------------------------------
+
+{
+  const SOURCE: SourceRow = {
+    id: "77777777-7777-4777-8777-777777777777",
+    name: "CERT-FR",
+    slug: "cert-fr",
+    kind: "official",
+    url: "https://www.cert.ssi.gouv.fr/",
+    feed_url: "https://www.cert.ssi.gouv.fr/feed/",
+    gmail_label: null,
+    reliability: 5,
+    is_active: true,
+    last_fetched_at: null,
+    created_at: VERSION,
+    updated_at: VERSION,
+  };
+  const sourceForm = (overrides: Record<string, string | null> = {}) => {
+    const form = new FormData();
+    const values = { ...toSourceFormValues(SOURCE), isActive: "on", ...overrides };
+    for (const [key, value] of Object.entries(values)) if (value !== null) form.set(key, value);
+    return form;
+  };
+  const editForm = (overrides: Record<string, string | null> = {}) =>
+    sourceForm({ sourceId: SOURCE.id, version: VERSION, ...overrides });
+  const errors = (form: FormData) => {
+    const parsed = parseSourceForm(form);
+    return parsed.ok ? {} : parsed.fieldErrors;
+  };
+  const save = async (
+    form: FormData,
+    options: {
+      failLog?: boolean;
+      insert?: "created" | "slug_taken" | "error";
+      update?: "updated" | "conflict" | "error";
+    } = {},
+  ) => {
+    const events: string[] = [];
+    const logs: AdminLogEntry[] = [];
+    const writes: Record<string, unknown>[] = [];
+    const repository: SourceRepository = {
+      async getSource(id) {
+        return id === SOURCE.id ? { status: "ok", source: SOURCE } : { status: "not_found" };
+      },
+      async insertLog(entry) {
+        if (options.failLog) return null;
+        events.push("log");
+        logs.push(entry);
+        return 1;
+      },
+      async markLogFailed(_id, _entry, outcome) {
+        events.push(outcome);
+      },
+      async insertSource(row) {
+        events.push("insert");
+        writes.push(row);
+        return options.insert ?? "created";
+      },
+      async updateSource(_id, _version, patch) {
+        events.push("update");
+        writes.push(patch);
+        return options.update ?? "updated";
+      },
+    };
+    const parsed = parseSourceForm(form);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.fieldErrors));
+    const result = await saveSource(parsed.request, {
+      repository,
+      actorId: ADMIN_ID,
+      createId: () => SOURCE.id,
+    });
+    return { result, events, logs, writes };
+  };
+
+  check(
+    "source : champs obligatoires et formats refusés",
+    JSON.stringify(
+      errors(
+        sourceForm({
+          name: " ",
+          slug: "Cert FR",
+          kind: "autre",
+          url: "http://a.example",
+          feed_url: "ftp://a.example",
+          reliability: "6",
+        }),
+      ),
+    ) ===
+      JSON.stringify({
+        name: "required",
+        slug: "invalid",
+        kind: "invalid",
+        url: "invalid",
+        feed_url: "invalid",
+        reliability: "invalid",
+      }),
+  );
+  check(
+    "source : identifiant limité à ce que le webhook accepte (80)",
+    errors(sourceForm({ slug: "a".repeat(81) })).slug === "too_long" &&
+      errors(sourceForm({ slug: "a".repeat(80) })).slug === undefined,
+  );
+  check(
+    "source : modification sans version valide refusée",
+    errors(editForm({ version: "hier" })).form === "invalid" &&
+      errors(editForm({ sourceId: "x" })).form === "invalid",
+  );
+
+  const created = await save(
+    sourceForm({ url: "", feed_url: "", reliability: "", isActive: null, gmail_label: " A " }),
+  );
+  check(
+    "source : création journalisée avant l'écriture, champs vides à null",
+    created.result.status === "ok" &&
+      created.events.join() === "log,insert" &&
+      created.logs[0]?.action === "source.create" &&
+      created.logs[0].entity_id === SOURCE.id &&
+      JSON.stringify(created.writes[0]) ===
+        JSON.stringify({
+          id: SOURCE.id,
+          slug: "cert-fr",
+          name: "CERT-FR",
+          kind: "official",
+          url: null,
+          feed_url: null,
+          gmail_label: "A",
+          reliability: null,
+          is_active: false,
+        }),
+  );
+
+  const taken = await save(sourceForm(), { insert: "slug_taken" });
+  check(
+    "source : identifiant déjà pris signalé, trace annotée",
+    taken.result.status === "slug_taken" && taken.events.join() === "log,insert,conflict",
+  );
+
+  const updated = await save(editForm({ slug: "autre", isActive: null }));
+  check(
+    "source : identifiant jamais modifié, désactivation tracée",
+    updated.result.status === "ok" &&
+      !("slug" in (updated.writes[0] ?? {})) &&
+      updated.writes[0]?.is_active === false &&
+      JSON.stringify(updated.logs[0]?.metadata) ===
+        JSON.stringify({ changed_fields: ["is_active"], is_active: false }),
+  );
+
+  const stale = await save(editForm({ version: "2026-12-19T08:00:00.000000+00:00" }));
+  check(
+    "source : version périmée → conflit sans écriture",
+    stale.result.status === "conflict" && stale.events.length === 0,
+  );
+  const raced = await save(editForm(), { update: "conflict" });
+  check(
+    "source : modification concurrente → conflit, trace annotée",
+    raced.result.status === "conflict" && raced.events.join() === "log,update,conflict",
+  );
+  const untraced = await save(editForm(), { failLog: true });
+  check(
+    "source : sans trace, aucune écriture",
+    untraced.result.status === "unavailable" && untraced.events.length === 0,
+  );
+}
+
+// --- Suivi ----------------------------------------------------------------------
+
+check(
+  "suivi : échecs et blocages par défaut, valeurs invalides ignorées",
+  JSON.stringify(parseMonitoringFilters({})) ===
+    JSON.stringify({ view: "items", status: "attention", page: 1 }) &&
+    JSON.stringify(parseMonitoringFilters({ view: "x", status: "x", page: "-1" })) ===
+      JSON.stringify({ view: "items", status: "attention", page: 1 }) &&
+    JSON.stringify(parseMonitoringFilters({ view: "logs", status: "failed", page: "2" })) ===
+      JSON.stringify({ view: "logs", status: "failed", page: 2 }) &&
+    parseMonitoringFilters({ view: "logs", status: "processed" }).status === "all",
+);
+check(
+  "suivi : bloqué seulement après 15 minutes de traitement",
+  isIngestStuck("processing", "2026-12-24T09:44:00Z", NOW) &&
+    !isIngestStuck("processing", "2026-12-24T09:46:00Z", NOW) &&
+    !isIngestStuck("failed", "2026-12-24T09:00:00Z", NOW),
+);
+check(
+  "chemins : suivi filtré et changement de langue dans l'administration",
+  adminMonitoringHref("fr", { view: "items", status: "attention", page: 1 }) ===
+    "/fr/admin/monitoring" &&
+    adminMonitoringHref("en", { view: "logs", status: "failed", page: 2 }) ===
+      "/en/admin/monitoring?view=logs&status=failed&page=2" &&
+    switchLocalePath("/fr/admin/sources/new", "en") === "/en/admin/sources/new" &&
+    switchLocalePath("/en/admin/monitoring", "fr") === "/fr/admin/monitoring",
 );
 
 console.log(`${passed}/${passed + failed} contrôles réussis (administration, mocks uniquement)`);

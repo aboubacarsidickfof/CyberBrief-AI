@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
 import { computeUrlHash, normalizeSourceUrl } from "../src/lib/ai/fingerprint";
 import {
   AUTOMATION_SIGNATURE_HEADER,
@@ -1455,6 +1458,97 @@ function createFakeLogRepository(state: FakeLogState): AutomationLogRepository {
     repository: createFakeLogRepository(state),
   });
   check("journal : échec d'insertion → unavailable", result.status === "unavailable");
+}
+
+// --- Workflow n8n fourni --------------------------------------------------------
+
+{
+  type WorkflowNode = {
+    name: string;
+    type: string;
+    onError?: string;
+    parameters: { jsCode?: string; url?: string };
+  };
+  const workflow = JSON.parse(
+    readFileSync("automation/n8n/cyberbrief-rss-to-ingest.json", "utf8"),
+  ) as {
+    nodes: WorkflowNode[];
+    connections: Record<string, { main: { node: string }[][] }>;
+    active: boolean;
+  };
+  const chain = ["Toutes les 30 minutes"];
+
+  for (let next: string | undefined = chain[0]; next;) {
+    next = workflow.connections[next]?.main[0]?.[0]?.node;
+    if (next) chain.push(next);
+  }
+
+  const node = (name: string) => workflow.nodes.find((entry) => entry.name === name);
+  const summarize = (responses: unknown[]) => {
+    const code = node("Résumer et signer le journal")?.parameters.jsCode ?? "return [];";
+    const execute = new Function("require", "$env", "items", "$execution", "$workflow", code);
+    const [output] = execute(
+      createRequire(import.meta.url),
+      { AUTOMATION_WEBHOOK_SECRET: SECRET, CYBERBRIEF_APP_URL: "https://app.example/" },
+      responses.map((json) => ({ json })),
+      { id: "812" },
+      { name: "CyberBrief" },
+    ) as { json: { rawBody: string; headers: Record<string, string>; targetUrl: string } }[];
+    return output?.json;
+  };
+  const ok = (status: string) => ({ statusCode: 200, body: { data: { status } } });
+  const payloadOf = (responses: unknown[]) =>
+    logPayloadSchema.safeParse(JSON.parse(summarize(responses)?.rawBody ?? "null")).data;
+
+  check(
+    "workflow : inactif, le journal part après l'ingestion",
+    !workflow.active &&
+      chain
+        .join(" > ")
+        .endsWith(
+          "POST /api/v1/automation/ingest > Résumer et signer le journal > POST /api/v1/automation/logs",
+        ),
+  );
+  check(
+    "workflow : un élément refusé n'interrompt pas l'exécution",
+    node("POST /api/v1/automation/ingest")?.onError === "continueRegularOutput",
+  );
+
+  const signed = summarize([ok("processed"), ok("duplicate")]);
+  check(
+    "workflow : journal signé et accepté par le schéma",
+    signed?.targetUrl === "https://app.example/api/v1/automation/logs" &&
+      createAutomationSignature(
+        SECRET,
+        signed.headers["X-CyberBrief-Timestamp"] ?? "",
+        signed.rawBody,
+      ) === signed.headers["X-CyberBrief-Signature"],
+  );
+
+  const success = payloadOf([ok("processed"), ok("duplicate")]);
+  check(
+    "workflow : exécution réussie",
+    success?.status === "success" &&
+      success.runId === "n8n-812" &&
+      success.sourceSlug === "cert-fr",
+  );
+
+  const partial = payloadOf([
+    ok("processed"),
+    { statusCode: 200, body: { data: { status: "failed", error: "Budget atteint" } } },
+    { error: { message: "timeout" } },
+  ]);
+  check(
+    "workflow : échecs partiels comptés et détaillés",
+    partial?.status === "partial" &&
+      JSON.stringify(partial.errorDetails) ===
+        JSON.stringify({ errors: ["Budget atteint", "timeout"] }),
+  );
+  check(
+    "workflow : aucun succès → échec",
+    payloadOf([{ statusCode: 503, body: { error: { code: "service_unavailable" } } }])?.status ===
+      "failed",
+  );
 }
 
 // -----------------------------------------------------------------------------

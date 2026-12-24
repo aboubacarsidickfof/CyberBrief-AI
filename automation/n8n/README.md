@@ -33,7 +33,7 @@ Un élément `failed` peut être rejoué avec la même charge utile : la ligne `
 ## 2. Prérequis côté application
 
 1. Renseigner `AUTOMATION_WEBHOOK_SECRET` dans `.env.local` (et dans les variables Vercel en Phase 12). Générer avec `openssl rand -hex 32`.
-2. Créer au moins une source active dans `sources` (exemple pour le CERT-FR) :
+2. Créer au moins une source active dans **Administration → Sources**, ou en SQL (exemple pour le CERT-FR) :
 
 ```sql
 insert into public.sources (name, slug, kind, url, feed_url, reliability, is_active)
@@ -68,12 +68,16 @@ environment:
 
 ## 4. Workflow fourni
 
-[`cyberbrief-rss-to-ingest.json`](cyberbrief-rss-to-ingest.json) : planification toutes les 30 minutes → lecture d'un flux RSS → normalisation + signature HMAC → `POST /api/v1/automation/ingest`. Il est livré **inactif** (`active: false`).
+[`cyberbrief-rss-to-ingest.json`](cyberbrief-rss-to-ingest.json) : planification toutes les 30 minutes → lecture d'un flux RSS → normalisation + signature HMAC → `POST /api/v1/automation/ingest` → résumé signé envoyé à `POST /api/v1/automation/logs`. Il est livré **inactif** (`active: false`).
 
 1. Importer le JSON dans n8n (**Workflows → Import from File**).
 2. Adapter l'URL du flux RSS (CERT-FR par défaut) et, si besoin, le `sourceSlug`, `originalLocale`, `kind` et `analysisLevel` dans le nœud « Normaliser et signer (HMAC) ».
 3. Exécuter manuellement sur un élément pour vérifier la réponse `200` et l'apparition de l'article en `pending_review` (visible en base/admin, jamais publié).
 4. Activer le workflow une fois le test concluant.
+
+Chaque exécution envoie un journal, visible dans **Administration → Suivi → Journaux n8n**. Un élément refusé n'interrompt pas les autres : il est compté comme échec dans ce journal. Une panne du flux RSS lui-même arrête le workflow avant l'envoi : elle se voit dans l'historique d'exécutions de n8n et par la date de dernière réception de la source.
+
+Si vous aviez importé une version antérieure, réimportez le fichier puis reportez vos réglages.
 
 ### Variantes Gmail / NVD / CISA KEV
 

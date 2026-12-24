@@ -8,12 +8,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Ajouté
 
+- **Phase 7, tranche 2 : sources et suivi** : ajout, modification et désactivation des sources (`/{locale}/admin/sources`) ; coût IA du mois, éléments reçus, analyses en échec et journaux n8n (`/{locale}/admin/monitoring`). Aucune migration.
+- **Workflow n8n** : un journal signé par exécution (réussite, partiel, échec) ; un élément refusé n'interrompt plus les autres. Workflow à réimporter ; non testé dans une instance n8n réelle.
+- Contrôles après la tranche 2 : `verify:admin` **51/51**, `verify:ai` **134/134**, `verify:automation` **103/103** (mocks uniquement).
 - **Phase 7, tranche 1 : relecture des articles** (`/{locale}/admin`) : liste filtrable, fiche avec la source d'origine, correction, publication, rejet motivé et dépublication. Rôle revérifié à chaque action, trace dans `admin_logs`, détection des modifications simultanées. Aucune migration.
 - `npm run verify:admin` : **39/39** contrôles (mocks uniquement). Parcours complet vérifié dans un navigateur sur une base PostgreSQL locale jetable avec les migrations du projet ; non vérifié sur le Supabase hébergé.
 - Procédure pour nommer le premier administrateur (`DEPLOYMENT.md` § 4.7).
 
 ### Corrigé
 
+- **Plafond de budget IA** : la dépense du mois était lue en une requête, que Supabase borne à 1 000 lignes par défaut ; au-delà, elle était sous-estimée. Elle est maintenant lue en entier, sinon l'analyse est refusée.
 - **Langue affichée** : un article issu d'une source anglaise mais rédigé en français n'était pas signalé comme tel sur `/en`, et l'était à tort sur `/fr`.
 - **« Mis à jour le »** n'apparaît plus lorsque la date est celle de la publication.
 

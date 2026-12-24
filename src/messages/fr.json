@@ -634,6 +634,126 @@
         "article.to_review": "Remis en relecture",
         "article.reject": "Rejeté"
       }
+    },
+    "nav": {
+      "label": "Sections d'administration",
+      "articles": "Articles",
+      "sources": "Sources",
+      "monitoring": "Suivi"
+    },
+    "sources": {
+      "title": "Sources",
+      "description": "Les sources que l'automatisation est autorisée à envoyer.",
+      "add": "Ajouter une source",
+      "newTitle": "Nouvelle source",
+      "newDescription": "Une source doit exister et être active pour que ses éléments soient acceptés.",
+      "editTitle": "Modifier la source",
+      "back": "Retour aux sources",
+      "emptyTitle": "Aucune source",
+      "emptyText": "Ajoutez une première source pour autoriser l'ingestion.",
+      "active": "Active",
+      "inactive": "Inactive",
+      "lastReceived": "Dernière réception",
+      "never": "Jamais",
+      "failures": "Échecs sur 30 jours",
+      "reliabilityShort": "Fiabilité",
+      "kinds": {
+        "official": "Officielle",
+        "vendor": "Éditeur",
+        "rss": "Flux RSS",
+        "api": "API",
+        "gmail": "Gmail",
+        "manual": "Manuelle"
+      },
+      "fields": {
+        "name": "Nom",
+        "slug": "Identifiant",
+        "kind": "Type",
+        "url": "Site web",
+        "feed_url": "Adresse du flux",
+        "gmail_label": "Libellé Gmail",
+        "reliability": "Fiabilité (1 à 5)"
+      },
+      "hints": {
+        "slug": "Minuscules, chiffres et tirets, par exemple cert-fr. Utilisé par n8n, il ne pourra plus être modifié.",
+        "slugLocked": "Utilisé par n8n (CYBERBRIEF_SOURCE_SLUG), il ne peut pas être modifié.",
+        "feed_url": "Pour mémoire : l'adresse réellement lue se règle aussi dans n8n.",
+        "active": "Une source inactive est refusée à l'ingestion."
+      },
+      "noReliability": "Non évaluée",
+      "isActive": "Source active",
+      "create": "Ajouter la source",
+      "save": "Enregistrer",
+      "pending": "En cours…",
+      "saved": "Source enregistrée.",
+      "errors": {
+        "forbidden": "Votre session a expiré ou n'a pas les droits d'administration.",
+        "invalid": "Certains champs sont à corriger. Votre saisie est conservée.",
+        "conflict": "Cette source a été modifiée depuis son ouverture. Rien n'a été écrasé : rechargez la page.",
+        "slug_taken": "Cet identifiant est déjà utilisé.",
+        "not_found": "Cette source n'existe plus.",
+        "unavailable": "L'enregistrement n'a pas pu être confirmé. Rechargez la page avant de réessayer."
+      },
+      "fieldErrors": {
+        "required": "Ce champ est requis.",
+        "too_long": "Texte trop long.",
+        "invalid": "Valeur invalide.",
+        "taken": "Cet identifiant est déjà utilisé."
+      }
+    },
+    "monitoring": {
+      "title": "Suivi",
+      "description": "Ce que l'automatisation et l'IA ont traité, raté et coûté.",
+      "usage": {
+        "title": "Coût IA du mois",
+        "of": "sur {budget}",
+        "used": "{percent} % du plafond",
+        "analyses": "Analyses",
+        "failures": "En échec",
+        "warning": "Plus de 80 % du plafond est consommé.",
+        "exceeded": "Plafond atteint : les nouvelles analyses sont refusées jusqu'au mois prochain ou au relèvement du plafond.",
+        "unavailable": "Le coût du mois n'a pas pu être lu en entier. Par sécurité, les nouvelles analyses sont aussi refusées dans ce cas."
+      },
+      "viewsLabel": "Vues du suivi",
+      "statusLabel": "Statut",
+      "views": {
+        "items": "Éléments reçus",
+        "analyses": "Analyses IA",
+        "logs": "Journaux n8n"
+      },
+      "status": {
+        "attention": "À surveiller",
+        "all": "Tous",
+        "failed": "Échec",
+        "processing": "En cours",
+        "processed": "Traité",
+        "duplicate": "Doublon",
+        "received": "Reçu",
+        "rejected": "Refusé",
+        "completed": "Terminée",
+        "pending": "En attente",
+        "partial": "Partiel",
+        "running": "En cours",
+        "success": "Réussi",
+        "stuck": "Bloqué"
+      },
+      "emptyTitle": "Rien à afficher",
+      "emptyText": {
+        "items": "Aucun élément reçu ne correspond à ce filtre.",
+        "analyses": "Aucune analyse ne correspond à ce filtre.",
+        "logs": "Aucun journal reçu. Le workflow n8n fourni en envoie un par exécution depuis sa dernière version : réimportez-le si besoin."
+      },
+      "untitled": "Sans titre",
+      "unknownSource": "Source inconnue",
+      "attempts": "Tentatives",
+      "openArticle": "Ouvrir l'article",
+      "openSource": "Page d'origine",
+      "model": "Modèle",
+      "cost": "Coût",
+      "tokens": "Jetons",
+      "unknownCost": "inconnu",
+      "run": "Exécution",
+      "details": "Détails de l'erreur"
     }
   }
 }

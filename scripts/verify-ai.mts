@@ -1,3 +1,4 @@
+import { summarizeUsage, type UsageRow } from "../src/server/ai/usage";
 import OpenAI from "openai";
 
 import {
@@ -1018,6 +1019,51 @@ const ORPHAN_ANALYSIS: ExistingAnalysis = {
   check(
     "cache non lié : article existant retrouvé sans appel IA",
     result.status === "duplicate" && result.articleId === "article-existing" && calls.length === 0,
+  );
+}
+
+// --- Coût du mois ---------------------------------------------------------------
+
+{
+  const rows: UsageRow[] = Array.from({ length: 2500 }, (_, index) => ({
+    estimated_cost_usd: index % 2 === 0 ? 0.01 : "0.01",
+    status: index % 100 === 0 ? "failed" : "completed",
+  }));
+  const pages =
+    (serverLimit: number) =>
+    async (offset: number): Promise<{ rows: UsageRow[]; total: number | null }> => ({
+      rows: rows.slice(offset, offset + serverLimit),
+      total: rows.length,
+    });
+  const usage = await summarizeUsage(pages(1000));
+
+  check(
+    "coût du mois : toutes les pages sont additionnées au-delà de 1 000 lignes",
+    usage?.totalUsd === 25 && usage.analyses === 2500 && usage.failures === 25,
+  );
+  check(
+    "coût du mois : exact même si le serveur renvoie des pages plus courtes",
+    (await summarizeUsage(pages(300)))?.totalUsd === 25,
+  );
+  check(
+    "coût du mois : page en erreur → lecture refusée",
+    (await summarizeUsage(async (offset) => (offset === 0 ? pages(1000)(0) : null))) === null,
+  );
+  check(
+    "coût du mois : lecture incomplète ou total inconnu → refusée",
+    (await summarizeUsage(async (offset) =>
+      offset === 0 ? pages(1000)(0) : { rows: [], total: 2500 },
+    )) === null && (await summarizeUsage(async () => ({ rows: [], total: null }))) === null,
+  );
+  check(
+    "coût du mois : aucun appel → zéro, coût inconnu ignoré",
+    (await summarizeUsage(async () => ({ rows: [], total: 0 })))?.totalUsd === 0 &&
+      (
+        await summarizeUsage(async () => ({
+          rows: [{ estimated_cost_usd: null, status: "failed" }],
+          total: 1,
+        }))
+      )?.failures === 1,
   );
 }
 
