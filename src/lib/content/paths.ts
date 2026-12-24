@@ -3,6 +3,7 @@ import {
   accountRoutes,
   authPath,
   authRoutes,
+  sanitizeNextPath,
   type AccountRouteKey,
   type AuthRouteKey,
 } from "@/lib/auth/paths";
@@ -252,6 +253,7 @@ export function canonicalContentPath(locale: Locale, pathname: string): string |
 }
 
 /**
+ * Chemin de la page équivalente dans une autre langue
  * (actualités, article, catégorie, recherche, vulnérabilité, authentification).
  * Utilisé par le sélecteur de langue de l'en-tête ; retourne l'accueil de la
  * langue cible pour toute route inconnue.
@@ -311,4 +313,34 @@ export function switchLocalePath(pathname: string, target: Locale): string {
   }
 
   return localizedPath(target);
+}
+
+/**
+ * Adresse de la page équivalente avec ses paramètres (filtres, recherche,
+ * pagination, jeton de désinscription). `suivant` contient lui-même une adresse
+ * localisée : il est traduit, ou retiré s'il n'est pas interne. Une page sans
+ * équivalent mène à l'accueil, sans paramètres.
+ */
+export function switchLocaleHref(pathname: string, query: string, target: Locale): string {
+  const path = switchLocalePath(pathname, target);
+  const [locale, ...rest] = pathname.split("/").filter(Boolean);
+
+  if (!locale || !isLocale(locale) || (path === localizedPath(target) && rest.length > 0)) {
+    return path;
+  }
+
+  const params = new URLSearchParams(query);
+
+  if (params.has("suivant")) {
+    const next = sanitizeNextPath(params.get("suivant"), locale);
+    params.delete("suivant");
+
+    if (next) {
+      const url = new URL(next, "http://cyberbrief.invalid");
+      params.set("suivant", switchLocaleHref(url.pathname, url.search, target));
+    }
+  }
+
+  const search = params.toString();
+  return search ? `${path}?${search}` : path;
 }

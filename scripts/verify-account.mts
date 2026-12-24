@@ -1,5 +1,14 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  PathnameContext,
+  SearchParamsContext,
+} from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+
+import { GET as switchLanguage } from "../src/app/api/v1/language/route";
+import { LanguageSwitcher } from "../src/components/i18n/language-switcher";
 import { accountRoutes, accountPath, authPath, isProtectedPath } from "../src/lib/auth/paths";
-import { accountListHref, switchLocalePath } from "../src/lib/content/paths";
+import { accountListHref, switchLocaleHref, switchLocalePath } from "../src/lib/content/paths";
 import {
   parseCategoriesForm,
   parseDeletionForm,
@@ -105,6 +114,87 @@ check(
   accountListHref("fr", "history", 1) === "/fr/tableau-de-bord/historique" &&
     accountListHref("en", "bookmarks", 3) === "/en/dashboard/bookmarks?page=3",
 );
+
+// --- Sélecteur de langue -----------------------------------------------------
+check(
+  "langue : filtres, recherche et page conservés",
+  switchLocaleHref("/fr/actualites", "q=faille+zero&category=ransomware&page=2", "en") ===
+    "/en/news?q=faille+zero&category=ransomware&page=2" &&
+    switchLocaleHref("/en/dashboard/history", "page=3", "fr") ===
+      "/fr/tableau-de-bord/historique?page=3" &&
+    switchLocaleHref("/fr/actualites/ma-faille", "", "en") === "/en/news/ma-faille",
+);
+check(
+  "langue : jeton de désinscription conservé",
+  switchLocaleHref("/fr/desinscription", `token=${ARTICLE}`, "en") ===
+    `/en/unsubscribe?token=${ARTICLE}` &&
+    switchLocaleHref("/en/unsubscribe", `token=${ARTICLE}`, "fr") ===
+      `/fr/desinscription?token=${ARTICLE}`,
+);
+{
+  const next = (href: string) => new URL(href, "http://localhost").searchParams.get("suivant");
+  const login = (suivant: string) =>
+    switchLocaleHref("/fr/connexion", new URLSearchParams({ suivant }).toString(), "en");
+  check(
+    "langue : la page demandée avant connexion est traduite, avec ses filtres",
+    next(login("/fr/tableau-de-bord/favoris?page=2")) === "/en/dashboard/bookmarks?page=2",
+  );
+  check(
+    "langue : une adresse externe avant connexion est retirée",
+    login("https://evil.example/") === "/en/login" && login("//evil.example") === "/en/login",
+  );
+}
+check(
+  "langue : aucun paramètre reporté depuis une page inconnue",
+  switchLocaleHref("/fr/inconnue", "q=x", "en") === "/en" &&
+    switchLocaleHref("/fr", "utm_source=x", "en") === "/en?utm_source=x",
+);
+{
+  const hrefs = (pathname: string, query: string) =>
+    [
+      ...renderToStaticMarkup(
+        createElement(
+          PathnameContext.Provider,
+          { value: pathname },
+          createElement(
+            SearchParamsContext.Provider,
+            { value: new URLSearchParams(query) },
+            createElement(LanguageSwitcher, { currentLocale: "fr", label: "Langue" }),
+          ),
+        ),
+      ).matchAll(/href="([^"]+)"/g),
+    ].map((match) => match[1]);
+  check(
+    "langue : le sélecteur affiché suit la page et ses paramètres",
+    hrefs("/fr/actualites", "q=faille").join() === "/fr/actualites?q=faille,/en/news?q=faille" &&
+      hrefs("/fr/desinscription", `token=${ARTICLE}`)[1] === `/en/unsubscribe?token=${ARTICLE}`,
+  );
+}
+
+{
+  const redirectFrom = (lang: string, referer?: string) => {
+    const response = switchLanguage(
+      new Request(`http://localhost/api/v1/language?lang=${lang}`, {
+        headers: referer ? { referer } : {},
+      }),
+    );
+    return `${response.status} ${response.headers.get("location")}`;
+  };
+  check(
+    "langue : sans JavaScript, la page d'origine et son jeton sont retrouvés",
+    redirectFrom("en", `https://app.example/fr/desinscription?token=${ARTICLE}`) ===
+      `307 /en/unsubscribe?token=${ARTICLE}` &&
+      redirectFrom("en", "https://app.example/fr/actualites/ma-faille") ===
+        "307 /en/news/ma-faille",
+  );
+  check(
+    "langue : origine absente ou étrangère, jamais de sortie du site",
+    redirectFrom("en") === "307 /en" &&
+      redirectFrom("en", "pas une adresse") === "307 /en" &&
+      redirectFrom("en", "https://evil.example//evil.example/fr") === "307 /en" &&
+      redirectFrom("//evil.example", "https://app.example/fr/tarifs") === "307 /fr/tarifs",
+  );
+}
 
 // --- Saisie ------------------------------------------------------------------
 check(

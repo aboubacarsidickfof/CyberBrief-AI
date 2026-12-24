@@ -32,6 +32,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Corrigé
 
+- **Sélecteur de langue** : il renvoyait toujours à l'accueil. Il ouvre maintenant la page équivalente, avec ses filtres, sa recherche et le jeton de désinscription ; la page demandée avant connexion (`suivant`) est traduite. Avant l'hydratation ou sans JavaScript, les liens passent par `GET /api/v1/language`, qui retrouve la page d'origine. `verify:account` **50/50** ; vérifié dans un navigateur avec un Supabase simulé.
 - **Erreurs `Date.now()` dans les journaux** : chaque page ouverte ou préchargée par un utilisateur connecté en produisait une. Le client Supabase serveur attend maintenant `io()` avant de lire la session.
 - **En-tête** : il débordait sur les écrans de 1024 px environ pour un utilisateur connecté. « Se déconnecter » y est réduit à son icône, et « Tableau de bord » aussi sous 1280 px.
 - **Filtre par catégorie sans effet** : les pages de catégorie, le filtre des actualités, l'API et « À lire également » renvoyaient les articles de toutes les catégories. La jointure est maintenant imposée à chaque niveau.

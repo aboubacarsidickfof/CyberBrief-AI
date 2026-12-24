@@ -132,6 +132,10 @@ Envoie les e-mails d'alerte dus. Appelé par n8n toutes les 15 minutes, avec les
 
 Adresse de l'en-tête `List-Unsubscribe` (RFC 8058). `POST` désinscrit et répond `200` sans contenu (`503` si la base est indisponible) ; `GET` redirige vers la page de confirmation.
 
+### `GET /api/v1/language?lang=fr|en`
+
+Repli du sélecteur de langue avant l'hydratation ou sans JavaScript. Redirige (`307`) vers la page équivalente à celle de l'en-tête `Referer`, paramètres compris, ou vers l'accueil si elle est inconnue. La redirection est toujours relative au site.
+
 ### `POST /api/v1/automation/logs`
 
 Enregistre une étape ou une erreur d'exécution n8n dans `automation_logs` (écriture `service_role` uniquement). Mêmes en-têtes HMAC que l'ingestion ; corps maximal 32 Ko ; `Cache-Control: no-store`.
