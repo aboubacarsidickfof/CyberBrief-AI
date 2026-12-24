@@ -112,7 +112,7 @@ npm run verify:db
 | `npm run verify:ai`         | `tsx scripts/verify-ai.mts`         | Couche IA avec clients OpenAI/Ollama et dépôt simulés (151 contrôles) : aucun appel réseau réel, aucune écriture en base            |
 | `npm run verify:automation` | `tsx scripts/verify-automation.mts` | Webhooks HMAC, anti-SSRF, ingestion et journaux avec dépôts, `fetch` et `lookup` simulés (103 contrôles) : aucun réseau ni écriture |
 | `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (71 contrôles) : aucun réseau ni écriture       |
-| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique et adresses (16 contrôles) : aucun réseau ni écriture                                        |
+| `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies et suppression du compte (31 contrôles) : aucun réseau ni écriture       |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -242,6 +242,8 @@ cyberbrief-ai/
 | `/fr/tableau-de-bord`, `/en/dashboard`                    | GET     | Espace personnel protégé (noindex) : salutation, e-mail, rôle, ancienneté, déconnexion. Sans session → 307 vers la connexion                                           |
 | `/fr/tableau-de-bord/favoris`, `/en/dashboard/bookmarks`  | GET     | Favoris du lecteur : `?page=` (session requise, noindex)                                                                                                               |
 | `/fr/tableau-de-bord/historique`, `/en/dashboard/history` | GET     | Historique de lecture : `?page=` (session requise, noindex)                                                                                                            |
+| `/fr/tableau-de-bord/ma-veille`, `/en/dashboard/my-feed`  | GET     | Articles des catégories suivies : `?page=` (session requise, noindex)                                                                                                  |
+| `/fr/tableau-de-bord/reglages`, `/en/dashboard/settings`  | GET     | Profil, langue, catégories suivies, suppression du compte (session requise, noindex)                                                                                   |
 | `/fr/auth/callback`, `/en/auth/callback`                  | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
 | `/fr/admin`, `/en/admin`                                  | GET     | Relecture des articles (admin, noindex) : `?status=`, `?criticality=`, `?q=`, `?page=` ; articles à relire par défaut                                                  |
 | `/{locale}/admin/articles/:id`                            | GET     | Fiche de relecture : corriger, publier, rejeter, dépublier (admin, noindex)                                                                                            |
@@ -293,8 +295,12 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 - **Historique** : un article y entre après 10 secondes d'affichage, onglet visible. Le lecteur peut retirer une ligne ou tout effacer.
 - **Tableau de bord** : 3 derniers favoris et 3 dernières lectures, avec une page complète pour chaque liste.
 - **Visibilité** : un article dépublié, ou Premium pour un compte gratuit, est masqué des listes sans en être supprimé.
-- **À venir** : préférences et compte, puis alertes sur le site.
-- **Vérification** : `npm run verify:account` (16 contrôles, mocks uniquement).
+- **Réglages** : nom affiché, langue et catégories suivies. La langue vaut pour les adresses sans `/fr` ni `/en`.
+- **Ma veille** : derniers articles des catégories suivies, choisies dans les réglages ou avec « Suivre » sur une page de catégorie.
+- **Suppression du compte** : immédiate et définitive, avec le mot de passe. Refusée à un administrateur et à un compte qui a validé un contenu. `SUPABASE_SECRET_KEY` est requise.
+- **Migration** : `20261224170000_phase8_personal_data_privacy.sql` ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.9).
+- **À venir** : alertes sur le site.
+- **Vérification** : `npm run verify:account` (31 contrôles, mocks uniquement).
 
 ---
 
@@ -391,20 +397,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                      |
-| ----- | ----------------------------------- | ------------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                                |
-| 2     | Identité visuelle et interface      | **Terminée**                                |
-| 3     | Base de données et authentification | **Terminée**                                |
-| 4     | Système d'actualités                | **Livrée — en attente de validation**       |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation**       |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation**       |
-| 7     | Administration                      | **Livrée — en attente de validation**       |
-| 8     | Comptes utilisateurs                | **En cours** — favoris et historique livrés |
-| 9     | Abonnements et paiements (Stripe)   | Planifiée                                   |
-| 10    | PWA                                 | Planifiée                                   |
-| 11    | Sécurité et tests                   | Planifiée                                   |
-| 12    | Déploiement                         | Planifiée                                   |
+| Phase | Contenu                             | Statut                                                                             |
+| ----- | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                                                                       |
+| 2     | Identité visuelle et interface      | **Terminée**                                                                       |
+| 3     | Base de données et authentification | **Terminée**                                                                       |
+| 4     | Système d'actualités                | **Livrée — en attente de validation**                                              |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation**                                              |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation**                                              |
+| 7     | Administration                      | **Livrée — en attente de validation**                                              |
+| 8     | Comptes utilisateurs                | **En cours** — favoris, historique, préférences et compte livrés ; alertes à venir |
+| 9     | Abonnements et paiements (Stripe)   | Planifiée                                                                          |
+| 10    | PWA                                 | Planifiée                                                                          |
+| 11    | Sécurité et tests                   | Planifiée                                                                          |
+| 12    | Déploiement                         | Planifiée                                                                          |
 
 ---
 

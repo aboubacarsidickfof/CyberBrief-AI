@@ -9,7 +9,7 @@ import { ClearHistoryForm, RemoveEntryForm } from "@/components/dashboard/readin
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/dal";
-import { accountPath, type AccountRouteKey } from "@/lib/auth/paths";
+import { accountPath, type ReadingListKey } from "@/lib/auth/paths";
 import { fillTemplate, formatContentDate } from "@/lib/content/format";
 import { accountListHref, articlePath, newsPath } from "@/lib/content/paths";
 import type { Locale } from "@/lib/i18n/config";
@@ -20,7 +20,7 @@ import { getReadingList, type ReadingListEntry } from "@/server/queries/reading-
 const PAGE_SIZE = 20;
 const RECENT_SIZE = 3;
 
-type ListProps = { locale: Locale; dict: Dictionary; list: AccountRouteKey };
+type ListProps = { locale: Locale; dict: Dictionary; list: ReadingListKey };
 
 type ReadingListProps = ListProps & {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

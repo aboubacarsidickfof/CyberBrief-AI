@@ -123,7 +123,7 @@ Le service d'e-mail intégré de Supabase impose un quota très bas et renvoie `
 npm run verify:db
 ```
 
-`scripts/verify-database.mjs` lit `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` dans `.env.local` (ou l'environnement), crée ses propres comptes et lignes de test, exécute **250 contrôles** (matrice RLS des 23 tables avec clé publishable, jetons utilisateur réels et clé secrète, contraintes métier, visibilité Premium, `record_article_view()`, CRUD admin), puis supprime tout ce qu'il a créé. **À réserver à un projet de développement / staging**, jamais à une base de production contenant des données réelles.
+`scripts/verify-database.mjs` lit `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` dans `.env.local` (ou l'environnement), crée ses propres comptes et lignes de test, exécute **260 contrôles** (matrice RLS des 23 tables avec clé publishable, jetons utilisateur réels et clé secrète, contraintes métier, visibilité Premium, `record_article_view()`, CRUD admin), puis supprime tout ce qu'il a créé. **À réserver à un projet de développement / staging**, jamais à une base de production contenant des données réelles.
 
 ### 4.6 Vérifier l'authentification manuellement
 
@@ -162,6 +162,10 @@ Vérifier la fermeture avec la clé publique ; la réponse attendue est une erre
 ```bash
 curl "https://<projet>.supabase.co/rest/v1/articles?select=deep_analysis&limit=1" -H "apikey: <clé publique>"
 ```
+
+### 4.9 Migration de la Phase 8
+
+`20261224170000_phase8_personal_data_privacy.sql`, dans le **SQL Editor**, avant ou après le déploiement : un administrateur ne peut plus lire les favoris, l'historique, les catégories suivies ni les alertes des autres. Quatre contrôles de `npm run verify:db` échouent tant qu'elle n'est pas appliquée.
 
 ---
 
@@ -275,7 +279,7 @@ npm run verify:db                   # matrice base + RLS (260 contrôles) sur la
 npm run verify:ai                   # couche IA avec mocks (151 contrôles)
 npm run verify:automation           # automatisation n8n avec mocks (103 contrôles)
 npm run verify:admin                # administration avec mocks (71 contrôles)
-npm run verify:account              # espace personnel avec mocks (16 contrôles)
+npm run verify:account              # espace personnel avec mocks (31 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

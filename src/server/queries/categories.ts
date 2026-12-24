@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 /** Catégories éditoriales actives, localisées (lecture publique via RLS). */
 
 export type CategorySummary = {
+  id: string;
   slug: string;
   icon: string | null;
   color: string | null;
@@ -26,6 +27,7 @@ type CategoryTranslation = {
 };
 
 type CategoryRow = {
+  id?: unknown;
   slug?: unknown;
   icon?: unknown;
   color?: unknown;
@@ -33,7 +35,7 @@ type CategoryRow = {
 };
 
 const CATEGORY_SELECT =
-  "slug, icon, color, sort_order, category_translations ( locale, name, description )";
+  "id, slug, icon, color, sort_order, category_translations ( locale, name, description )";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -47,9 +49,10 @@ function asString(value: unknown): string | null {
 
 function toCategorySummary(value: unknown, locale: Locale): CategorySummary | null {
   const row = asRecord(value) as CategoryRow | null;
+  const id = asString(row?.id);
   const slug = asString(row?.slug);
 
-  if (!row || !slug) {
+  if (!row || !id || !slug) {
     return null;
   }
 
@@ -63,6 +66,7 @@ function toCategorySummary(value: unknown, locale: Locale): CategorySummary | nu
     translations.find((entry) => entry.locale === locale) ?? translations[0] ?? null;
 
   return {
+    id,
     slug,
     icon: asString(row.icon),
     color: asString(row.color),

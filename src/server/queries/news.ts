@@ -58,6 +58,8 @@ export type ArticleListParams = {
   locale: Locale;
   q?: string;
   category?: string;
+  /** Articles rattachés à au moins une de ces catégories. */
+  categoryIds?: string[];
   criticality?: CriticalityLevel;
   sort?: "recent" | "oldest";
   from?: string;
@@ -669,11 +671,15 @@ export async function getArticleList(params: ArticleListParams): Promise<Article
 
     let query = supabase
       .from("articles")
-      .select(cardSelect(Boolean(params.category)), { count: "exact" })
+      .select(cardSelect(Boolean(params.category || params.categoryIds)), { count: "exact" })
       .eq("status", "published");
 
     if (searchIds) {
       query = query.in("id", searchIds);
+    }
+
+    if (params.categoryIds) {
+      query = query.in("article_categories.category_id", params.categoryIds);
     }
 
     if (params.category) {

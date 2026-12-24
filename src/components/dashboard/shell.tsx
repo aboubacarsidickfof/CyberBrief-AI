@@ -18,10 +18,17 @@ type DashboardShellProps = {
 export function DashboardShell({ locale, dict, current, children }: DashboardShellProps) {
   const { dashboard } = dict;
   const tabs = [
-    { key: "overview", href: authPath(locale, "dashboard"), label: dashboard.title },
-    { key: "bookmarks", href: accountPath(locale, "bookmarks"), label: dashboard.bookmarks.title },
-    { key: "history", href: accountPath(locale, "history"), label: dashboard.history.title },
-  ] as const;
+    {
+      href: authPath(locale, "dashboard"),
+      label: dashboard.title,
+      current: current === "overview",
+    },
+    ...(["feed", "bookmarks", "history", "settings"] as const).map((key) => ({
+      href: accountPath(locale, key),
+      label: dashboard[key].title,
+      current: key === current,
+    })),
+  ];
 
   return (
     <main id="main" className="relative isolate flex-1 overflow-hidden px-5 py-12 sm:px-8 sm:py-16">
@@ -36,10 +43,7 @@ export function DashboardShell({ locale, dict, current, children }: DashboardShe
             {current === "overview" ? dashboard.title : dashboard[current].title}
           </h1>
         </header>
-        <TabNav
-          label={dashboard.navLabel}
-          tabs={tabs.map((tab) => ({ ...tab, current: tab.key === current }))}
-        />
+        <TabNav label={dashboard.navLabel} tabs={tabs} />
         <div className="mt-8">
           <Suspense fallback={<DashboardSkeleton label={dict.auth.common.loading} />}>
             {children}

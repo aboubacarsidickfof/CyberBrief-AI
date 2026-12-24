@@ -1,5 +1,11 @@
 import { accountRoutes, accountPath, authPath, isProtectedPath } from "../src/lib/auth/paths";
 import { accountListHref, switchLocalePath } from "../src/lib/content/paths";
+import {
+  parseCategoriesForm,
+  parseDeletionForm,
+  parseFollowForm,
+  parseProfileForm,
+} from "../src/lib/validation/account";
 import { parseBookmarkForm, parseHistoryForm } from "../src/lib/validation/reading-list";
 import {
   changeHistory,
@@ -7,6 +13,13 @@ import {
   setBookmark,
   type ReadingListRepository,
 } from "../src/server/account/reading-list";
+import {
+  deleteAccount,
+  followCategory,
+  saveFollowedCategories,
+  type AccountRepository,
+  type DeletionRepository,
+} from "../src/server/account/settings";
 
 /**
  * Vérification de l'espace personnel (Phase 8) sans réseau ni écriture en base.
@@ -184,6 +197,187 @@ check(
     )) === "unavailable",
   );
 }
+
+// --- Réglages ----------------------------------------------------------------
+check(
+  "adresses : veille et réglages",
+  accountPath("fr", "feed") === "/fr/tableau-de-bord/ma-veille" &&
+    accountPath("en", "settings") === "/en/dashboard/settings" &&
+    switchLocalePath("/en/dashboard/my-feed", "fr") === "/fr/tableau-de-bord/ma-veille",
+);
+{
+  const parsed = parseProfileForm(form({ displayName: "  Ada  ", locale: "en" }));
+  const empty = parseProfileForm(form({ displayName: " ", locale: "fr" }));
+  check(
+    "profil : nom nettoyé, vide accepté",
+    parsed.ok &&
+      parsed.profile.display_name === "Ada" &&
+      parsed.profile.locale === "en" &&
+      empty.ok &&
+      empty.profile.display_name === null,
+  );
+  const short = parseProfileForm(form({ displayName: "A", locale: "fr" }));
+  check(
+    "profil : nom trop court ou trop long, langue inconnue refusés",
+    !short.ok &&
+      short.code === "display_name_invalid" &&
+      !parseProfileForm(form({ displayName: "a".repeat(81), locale: "fr" })).ok &&
+      !parseProfileForm(form({ displayName: "Ada", locale: "de" })).ok,
+  );
+}
+
+const [CLOUD, NETWORK, RETIRED, UNKNOWN] = [1, 2, 3, 4].map(
+  (n) => `cccccccc-0000-4000-8000-00000000000${n}`,
+) as [string, string, string, string];
+
+{
+  const data = new FormData();
+  data.append("categoryIds", CLOUD);
+  data.append("categoryIds", CLOUD);
+  const invalid = new FormData();
+  invalid.append("categoryIds", "cloud");
+  check(
+    "catégories : doublons retirés, liste vide acceptée, identifiant invalide refusé",
+    parseCategoriesForm(data)?.join() === CLOUD &&
+      parseCategoriesForm(new FormData())?.length === 0 &&
+      parseCategoriesForm(invalid) === null,
+  );
+  check(
+    "suivre : catégorie et état souhaité",
+    parseFollowForm(form({ categoryId: CLOUD, followed: "true" }))?.followed === true &&
+      parseFollowForm(form({ categoryId: CLOUD })) === null,
+  );
+}
+
+function fakeAccount(followed: string[] | null, writes = true) {
+  const calls: string[] = [];
+  const repository: AccountRepository = {
+    listActiveCategoryIds: async () => [CLOUD, NETWORK],
+    listFollowedCategoryIds: async () => followed,
+    follow: async (userId, ids) => {
+      calls.push(`follow ${userId} ${ids.join("+")}`);
+      return writes;
+    },
+    unfollow: async (userId, ids) => {
+      calls.push(`unfollow ${userId} ${ids.join("+")}`);
+      return writes;
+    },
+  };
+
+  return { repository, calls };
+}
+
+{
+  const { repository, calls } = fakeAccount([CLOUD, RETIRED]);
+  const result = await saveFollowedCategories([NETWORK, UNKNOWN], repository, READER);
+  check(
+    "catégories : seules les différences sont écrites, la catégorie désactivée est gardée",
+    result === "ok" && calls.join() === `follow ${READER} ${NETWORK},unfollow ${READER} ${CLOUD}`,
+  );
+}
+{
+  const { repository, calls } = fakeAccount([CLOUD]);
+  check(
+    "catégories : aucun changement, aucune écriture",
+    (await saveFollowedCategories([CLOUD], repository, READER)) === "ok" && calls.length === 0,
+  );
+}
+{
+  const { repository, calls } = fakeAccount(null);
+  check(
+    "catégories : lecture en échec, rien n'est retiré",
+    (await saveFollowedCategories([], repository, READER)) === "unavailable" && calls.length === 0,
+  );
+}
+{
+  const { repository, calls } = fakeAccount([]);
+  const results = [
+    await followCategory({ categoryId: CLOUD, followed: true }, repository, READER),
+    await followCategory({ categoryId: RETIRED, followed: true }, repository, READER),
+    await followCategory({ categoryId: RETIRED, followed: false }, repository, READER),
+  ];
+  check(
+    "suivre : catégorie inactive refusée, mais toujours retirable",
+    results.join() === "ok,not_found,ok" &&
+      calls.join() === `follow ${READER} ${CLOUD},unfollow ${READER} ${RETIRED}`,
+  );
+}
+
+// --- Suppression du compte ---------------------------------------------------
+check(
+  "suppression : mot de passe exigé",
+  parseDeletionForm(form({ password: "secret" })) === "secret" &&
+    parseDeletionForm(form({ password: "" })) === null &&
+    parseDeletionForm(form({ password: "x".repeat(257) })) === null,
+);
+
+async function tryDeletion(options: Partial<DeletionRepository> = {}) {
+  const calls: string[] = [];
+  const traced =
+    <T,>(name: string, value: T) =>
+    async () => {
+      calls.push(name);
+      return value;
+    };
+  const repository: DeletionRepository = {
+    getRole: options.getRole ?? traced("role", "free" as const),
+    hasValidations: options.hasValidations ?? traced("validations", false),
+    checkPassword: options.checkPassword ?? traced("password", "ok" as const),
+    deleteUser: options.deleteUser ?? traced("delete", true),
+  };
+  const result = await deleteAccount(
+    { id: READER, email: "ada@example.test" },
+    "secret",
+    repository,
+  );
+
+  return { result, calls, deleted: calls.includes("delete") };
+}
+
+{
+  const { result, calls } = await tryDeletion();
+  check(
+    "suppression : mot de passe vérifié juste avant l'effacement",
+    result === "ok" && calls.join() === "role,validations,password,delete",
+  );
+}
+{
+  const admin = await tryDeletion({ getRole: async () => "admin" });
+  const unknown = await tryDeletion({ getRole: async () => null });
+  check(
+    "suppression : administrateur ou rôle illisible refusés",
+    admin.result === "admin" &&
+      unknown.result === "unavailable" &&
+      !admin.deleted &&
+      !unknown.deleted,
+  );
+}
+{
+  const validator = await tryDeletion({ hasValidations: async () => true });
+  const unknown = await tryDeletion({ hasValidations: async () => null });
+  check(
+    "suppression : ancien validateur refusé",
+    validator.result === "validator" &&
+      unknown.result === "unavailable" &&
+      !validator.deleted &&
+      !unknown.deleted,
+  );
+}
+{
+  const wrong = await tryDeletion({ checkPassword: async () => "invalid" });
+  const limited = await tryDeletion({ checkPassword: async () => "rate_limited" });
+  check(
+    "suppression : mauvais mot de passe ou trop d'essais",
+    wrong.result === "invalid_password" &&
+      limited.result === "rate_limited" &&
+      !wrong.deleted &&
+      !limited.deleted,
+  );
+}
+check(
+  "suppression : panne signalée",
+  (await tryDeletion({ deleteUser: async () => false })).result === "unavailable",
+);
 
 console.log(`${passed}/${passed + failed} contrôles réussis (espace personnel, mocks uniquement)`);
 

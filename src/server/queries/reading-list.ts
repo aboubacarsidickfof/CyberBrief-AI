@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { AccountRouteKey } from "@/lib/auth/paths";
+import type { ReadingListKey } from "@/lib/auth/paths";
 import type { Locale } from "@/lib/i18n/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -21,7 +21,7 @@ export type ReadingListPage =
   | { status: "unavailable" };
 
 type ReadingListQuery = {
-  list: AccountRouteKey;
+  list: ReadingListKey;
   userId: string;
   locale: Locale;
   page: number;

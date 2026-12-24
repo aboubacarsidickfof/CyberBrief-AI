@@ -149,7 +149,10 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 ### Phase 8 — Comptes utilisateurs
 
 - **Favoris et historique (livrés)** : lus et écrits avec la session du lecteur (RLS), jamais `service_role`. L'identité vient de la session, pas du formulaire, et chaque requête filtre aussi sur `user_id`.
-- **Limite connue** : les politiques de la Phase 3 laissent un administrateur lire les favoris et l'historique des autres par l'API Supabase. Aucun écran ne les affiche ; la fermeture demande une migration.
+- **Confidentialité** : la migration `20261224170000` retire aux administrateurs la lecture des favoris, de l'historique, des catégories suivies et des alertes des autres. La clé secrète du serveur garde un accès complet.
+- **Suppression du compte (livrée)** : rôle relu en base, mot de passe revérifié, puis effacement en cascade par `service_role`. Refusée à un administrateur et à un validateur. `admin_logs` garde l'identifiant technique, sans nom ni e-mail.
+- **Limite** : une session ouverte sur un autre appareil peut rester affichée jusqu'à l'expiration de son jeton (une heure par défaut), sans aucune donnée derrière.
+- **À traiter en Phase 9** : annuler l'abonnement Stripe avant de supprimer un compte payant ; effacer aussi l'adresse dans `newsletter_subscribers`, qui serait conservée (rien n'y écrit aujourd'hui).
 - Exploitation des politiques RLS déjà en place (`auth.uid() = user_id`) sur favoris, historique, préférences, alertes, notifications.
 - Validation Zod de toutes les entrées ; limitation de débit sur inscription, connexion, réinitialisation, newsletter.
 

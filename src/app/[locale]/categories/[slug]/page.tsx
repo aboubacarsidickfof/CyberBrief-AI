@@ -6,9 +6,12 @@ import { Suspense } from "react";
 
 import { ArticleCard } from "@/components/content/article-card";
 import { CategoryIcon } from "@/components/content/category-icon";
+import { FollowButton } from "@/components/content/follow-button";
 import { Pagination } from "@/components/content/pagination";
 import { StatePanel } from "@/components/content/state-panel";
 import { buttonVariants } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth/dal";
+import { authPath, withNextParam } from "@/lib/auth/paths";
 import { categoriesPath, categoryListHref, categoryPath } from "@/lib/content/paths";
 import { isLocale, localizedPath } from "@/lib/i18n/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -19,6 +22,7 @@ import {
   parseNewsFilters,
   type SearchParamsRecord,
 } from "@/lib/validation/content";
+import { getFollowedCategoryIds } from "@/server/queries/account";
 import { getCategoryBySlug } from "@/server/queries/categories";
 import { getArticleList } from "@/server/queries/news";
 
@@ -127,12 +131,11 @@ async function CategoryDetailContent({ params, searchParams }: CategoryDetailPag
   }
 
   const category = categoryResult.category;
-  const articlesResult = await getArticleList({
-    locale,
-    category: category.slug,
-    page,
-    limit: NEWS_PAGE_SIZE,
-  });
+  const user = await getCurrentUser();
+  const [articlesResult, followedIds] = await Promise.all([
+    getArticleList({ locale, category: category.slug, page, limit: NEWS_PAGE_SIZE }),
+    user ? getFollowedCategoryIds(user.id) : null,
+  ]);
 
   return (
     <div className="space-y-10">
@@ -169,6 +172,22 @@ async function CategoryDetailContent({ params, searchParams }: CategoryDetailPag
               {category.description}
             </p>
           ) : null}
+          <div className="mt-5">
+            <FollowButton
+              categoryId={category.id}
+              followed={followedIds?.includes(category.id) ?? false}
+              {...(user
+                ? {}
+                : {
+                    loginHref: withNextParam(
+                      authPath(locale, "login"),
+                      categoryPath(locale, category.slug),
+                    ),
+                  })}
+              copy={dict.categories.follow}
+              errors={dict.dashboard.settings.errors}
+            />
+          </div>
         </div>
       </header>
 

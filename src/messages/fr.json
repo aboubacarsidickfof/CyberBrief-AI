@@ -257,7 +257,8 @@
       "password_updated": "Votre mot de passe a été mis à jour. Vous pouvez vous connecter avec votre nouveau mot de passe.",
       "email_confirmed": "Votre adresse e-mail est confirmée. Vous pouvez vous connecter.",
       "invalid_or_expired_link": "Ce lien est invalide ou a expiré. Demandez un nouveau lien si nécessaire.",
-      "signed_out": "Vous avez été déconnecté en toute sécurité."
+      "signed_out": "Vous avez été déconnecté en toute sécurité.",
+      "account_deleted": "Votre compte et vos données ont été supprimés."
     },
     "login": {
       "eyebrow": "Espace membre",
@@ -323,11 +324,7 @@
     "sessionText": "Vous êtes connecté avec une session sécurisée Supabase. La déconnexion invalide cette session.",
     "logout": "Se déconnecter",
     "comingTitle": "Prochainement",
-    "comingItems": [
-      "Préférences et catégories suivies",
-      "Alertes sur le site",
-      "Abonnement Pro ou Business"
-    ],
+    "comingItems": ["Alertes sur le site", "Abonnement Pro ou Business"],
     "homeLink": "Retour à l'accueil",
     "navLabel": "Espace personnel",
     "browseNews": "Parcourir les actualités",
@@ -361,6 +358,52 @@
       "clearText": "Toutes vos lectures seront supprimées définitivement. Vos favoris sont conservés.",
       "clearConfirm": "Tout effacer",
       "cancel": "Annuler"
+    },
+    "feed": {
+      "title": "Ma veille",
+      "choose": "Choisir mes catégories",
+      "followedLabel": "Catégories suivies",
+      "emptyTitle": "Aucune catégorie suivie",
+      "emptyText": "Choisissez les domaines qui vous intéressent : leurs derniers articles apparaîtront ici.",
+      "noArticlesTitle": "Aucun article pour l'instant",
+      "noArticlesText": "Les prochains articles publiés dans vos catégories apparaîtront ici."
+    },
+    "settings": {
+      "title": "Réglages",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "saved": "Modifications enregistrées.",
+      "cancel": "Annuler",
+      "profileTitle": "Profil",
+      "displayName": "Nom affiché",
+      "displayNameHint": "Facultatif, entre 2 et 80 caractères.",
+      "locale": "Langue préférée",
+      "localeHint": "Utilisée quand vous ouvrez le site sans langue dans l'adresse. La page en cours ne change pas.",
+      "categoriesTitle": "Catégories suivies",
+      "categoriesText": "Leurs derniers articles sont réunis dans « Ma veille ».",
+      "categoriesUnavailable": "Les catégories n'ont pas pu être chargées. Réessayez dans quelques instants.",
+      "passwordTitle": "Mot de passe",
+      "passwordText": "Pour le changer, demandez un lien de réinitialisation par e-mail.",
+      "passwordLink": "Demander un lien",
+      "deleteTitle": "Supprimer mon compte",
+      "deleteText": "Votre profil, vos favoris, votre historique, vos préférences et votre abonnement seront effacés immédiatement et définitivement.",
+      "delete": "Supprimer mon compte",
+      "deleting": "Suppression…",
+      "deleteConfirmTitle": "Supprimer définitivement votre compte ?",
+      "deleteConfirmText": "Toutes vos données seront perdues et ne pourront pas être récupérées. Saisissez votre mot de passe pour confirmer.",
+      "deleteConfirm": "Supprimer définitivement",
+      "password": "Mot de passe",
+      "errors": {
+        "signed_out": "Votre session a expiré. Reconnectez-vous, puis réessayez.",
+        "not_found": "Cette catégorie n'est plus disponible.",
+        "invalid": "La demande est invalide. Rechargez la page, puis réessayez.",
+        "display_name_invalid": "Le nom affiché doit contenir entre 2 et 80 caractères.",
+        "admin": "Un administrateur ne peut pas supprimer son compte ici. Un autre administrateur doit d'abord changer son rôle.",
+        "validator": "Ce compte a validé des contenus publiés, dont la trace doit être conservée. Il ne peut pas être supprimé ici : contactez l'équipe.",
+        "invalid_password": "Mot de passe incorrect.",
+        "rate_limited": "Trop de tentatives. Patientez quelques minutes avant de réessayer.",
+        "unavailable": "L'opération n'a pas abouti. Réessayez dans quelques instants."
+      }
     }
   },
   "footer": {
@@ -508,7 +551,12 @@
     "loadingArticles": "Chargement des articles…",
     "listEmptyTitle": "Aucune catégorie disponible pour le moment",
     "listEmptyText": "Les domaines de veille seront affichés dès qu'ils seront publiés.",
-    "articlesLabel": "Articles de la catégorie"
+    "articlesLabel": "Articles de la catégorie",
+    "follow": {
+      "add": "Suivre",
+      "remove": "Ne plus suivre",
+      "signIn": "Se connecter pour suivre"
+    }
   },
   "search": {
     "metadataTitle": "Recherche",

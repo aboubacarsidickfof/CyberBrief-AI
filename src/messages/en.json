@@ -257,7 +257,8 @@
       "password_updated": "Your password has been updated. You can now sign in with your new password.",
       "email_confirmed": "Your email address is confirmed. You can now sign in.",
       "invalid_or_expired_link": "This link is invalid or has expired. Request a new link if needed.",
-      "signed_out": "You have been signed out securely."
+      "signed_out": "You have been signed out securely.",
+      "account_deleted": "Your account and your data have been deleted."
     },
     "login": {
       "eyebrow": "Member area",
@@ -323,11 +324,7 @@
     "sessionText": "You are signed in with a secure Supabase session. Signing out revokes this session.",
     "logout": "Sign out",
     "comingTitle": "Coming soon",
-    "comingItems": [
-      "Preferences and followed categories",
-      "On-site alerts",
-      "Pro or Business subscription"
-    ],
+    "comingItems": ["On-site alerts", "Pro or Business subscription"],
     "homeLink": "Back to home",
     "navLabel": "Personal area",
     "browseNews": "Browse the news",
@@ -361,6 +358,52 @@
       "clearText": "All your reads will be permanently deleted. Your bookmarks are kept.",
       "clearConfirm": "Clear all",
       "cancel": "Cancel"
+    },
+    "feed": {
+      "title": "My feed",
+      "choose": "Choose my categories",
+      "followedLabel": "Followed categories",
+      "emptyTitle": "No followed categories",
+      "emptyText": "Pick the areas you care about: their latest articles will appear here.",
+      "noArticlesTitle": "No articles yet",
+      "noArticlesText": "The next articles published in your categories will appear here."
+    },
+    "settings": {
+      "title": "Settings",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Changes saved.",
+      "cancel": "Cancel",
+      "profileTitle": "Profile",
+      "displayName": "Display name",
+      "displayNameHint": "Optional, between 2 and 80 characters.",
+      "locale": "Preferred language",
+      "localeHint": "Used when you open the site without a language in the address. The current page does not change.",
+      "categoriesTitle": "Followed categories",
+      "categoriesText": "Their latest articles are gathered in “My feed”.",
+      "categoriesUnavailable": "Categories could not be loaded. Please try again in a moment.",
+      "passwordTitle": "Password",
+      "passwordText": "To change it, request a reset link by email.",
+      "passwordLink": "Request a link",
+      "deleteTitle": "Delete my account",
+      "deleteText": "Your profile, bookmarks, history, preferences and subscription will be erased immediately and permanently.",
+      "delete": "Delete my account",
+      "deleting": "Deleting…",
+      "deleteConfirmTitle": "Permanently delete your account?",
+      "deleteConfirmText": "All your data will be lost and cannot be recovered. Enter your password to confirm.",
+      "deleteConfirm": "Delete permanently",
+      "password": "Password",
+      "errors": {
+        "signed_out": "Your session has expired. Sign in again, then retry.",
+        "not_found": "This category is no longer available.",
+        "invalid": "The request is invalid. Reload the page, then try again.",
+        "display_name_invalid": "The display name must be between 2 and 80 characters.",
+        "admin": "An administrator cannot delete their account here. Another administrator must change their role first.",
+        "validator": "This account validated published content, and that record must be kept. It cannot be deleted here: please contact the team.",
+        "invalid_password": "Incorrect password.",
+        "rate_limited": "Too many attempts. Wait a few minutes before trying again.",
+        "unavailable": "The operation did not complete. Please try again in a moment."
+      }
     }
   },
   "footer": {
@@ -508,7 +551,12 @@
     "loadingArticles": "Loading articles…",
     "listEmptyTitle": "No categories available yet",
     "listEmptyText": "Coverage domains will appear here as soon as they are published.",
-    "articlesLabel": "Category articles"
+    "articlesLabel": "Category articles",
+    "follow": {
+      "add": "Follow",
+      "remove": "Unfollow",
+      "signIn": "Sign in to follow"
+    }
   },
   "search": {
     "metadataTitle": "Search",

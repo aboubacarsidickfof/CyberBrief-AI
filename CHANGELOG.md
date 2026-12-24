@@ -8,10 +8,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Sécurité
 
+- **Données de lecture** : les administrateurs ne peuvent plus lire celles des autres par l'API Supabase, une fois la migration `20261224170000` appliquée (`DEPLOYMENT.md` § 4.9).
 - **Analyse approfondie lisible sans droit** : celle d'un article publié non Premium pouvait être lue avec la clé publique, directement sur l'API Supabase. Elle n'est plus lisible que par le serveur, qui la fournit aux rôles Pro, Business et Admin. **Effectif seulement après la migration `20261224160100`.**
 
 ### Ajouté
 
+- **Phase 8, tranche 2 : préférences et compte** : réglages, catégories suivies, « Ma veille » et suppression du compte. `npm run verify:account` : **31/31** (mocks uniquement) ; migration et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur, avec un service d'authentification simulé.
 - **Phase 8, tranche 1 : favoris et historique de lecture**, avec leurs pages et un nouveau tableau de bord. Aucune migration. `npm run verify:account` : **16/16** (mocks uniquement) ; parcours vérifié dans un navigateur sur une base PostgreSQL locale jetable, pas sur le Supabase hébergé.
 - **Phase 7, tranche 3** : utilisateurs et rôles, catégories, traductions anglaises préparées par l'IA et publiées par un administrateur. Deux migrations à appliquer dans l'ordre (`DEPLOYMENT.md` § 4.8).
 - Contrôles après la tranche 3 : `verify:admin` **71/71**, `verify:ai` **151/151**, `verify:automation` **103/103** (mocks uniquement). Migrations et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur, avec un fournisseur d'IA simulé.

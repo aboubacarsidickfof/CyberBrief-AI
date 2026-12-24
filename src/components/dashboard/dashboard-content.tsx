@@ -127,7 +127,7 @@ export async function DashboardContent({ locale, dict }: DashboardContentProps) 
           <Sparkles className="text-accent-strong size-4" aria-hidden="true" />
           {copy.comingTitle}
         </h3>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {copy.comingItems.map((item) => (
             <li
               key={item}

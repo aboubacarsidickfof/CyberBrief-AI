@@ -1185,8 +1185,8 @@ async function runTests() {
       token: tokens.admin,
     });
     check(
-      "admin lit les favoris de tous",
-      adminAll.ok && contains(adminAll.rows, "user_id", users.b.id),
+      "admin ne lit pas les catégories suivies des autres",
+      adminAll.ok && !contains(adminAll.rows, "user_id", users.b.id),
       errorText(adminAll),
     );
 
@@ -2187,10 +2187,10 @@ async function runTests() {
 
     const admin = await rest("GET", "bookmarks?select=user_id", { token: tokens.admin });
     check(
-      "admin voit les favoris de tous",
+      "admin ne voit pas les favoris des autres",
       admin.ok &&
-        contains(admin.rows, "user_id", users.a.id) &&
-        contains(admin.rows, "user_id", users.b.id),
+        !contains(admin.rows, "user_id", users.a.id) &&
+        !contains(admin.rows, "user_id", users.b.id),
       errorText(admin),
     );
 
@@ -2263,10 +2263,10 @@ async function runTests() {
 
     const admin = await rest("GET", "reading_history?select=user_id", { token: tokens.admin });
     check(
-      "admin voit l'historique de tous",
+      "admin ne voit pas l'historique des autres",
       admin.ok &&
-        contains(admin.rows, "user_id", users.a.id) &&
-        contains(admin.rows, "user_id", users.b.id),
+        !contains(admin.rows, "user_id", users.a.id) &&
+        !contains(admin.rows, "user_id", users.b.id),
       errorText(admin),
     );
 
@@ -2362,10 +2362,10 @@ async function runTests() {
 
     const admin = await rest("GET", "alerts?select=id,user_id", { token: tokens.admin });
     check(
-      "admin voit les alertes de tous",
+      "admin ne voit pas les alertes des autres",
       admin.ok &&
-        contains(admin.rows, "id", d.alertA.id) &&
-        contains(admin.rows, "id", d.alertB.id),
+        !contains(admin.rows, "id", d.alertA.id) &&
+        !contains(admin.rows, "id", d.alertB.id),
       errorText(admin),
     );
 

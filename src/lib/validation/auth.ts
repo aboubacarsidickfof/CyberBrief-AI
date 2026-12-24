@@ -36,6 +36,7 @@ export const AUTH_FEEDBACK_CODES = [
   "email_confirmed",
   "invalid_or_expired_link",
   "signed_out",
+  "account_deleted",
 ] as const;
 
 export type AuthErrorCode = (typeof AUTH_FEEDBACK_CODES)[number];
@@ -79,7 +80,7 @@ const emailSchema = z
   .max(EMAIL_MAX_LENGTH, "invalid_email")
   .pipe(z.email("invalid_email"));
 
-const displayNameSchema = z
+export const displayNameSchema = z
   .string()
   .trim()
   .max(DISPLAY_NAME_MAX_LENGTH, "display_name_invalid")

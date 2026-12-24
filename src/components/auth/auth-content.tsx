@@ -32,6 +32,7 @@ const loginNotices: Record<string, AuthNotice> = {
   "mot-de-passe-modifie": { code: "password_updated", tone: "success" },
   "email-confirme": { code: "email_confirmed", tone: "success" },
   "lien-invalide": { code: "invalid_or_expired_link", tone: "error" },
+  "compte-supprime": { code: "account_deleted", tone: "success" },
   deconnexion: { code: "signed_out", tone: "info" },
 };
 

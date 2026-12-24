@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import type { z } from "zod";
 
 import { authCallbackPath, authPath, sanitizeNextPath } from "@/lib/auth/paths";
+import { isLocale } from "@/lib/i18n/config";
+import { rememberLocale } from "@/lib/i18n/remember";
 import { getSiteUrl } from "@/lib/site";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -195,7 +197,7 @@ export async function loginAction(
   let failure: AuthErrorCode | null = null;
 
   try {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
       if (isRateLimited(error)) {
@@ -206,6 +208,17 @@ export async function loginAction(
         // Identifiants invalides, compte inexistant ou autre refus : message
         // générique unique pour empêcher l'énumération des comptes.
         failure = "invalid_credentials";
+      }
+    } else {
+      // Langue du compte sur cet appareil ; son absence n'empêche pas la connexion.
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("locale")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      if (profile?.locale && isLocale(profile.locale)) {
+        await rememberLocale(profile.locale);
       }
     }
   } catch {

@@ -92,8 +92,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return {
     id: userId,
     email: typeof claims.email === "string" ? claims.email : null,
-    displayName:
-      profile?.display_name ?? readMetadataString(claims.user_metadata, "display_name") ?? null,
+    // Un nom effacé dans les réglages ne doit pas réapparaître depuis le jeton.
+    displayName: profile
+      ? profile.display_name
+      : readMetadataString(claims.user_metadata, "display_name"),
     // En cas de doute, le rôle le moins privilégié est retenu.
     role: role ?? "free",
     locale: isLocale(localeValue ?? "") ? (localeValue as Locale) : null,

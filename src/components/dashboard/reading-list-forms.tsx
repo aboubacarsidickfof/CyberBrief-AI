@@ -6,7 +6,7 @@ import { useActionState, useRef } from "react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { buttonVariants } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import type { AccountRouteKey } from "@/lib/auth/paths";
+import type { ReadingListKey } from "@/lib/auth/paths";
 import type { Dictionary } from "@/lib/i18n/types";
 import {
   changeHistoryAction,
@@ -29,7 +29,7 @@ export function ReadingListError({
 }
 
 type RemoveEntryFormProps = {
-  list: AccountRouteKey;
+  list: ReadingListKey;
   articleId: string;
   label: string;
   accessibleLabel: string;
