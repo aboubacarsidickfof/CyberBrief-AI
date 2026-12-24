@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { localeLabels, locales, type Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/types";
-import { DISPLAY_NAME_MAX_LENGTH } from "@/lib/validation/auth";
+import { DISPLAY_NAME_MAX_LENGTH } from "@/lib/validation/constants";
 import {
   deleteAccountAction,
   saveCategoriesAction,

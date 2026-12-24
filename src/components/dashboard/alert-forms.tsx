@@ -9,9 +9,12 @@ import { CategoryCheckboxes } from "@/components/dashboard/settings-forms";
 import { buttonVariants } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import type { Dictionary } from "@/lib/i18n/types";
-import { ALERT_NAME_MAX_LENGTH } from "@/lib/validation/alerts";
-import { criticalityLevels } from "@/lib/validation/content";
-import { emailFrequencies, type EmailFrequency } from "@/lib/validation/emails";
+import {
+  ALERT_NAME_MAX_LENGTH,
+  criticalityLevels,
+  emailFrequencies,
+  type EmailFrequency,
+} from "@/lib/validation/constants";
 import {
   changeAlertAction,
   changeNotificationsAction,

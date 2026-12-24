@@ -7,7 +7,7 @@ import { FormAlert } from "@/components/auth/form-alert";
 import { inputClassName } from "@/components/auth/form-styles";
 import { fillTemplate } from "@/lib/content/format";
 import type { Dictionary } from "@/lib/i18n/types";
-import { ASSIGNABLE_ROLES } from "@/lib/validation/admin-users";
+import { ASSIGNABLE_ROLES } from "@/lib/validation/constants";
 import { changeRoleAction } from "@/server/actions/admin-users";
 import type { UserRole } from "@/types/database";
 

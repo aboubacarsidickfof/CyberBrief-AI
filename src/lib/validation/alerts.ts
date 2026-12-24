@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { CriticalityLevel, UserRole } from "@/types/database";
 
-import { criticalityLevels } from "./content";
+import { ALERT_NAME_MAX_LENGTH, criticalityLevels } from "./constants";
 
 /** Saisie des alertes et des notifications. L'identité vient toujours de la session. */
 
@@ -15,7 +15,6 @@ export const ALERT_LIMITS: Record<UserRole, number> = {
   admin: 20,
 };
 
-export const ALERT_NAME_MAX_LENGTH = 120;
 export const ALERT_MAX_KEYWORDS = 10;
 const KEYWORD_MAX_LENGTH = 50;
 const MAX_CATEGORIES = 50;

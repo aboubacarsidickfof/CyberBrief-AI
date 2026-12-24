@@ -298,7 +298,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 - [ ] `NEXT_PUBLIC_APP_URL` en HTTPS et Site URL / Redirect URLs Supabase alignés sur le domaine.
 - [ ] SMTP personnalisé configuré et testé (confirmation d'inscription, réinitialisation).
 - [ ] `AUTOMATION_WEBHOOK_SECRET` identique côté application et n8n, workflow n8n importé et testé sur un élément (sans publication automatique).
-- [ ] CSP à nonce active (Phase 11).
+- [ ] CSP présente dans les en-têtes, et aucune erreur « Content Security Policy » dans la console sous Chrome, Firefox et Safari, paiement compris.
 - [ ] Sauvegardes vérifiées par un test de restauration.
 - [ ] Supervision de `/api/v1/health` en place.
 

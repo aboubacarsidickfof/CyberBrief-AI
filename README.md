@@ -116,7 +116,7 @@ npm run verify:db
 | `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                         |
 | `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte et newsletter : contenu, inscription, reprises, désinscription et workflow n8n (39 contrôles) : aucun réseau ni écriture |
 | `npm run verify:push`       | `tsx scripts/verify-push.mts`       | Notifications sur l'appareil : adresses autorisées, chiffrement, envoi et affichage (16 contrôles) : aucun réseau ni écriture             |
-| `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus : limites, empreintes, rafales et panne du compteur (16 contrôles) : aucun réseau ni écriture                         |
+| `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus (limites, empreintes, rafales, panne du compteur) et CSP (22 contrôles) : aucun réseau ni écriture                    |
 | `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                  |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
@@ -426,7 +426,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | 8     | Comptes utilisateurs                | **Livrée** — en attente de validation   |
 | 9     | Abonnements et paiements (Stripe)   | **Livrée**                              |
 | 10    | PWA                                 | **Livrée** (vrais téléphones à essayer) |
-| 11    | Sécurité et tests                   | **En cours** (tranche 1 livrée)         |
+| 11    | Sécurité et tests                   | **En cours** (tranches 1 et 2 livrées)  |
 | 12    | Déploiement                         | Planifiée                               |
 
 ---

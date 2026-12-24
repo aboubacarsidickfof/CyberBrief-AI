@@ -1,8 +1,9 @@
 import { z } from "zod";
 
+import { emailFrequencies, type EmailFrequency } from "./constants";
+
 /** Réglage des e-mails d'alerte, un par compte. */
-export const emailFrequencies = ["none", "instant", "daily", "weekly"] as const;
-export type EmailFrequency = (typeof emailFrequencies)[number];
+export type { EmailFrequency };
 
 /** Envois dont on peut se désinscrire séparément. */
 export type EmailList = "alerts" | "newsletter";

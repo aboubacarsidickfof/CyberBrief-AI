@@ -3,6 +3,8 @@ import { z } from "zod";
 import { locales } from "@/lib/i18n/config";
 import type { CriticalityLevel, CveSeverity } from "@/types/database";
 
+import { criticalityLevels } from "./constants";
+
 /**
  * Validation des paramètres du centre de contenu (pages et API JSON).
  *
@@ -22,7 +24,7 @@ export const SEARCH_QUERY_MAX_LENGTH = 120;
 export const PRODUCT_QUERY_MAX_LENGTH = 80;
 export const MAX_PAGE_NUMBER = 10000;
 
-export const criticalityLevels = ["low", "medium", "high", "critical"] as const;
+export { criticalityLevels };
 export const cveSeverities = ["none", "low", "medium", "high", "critical"] as const;
 export const articleSorts = ["recent", "oldest"] as const;
 

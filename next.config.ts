@@ -1,13 +1,15 @@
 import type { NextConfig } from "next";
 
+import { buildContentSecurityPolicy } from "./src/lib/security/csp";
+
 const isProduction = process.env.NODE_ENV === "production";
 
-/**
- * Baseline HTTP security headers applied to every response.
- * A nonce-based Content-Security-Policy will be added in the security phase
- * (it must be generated per request in `src/proxy.ts`).
- */
+/** En-têtes de sécurité de toutes les réponses. */
 const securityHeaders = [
+  {
+    key: "Content-Security-Policy",
+    value: buildContentSecurityPolicy({ development: process.env.NODE_ENV === "development" }),
+  },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

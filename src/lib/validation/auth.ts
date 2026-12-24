@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { locales } from "@/lib/i18n/config";
 
+import { DISPLAY_NAME_MAX_LENGTH } from "./constants";
+
 /**
  * Schémas de validation et types partagés de l'authentification.
  *
@@ -13,7 +15,6 @@ import { locales } from "@/lib/i18n/config";
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_BYTES = 72;
 export const DISPLAY_NAME_MIN_LENGTH = 2;
-export const DISPLAY_NAME_MAX_LENGTH = 80;
 export const EMAIL_MAX_LENGTH = 254;
 
 export const AUTH_FEEDBACK_CODES = [

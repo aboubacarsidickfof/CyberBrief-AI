@@ -1,3 +1,8 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import nextConfig from "../next.config";
+import { buildContentSecurityPolicy } from "../src/lib/security/csp";
 import {
   attemptWithLimit,
   loginRules,
@@ -11,7 +16,7 @@ import {
 } from "../src/server/security/rate-limit";
 
 /**
- * Vérification de la limitation des abus (Phase 11), sans réseau ni écriture
+ * Vérification de la limitation des abus et de la CSP (Phase 11), sans réseau ni écriture
  * en base. Les fonctions SQL sont remplacées par un compteur en mémoire.
  *
  * Exécution : npm run verify:security
@@ -186,7 +191,72 @@ check(
   );
 }
 
+// --- Règles du navigateur (CSP) ------------------------------------------------------
+{
+  const parse = (policy: string) =>
+    new Map(
+      policy.split("; ").map((directive) => {
+        const [name = "", ...values] = directive.split(" ");
+        return [name, values.join(" ")];
+      }),
+    );
+  const production = parse(buildContentSecurityPolicy({ development: false }));
+  check(
+    "CSP : rien ne vient d'un autre site",
+    ["default-src", "connect-src", "font-src", "manifest-src", "worker-src", "base-uri"].every(
+      (name) => production.get(name) === "'self'",
+    ) &&
+      production.get("script-src") === "'self' 'unsafe-inline'" &&
+      production.get("style-src") === "'self' 'unsafe-inline'" &&
+      production.get("img-src") === "'self' data:",
+  );
+  check(
+    "CSP : ni code dans les attributs, ni cadre, ni objet",
+    ["script-src-attr", "frame-src", "frame-ancestors", "object-src"].every(
+      (name) => production.get(name) === "'none'",
+    ),
+  );
+  check(
+    "CSP : les formulaires ne vont qu'au site et à Stripe",
+    production.get("form-action") ===
+      "'self' https://checkout.stripe.com https://billing.stripe.com",
+  );
+  const development = parse(buildContentSecurityPolicy({ development: true }));
+  check(
+    "CSP : les outils de développement restent hors production",
+    development.get("script-src")?.includes("'unsafe-eval'") === true &&
+      ![...production.values()].some((value) => /unsafe-eval|ws:|\*/.test(value)),
+  );
+  // Selon le chargeur, l'export par défaut d'un fichier `.ts` arrive emballé.
+  const config = (nextConfig as { default?: typeof nextConfig }).default ?? nextConfig;
+  // Zod essaie `eval` au chargement, ce que la CSP bloque et signale dans la console.
+  const loadsZod = readdirSync("src/components", { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".tsx"))
+    .filter((file) => {
+      const source = readFileSync(path.join("src/components", file), "utf8");
+      const imports = source.matchAll(
+        /import \{([^}]*)\} from "@\/lib\/validation\/(?!constants")[^"]*"/g,
+      );
+      return (
+        source.startsWith('"use client"') &&
+        [...imports].some(([, names = ""]) =>
+          names.split(",").some((name) => name.trim() !== "" && !name.trim().startsWith("type ")),
+        )
+      );
+    });
+  check(
+    `navigateur : la validation reste sur le serveur ${loadsZod.join()}`,
+    loadsZod.length === 0,
+  );
+  const [entry] = (await config.headers?.()) ?? [];
+  const names = entry?.headers.map(({ key }) => key) ?? [];
+  check(
+    "CSP : envoyée sur toutes les adresses",
+    entry?.source === "/:path*" && names.includes("Content-Security-Policy"),
+  );
+}
+
 console.log(
-  `${passed}/${passed + failed} contrôles réussis (limitation des abus, mocks uniquement)`,
+  `${passed}/${passed + failed} contrôles réussis (limitation des abus et CSP, mocks uniquement)`,
 );
 process.exit(failed === 0 ? 0 : 1);

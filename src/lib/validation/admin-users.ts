@@ -1,16 +1,12 @@
 import { z } from "zod";
 
 import { parseNewsFilters, type SearchParamsRecord } from "@/lib/validation/content";
-import type { UserRole } from "@/types/database";
+
+import { ASSIGNABLE_ROLES } from "./constants";
 
 /** Validation de la gestion des utilisateurs. */
 
-export const ASSIGNABLE_ROLES = [
-  "free",
-  "pro",
-  "business",
-  "admin",
-] as const satisfies readonly UserRole[];
+export { ASSIGNABLE_ROLES };
 
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 

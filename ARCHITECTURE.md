@@ -329,7 +329,7 @@ Voir [SECURITY.md](SECURITY.md). En résumé :
 
 - En-têtes HTTP de sécurité configurés dans `next.config.ts` (`poweredByHeader: false`, HSTS en production).
 - Cookies de session `httpOnly`, `SameSite=Lax`, `Secure` en HTTPS.
-- CSP à nonce par requête : planifiée Phase 11 (générée dans `src/proxy.ts`).
+- CSP sans nonce, compatible avec les pages préparées au build : `src/lib/security/csp.ts`. Les formulaires du navigateur prennent leurs constantes dans `src/lib/validation/constants.ts` : Zod reste sur le serveur, car il essaie `eval` au chargement.
 - Validation Zod de toutes les entrées ; échappement React par défaut.
 - Aucun secret dans le code client ; `.env*` ignoré sauf `.env.example`.
 - RLS sur toutes les tables ; journalisation des actions sensibles en Phase 7.
