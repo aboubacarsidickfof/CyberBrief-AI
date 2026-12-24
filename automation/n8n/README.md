@@ -28,7 +28,7 @@ Le corps brut doit être envoyé **exactement** tel qu'il a été signé (pas de
 | 413  | `payload_too_large`    | Corps au-delà de 128 Ko                                                     |
 | 503  | `service_unavailable`  | Secret, dépôt Supabase ou fournisseur IA indisponible                       |
 
-Un élément `failed` peut être rejoué avec la même charge utile : la ligne `ingest_items` est reprise (`attempts` incrémenté) et l'analyse relancée.
+Un élément `failed` peut être rejoué avec la même charge utile : la ligne `ingest_items` est reprise (`attempts` incrémenté) et l'analyse relancée. Il en va de même pour un élément resté en `processing` plus de 15 minutes (traitement interrompu) ; avant ce délai, la réponse est `duplicate`.
 
 ## 2. Prérequis côté application
 

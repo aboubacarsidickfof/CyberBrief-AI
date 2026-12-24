@@ -4,6 +4,18 @@ Toutes les modifications notables de CyberBrief AI sont documentées dans ce fic
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+
+- **Ingestion bloquée** (`src/server/automation/ingest.ts`, `repository.ts`) : un élément resté en `processing` plus de 15 minutes après une interruption est désormais repris au lieu d'être traité indéfiniment comme un doublon. La reprise est réservée de façon atomique (statut et `attempts` inchangés) ; le début de traitement est stocké dans `raw_payload.processingStartedAt`, sans migration.
+- **Analyse interrompue avant la création de l'article** (`src/server/ai/analyze.ts`) : une analyse `completed` sans article ne compte plus comme cache ; l'article existant est retrouvé, sinon l'analyse est relancée.
+- **Coût IA sous-estimé** (`src/server/ai/analyze.ts`, `src/lib/ai/openai.ts`) : les tokens de toutes les réponses reçues sont cumulés, y compris les réponses OpenAI non conformes, dont l'usage était perdu. Un appel interrompu (timeout, erreur réseau) reste non compté.
+
+### Vérifié
+
+- `npm run verify:ai` : **129/129** ; `npm run verify:automation` : **97/97** (mocks uniquement).
+
 ## [0.6.0] — 2026-12-18 — Phase 6 : automatisation n8n (webhooks signés, anti-SSRF, ingestion idempotente)
 
 ### Ajouté

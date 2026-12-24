@@ -2,13 +2,14 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-import type {
-  AutomationIngestItem,
-  AutomationIngestRepository,
-  AutomationSource,
-  IngestItemPatch,
-  NewIngestItemRow,
-  SourceLookupResult,
+import {
+  resolveProcessingStartedAt,
+  type AutomationIngestItem,
+  type AutomationIngestRepository,
+  type AutomationSource,
+  type IngestItemPatch,
+  type NewIngestItemRow,
+  type SourceLookupResult,
 } from "./ingest";
 import type { AutomationLogRepository, NewAutomationLogRow } from "./logs";
 
@@ -58,7 +59,7 @@ export function createSupabaseAutomationRepository(): SupabaseAutomationReposito
     async findIngestItemByUrlHash(urlHash: string) {
       const { data, error } = await supabase
         .from("ingest_items")
-        .select("id, status, article_id, attempts")
+        .select("id, status, article_id, attempts, raw_payload, received_at")
         .eq("url_hash", urlHash)
         .maybeSingle();
 
@@ -75,6 +76,7 @@ export function createSupabaseAutomationRepository(): SupabaseAutomationReposito
         status: data.status,
         articleId: data.article_id,
         attempts: data.attempts,
+        processingStartedAt: resolveProcessingStartedAt(data.raw_payload, data.received_at),
       };
 
       return { status: "ok", item } as const;
@@ -96,6 +98,23 @@ export function createSupabaseAutomationRepository(): SupabaseAutomationReposito
       }
 
       return { status: "created", id: data.id } as const;
+    },
+
+    async claimIngestItem(expected, patch) {
+      const { data, error } = await supabase
+        .from("ingest_items")
+        .update(patch)
+        .eq("id", expected.id)
+        .eq("status", expected.status)
+        .eq("attempts", expected.attempts)
+        .select("id")
+        .maybeSingle();
+
+      if (error) {
+        return "error";
+      }
+
+      return data ? "claimed" : "lost";
     },
 
     async updateIngestItem(id: string, patch: IngestItemPatch): Promise<boolean> {

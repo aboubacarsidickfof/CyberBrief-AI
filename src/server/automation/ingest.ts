@@ -23,7 +23,7 @@ import type { AiAnalysisLevel, IngestStatus } from "@/types/database";
  * 3. idempotence par `url_hash` (URL normalisée) : un élément déjà traité
  *    n'entraîne ni nouvelle analyse ni doublon ;
  * 4. vérification anti-SSRF de l'URL source ;
- * 5. création (ou reprise d'un échec) de `ingest_items` en `processing` ;
+ * 5. création (ou reprise d'un échec ou d'un traitement abandonné) de `ingest_items` en `processing` ;
  * 6. appel de `analyzeSource()` (article créé uniquement en `pending_review`) ;
  * 7. mise à jour de `ingest_items` selon le résultat.
  */
@@ -43,6 +43,8 @@ export type AutomationIngestItem = {
   status: IngestStatus;
   articleId: string | null;
   attempts: number;
+  /** Début (ISO) de la dernière tentative de traitement. */
+  processingStartedAt: string;
 };
 
 export type NewIngestItemRow = {
@@ -80,6 +82,14 @@ export type AutomationIngestRepository = {
   insertIngestItem(
     row: NewIngestItemRow,
   ): Promise<{ status: "created"; id: string } | { status: "duplicate" } | { status: "error" }>;
+  /**
+   * Réserve un élément pour une nouvelle tentative, seulement si son statut et
+   * son nombre de tentatives n'ont pas changé depuis la lecture (`lost` sinon).
+   */
+  claimIngestItem(
+    expected: Pick<AutomationIngestItem, "id" | "status" | "attempts">,
+    patch: IngestItemPatch,
+  ): Promise<"claimed" | "lost" | "error">;
   updateIngestItem(id: string, patch: IngestItemPatch): Promise<boolean>;
 };
 
@@ -115,6 +125,37 @@ export type AutomationIngestDeps = {
 };
 
 const MAX_MESSAGE_LENGTH = 500;
+
+/**
+ * Au-delà de ce délai, un élément `processing` est considéré comme abandonné
+ * (arrêt du serveur, délai d'exécution dépassé). Doit rester supérieur à la
+ * durée maximale d'une analyse : 3 tentatives de 120 s (`env.server.ts`).
+ */
+const STALE_PROCESSING_MS = 15 * 60_000;
+
+/** Début de la dernière tentative : `raw_payload`, sinon date de réception. */
+export function resolveProcessingStartedAt(rawPayload: unknown, receivedAt: string): string {
+  if (typeof rawPayload === "object" && rawPayload !== null) {
+    const value = (rawPayload as Record<string, unknown>).processingStartedAt;
+
+    if (typeof value === "string" && !Number.isNaN(Date.parse(value))) {
+      return value;
+    }
+  }
+
+  return receivedAt;
+}
+
+function canResume(item: AutomationIngestItem, now: Date): boolean {
+  if (item.status === "failed" || item.status === "rejected") {
+    return true;
+  }
+
+  return (
+    item.status === "processing" &&
+    now.getTime() - Date.parse(item.processingStartedAt) > STALE_PROCESSING_MS
+  );
+}
 
 export function describeUrlVerificationFailure(reason: UrlVerificationFailureReason): string {
   switch (reason) {
@@ -163,7 +204,11 @@ function cleanOptionalText(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function buildRawPayload(payload: IngestPayload, level: AiAnalysisLevel): Record<string, unknown> {
+function buildRawPayload(
+  payload: IngestPayload,
+  level: AiAnalysisLevel,
+  processingStartedAt: string,
+): Record<string, unknown> {
   return {
     kind: payload.kind,
     analysisLevel: level,
@@ -171,6 +216,7 @@ function buildRawPayload(payload: IngestPayload, level: AiAnalysisLevel): Record
     publishedAt: payload.publishedAt ?? null,
     hasContent: Boolean(payload.content && payload.content.trim().length > 0),
     cveIds: [...new Set(payload.cveIds)],
+    processingStartedAt,
   };
 }
 
@@ -185,6 +231,16 @@ function duplicateResult(item: AutomationIngestItem): AutomationIngestResult {
     ingestStatus: item.status,
     articleId: item.articleId,
   };
+}
+
+/** Une requête concurrente a pris l'élément en charge : renvoie son état actuel. */
+async function duplicateAfterRace(
+  repository: AutomationIngestRepository,
+  urlHash: string,
+): Promise<AutomationIngestResult> {
+  const raced = await repository.findIngestItemByUrlHash(urlHash);
+
+  return raced.status === "ok" ? duplicateResult(raced.item) : { status: "unavailable" };
 }
 
 export async function ingestAutomationItem(
@@ -228,7 +284,7 @@ export async function ingestAutomationItem(
   let resumeItem: AutomationIngestItem | null = null;
 
   if (existing.status === "ok") {
-    if (existing.item.status === "failed" || existing.item.status === "rejected") {
+    if (canResume(existing.item, now())) {
       resumeItem = existing.item;
     } else {
       return duplicateResult(existing.item);
@@ -256,7 +312,7 @@ export async function ingestAutomationItem(
   const content = cleanOptionalText(data.content);
   const externalId = cleanOptionalText(data.externalId);
   const level = resolveAnalysisLevel(data);
-  const rawPayload = buildRawPayload(data, level);
+  const rawPayload = buildRawPayload(data, level, now().toISOString());
   const contentHash = sha256Hex(
     [title, excerpt ?? "", content ?? ""]
       .map((value) => value.replace(/\s+/g, " ").trim())
@@ -268,7 +324,7 @@ export async function ingestAutomationItem(
 
   if (resumeItem) {
     attempts = resumeItem.attempts + 1;
-    const resumed = await repository.updateIngestItem(resumeItem.id, {
+    const claim = await repository.claimIngestItem(resumeItem, {
       status: "processing",
       attempts,
       error_message: null,
@@ -279,7 +335,11 @@ export async function ingestAutomationItem(
       raw_payload: rawPayload,
     });
 
-    if (!resumed) {
+    if (claim === "lost") {
+      return duplicateAfterRace(repository, urlHash);
+    }
+
+    if (claim === "error") {
       return { status: "unavailable" };
     }
 
@@ -304,13 +364,7 @@ export async function ingestAutomationItem(
     }
 
     if (inserted.status === "duplicate") {
-      const raced = await repository.findIngestItemByUrlHash(urlHash);
-
-      if (raced.status === "ok") {
-        return duplicateResult(raced.item);
-      }
-
-      return { status: "unavailable" };
+      return duplicateAfterRace(repository, urlHash);
     }
 
     ingestItemId = inserted.id;

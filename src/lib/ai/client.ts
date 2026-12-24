@@ -1,11 +1,11 @@
 import "server-only";
 
 import OpenAI from "openai";
-import { zodTextFormat } from "openai/helpers/zod";
 
 import { getServerEnv } from "@/lib/env.server";
 
 import { createOllamaAiClient, DEFAULT_OLLAMA_BASE_URL } from "./ollama";
+import { createOpenAIAdapter } from "./openai";
 import type { AiClient } from "./types";
 
 /**
@@ -75,31 +75,7 @@ export function createOpenAIAiClient(): AiClient | null {
     return null;
   }
 
-  return {
-    async generate(request) {
-      const response = await client.responses.parse(
-        {
-          model: request.model,
-          instructions: request.systemPrompt,
-          input: request.userPrompt,
-          max_output_tokens: request.maxOutputTokens,
-          store: false,
-          text: {
-            format: zodTextFormat(request.schema, request.schemaName),
-          },
-        },
-        { timeout: request.timeoutMs },
-      );
-
-      return {
-        parsed: response.output_parsed ?? null,
-        inputTokens: response.usage?.input_tokens ?? null,
-        outputTokens: response.usage?.output_tokens ?? null,
-        model: response.model ?? null,
-        providerRequestId: response.id ?? null,
-      };
-    },
-  };
+  return createOpenAIAdapter(client);
 }
 
 export function createConfiguredAiClient(): AiClient | null {

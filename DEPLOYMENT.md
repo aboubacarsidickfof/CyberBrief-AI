@@ -196,7 +196,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 - **Production** : VPS dédié (Docker + HTTPS + sauvegarde des volumes), ou n8n Cloud si le coût est validé. Renseigner `AUTOMATION_WEBHOOK_SECRET` (identique à l'application), `CYBERBRIEF_APP_URL` et `CYBERBRIEF_SOURCE_SLUG` dans l'environnement n8n ; autoriser le module `crypto` et l'accès `$env` du nœud Code (`NODE_FUNCTION_ALLOW_BUILTIN=crypto`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`) uniquement sur une instance maîtrisée. Sur Docker Linux, ajouter `host.docker.internal:host-gateway` si n8n doit joindre l'application locale via `host.docker.internal`.
 - **Source** : créer au moins une source active (`sources.is_active = true`) avant le premier test ; exemple SQL pour CERT-FR dans [`automation/n8n/README.md`](automation/n8n/README.md). Aucune source n'est préchargée par les migrations.
 - **Webhooks** : les workflows appellent `https://<domaine>/api/v1/automation/ingest` et `/logs` avec les en-têtes `X-CyberBrief-Timestamp` et `X-CyberBrief-Signature` (HMAC SHA-256 de `${timestamp}.${corps brut}`). Le détail du contrat, les codes de réponse et un exemple de calcul de signature figurent dans [`automation/n8n/README.md`](automation/n8n/README.md).
-- **Vérification** : `npm run verify:automation` (92 contrôles, mocks uniquement). Le workflow n'a pas encore été exécuté dans un n8n réel.
+- **Vérification** : `npm run verify:automation` (97 contrôles, mocks uniquement). Le workflow n'a pas encore été exécuté dans un n8n réel.
 
 ---
 
@@ -241,8 +241,8 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 ```bash
 npm run check                       # lint + typecheck + build
 npm run verify:db                   # matrice base + RLS (250 contrôles) sur la base cible de dev/staging
-npm run verify:ai                   # couche IA avec mocks (121 contrôles)
-npm run verify:automation           # automatisation n8n avec mocks (92 contrôles)
+npm run verify:ai                   # couche IA avec mocks (129 contrôles)
+npm run verify:automation           # automatisation n8n avec mocks (97 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

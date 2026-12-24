@@ -1,3 +1,5 @@
+import OpenAI from "openai";
+
 import {
   buildArticleSlug,
   computeAnalysisFingerprint,
@@ -11,6 +13,7 @@ import {
   toOllamaJsonSchema,
   type FetchLike,
 } from "../src/lib/ai/ollama";
+import { createOpenAIAdapter } from "../src/lib/ai/openai";
 import { buildSystemPrompt, buildUserPrompt, PROMPT_VERSION } from "../src/lib/ai/prompts";
 import { sanitizeAnalysisOutput } from "../src/lib/ai/sanitize";
 import {
@@ -529,6 +532,16 @@ check(
   check("retry : pas de note au 1er prompt", !calls[0]?.userPrompt.includes("Correction demandée"));
   check("retry : une seule analyse enregistrée", state.analyses.length === 1);
   check("retry : une seule ligne completed", state.analyses[0]?.status === "completed");
+  check(
+    "retry : tokens de toutes les tentatives cumulés",
+    state.analyses[0]?.input_tokens === 2000 && state.analyses[0]?.output_tokens === 1000,
+  );
+  check(
+    "retry : coût de toutes les tentatives cumulé",
+    result.status === "analyzed" &&
+      result.estimatedCostUsd === 0.0025 &&
+      state.analyses[0]?.estimated_cost_usd === 0.0025,
+  );
 }
 
 // -----------------------------------------------------------------------------
@@ -554,7 +567,10 @@ check(
   );
   check("échec : contenu nul", state.analyses[0]?.content === null);
   check("échec : aucun article créé", state.articles.length === 0);
-  check("échec : coût des appels journalisé", state.analyses[0]?.estimated_cost_usd === 0.00125);
+  check(
+    "échec : coût des deux appels journalisé",
+    state.analyses[0]?.estimated_cost_usd === 0.0025,
+  );
 }
 
 // -----------------------------------------------------------------------------
@@ -914,6 +930,94 @@ check(
   check(
     "ollama bout en bout : article toujours pending_review",
     state.articles[0]?.status === "pending_review",
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Adaptateur OpenAI : tokens facturés conservés même si la sortie est invalide
+// -----------------------------------------------------------------------------
+
+function openAIFetch(outputs: string[]): typeof fetch {
+  let index = 0;
+
+  return async () => {
+    const text = outputs[index++] ?? "";
+
+    return Response.json({
+      id: `resp_${index}`,
+      object: "response",
+      status: "completed",
+      model: "mock-model",
+      output: [
+        {
+          id: `msg_${index}`,
+          type: "message",
+          role: "assistant",
+          status: "completed",
+          content: [{ type: "output_text", text, annotations: [] }],
+        },
+      ],
+      usage: { input_tokens: 1000, output_tokens: 500, total_tokens: 1500 },
+    });
+  };
+}
+
+for (const [label, invalidOutput] of [
+  ["JSON tronqué", '{"title":"Fai'],
+  ["schéma non respecté", '{"title":"court"}'],
+] as const) {
+  const { repository, state } = createFakeRepo();
+  const client = createOpenAIAdapter(
+    new OpenAI({
+      apiKey: FAKE_API_KEY,
+      maxRetries: 0,
+      fetch: openAIFetch([invalidOutput, JSON.stringify(validOutput("technical_analysis"))]),
+    }),
+  );
+  const result = await analyzeSource(makeInput(), runDeps(client, repository));
+
+  check(`openai (${label}) : analyse réussie au 2e appel`, result.status === "analyzed");
+  check(
+    `openai (${label}) : coût de l'appel invalide compté`,
+    state.analyses[0]?.estimated_cost_usd === 0.0025,
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Analyse interrompue avant la création de l'article
+// -----------------------------------------------------------------------------
+
+const ORPHAN_ANALYSIS: ExistingAnalysis = {
+  id: "analysis-orphan",
+  article_id: null,
+  content: { fingerprint: TECHNICAL_FINGERPRINT },
+  model: "mock-model",
+  prompt_version: PROMPT_VERSION,
+  created_at: FIXED_NOW.toISOString(),
+};
+
+{
+  const { repository, state } = createFakeRepo({ cached: ORPHAN_ANALYSIS });
+  const { client } = createFakeClient([okGeneration("technical_analysis")]);
+  const result = await analyzeSource(makeInput(), runDeps(client, repository));
+
+  check(
+    "cache sans article : analyse relancée et article créé",
+    result.status === "analyzed" && state.articles.length === 1,
+  );
+}
+
+{
+  const { repository } = createFakeRepo({
+    cached: ORPHAN_ANALYSIS,
+    existingArticle: { id: "article-existing", status: "pending_review" },
+  });
+  const { client, calls } = createFakeClient([]);
+  const result = await analyzeSource(makeInput(), runDeps(client, repository));
+
+  check(
+    "cache non lié : article existant retrouvé sans appel IA",
+    result.status === "duplicate" && result.articleId === "article-existing" && calls.length === 0,
   );
 }
 

@@ -17,6 +17,7 @@ import { isPublicIpAddress, verifyExternalUrl } from "../src/lib/security/url-ve
 import type { AnalyzeSourceInput } from "../src/lib/ai/schemas";
 import {
   ingestAutomationItem,
+  resolveProcessingStartedAt,
   type AutomationIngestDeps,
   type AutomationIngestItem,
   type AutomationIngestRepository,
@@ -640,6 +641,7 @@ type StoredItem = {
   status: IngestStatus;
   articleId: string | null;
   attempts: number;
+  processingStartedAt: string;
   row: NewIngestItemRow | null;
 };
 
@@ -657,6 +659,7 @@ type FakeIngestState = {
   failUpdate: boolean;
   raceDuplicate: boolean;
   raceExposed: boolean;
+  loseClaim: boolean;
 };
 
 function createIngestState(): FakeIngestState {
@@ -676,6 +679,7 @@ function createIngestState(): FakeIngestState {
     failUpdate: false,
     raceDuplicate: false,
     raceExposed: false,
+    loseClaim: false,
   };
 }
 
@@ -706,6 +710,7 @@ function createFakeIngestRepository(state: FakeIngestState): AutomationIngestRep
             status: item.status,
             articleId: item.articleId,
             attempts: item.attempts,
+            processingStartedAt: item.processingStartedAt,
           };
           return { status: "ok", item: summary };
         }
@@ -733,9 +738,33 @@ function createFakeIngestRepository(state: FakeIngestState): AutomationIngestRep
         status: row.status,
         articleId: null,
         attempts: row.attempts,
+        processingStartedAt: FIXED_NOW.toISOString(),
         row,
       });
       return { status: "created", id };
+    },
+
+    async claimIngestItem(expected, patch) {
+      state.patches.push({ id: expected.id, patch });
+
+      if (state.failUpdate) {
+        return "error";
+      }
+
+      const item = state.items.get(expected.id);
+
+      if (
+        state.loseClaim ||
+        !item ||
+        item.status !== expected.status ||
+        item.attempts !== expected.attempts
+      ) {
+        return "lost";
+      }
+
+      item.status = patch.status ?? item.status;
+      item.attempts = patch.attempts ?? item.attempts;
+      return "claimed";
     },
 
     async updateIngestItem(id, patch) {
@@ -774,6 +803,7 @@ function preloadIngestItem(
   status: IngestStatus,
   articleId: string | null,
   attempts = 1,
+  processingStartedAt = FIXED_NOW.toISOString(),
 ): string {
   const id = ingestItemId(900);
   state.items.set(id, {
@@ -782,6 +812,7 @@ function preloadIngestItem(
     status,
     articleId,
     attempts,
+    processingStartedAt,
     row: null,
   });
   return id;
@@ -965,6 +996,62 @@ function makeIngestDeps(
   );
   check("ingestion : reprise → analyse relancée une fois", state.analyzeInputs.length === 1);
 }
+
+// 5.5 bis Élément resté en processing après une interruption
+function minutesBefore(minutes: number): string {
+  return new Date(FIXED_NOW.getTime() - minutes * 60_000).toISOString();
+}
+
+{
+  const state = createIngestState();
+  const id = preloadIngestItem(state, PAYLOAD.url, "processing", null, 1, minutesBefore(16));
+  const result = await ingestAutomationItem(PAYLOAD, makeIngestDeps(state));
+
+  check(
+    "ingestion : processing abandonné (> 15 min) → repris et traité",
+    result.status === "processed" &&
+      state.items.get(id)?.status === "processed" &&
+      state.items.get(id)?.attempts === 2 &&
+      state.analyzeInputs.length === 1,
+  );
+  check(
+    "ingestion : reprise → nouveau début de traitement enregistré",
+    state.patches[0]?.patch.raw_payload?.processingStartedAt === FIXED_NOW.toISOString(),
+  );
+}
+
+{
+  const state = createIngestState();
+  preloadIngestItem(state, PAYLOAD.url, "processing", null, 1, minutesBefore(14));
+  const result = await ingestAutomationItem(PAYLOAD, makeIngestDeps(state));
+
+  check(
+    "ingestion : processing récent → doublon sans IA",
+    result.status === "duplicate" && state.analyzeInputs.length === 0,
+  );
+}
+
+{
+  const state = createIngestState();
+  state.loseClaim = true;
+  preloadIngestItem(state, PAYLOAD.url, "processing", null, 1, minutesBefore(16));
+  const result = await ingestAutomationItem(PAYLOAD, makeIngestDeps(state));
+
+  check(
+    "ingestion : reprise concurrente perdue → doublon sans IA",
+    result.status === "duplicate" && state.analyzeInputs.length === 0,
+  );
+}
+
+check(
+  "ingestion : début de traitement lu dans raw_payload, sinon received_at",
+  resolveProcessingStartedAt({ processingStartedAt: minutesBefore(1) }, minutesBefore(99)) ===
+    minutesBefore(1) &&
+    resolveProcessingStartedAt({ kind: "news" }, minutesBefore(99)) === minutesBefore(99) &&
+    resolveProcessingStartedAt({ processingStartedAt: "invalide" }, minutesBefore(99)) ===
+      minutesBefore(99) &&
+    resolveProcessingStartedAt(null, minutesBefore(99)) === minutesBefore(99),
+);
 
 // 5.6 Source inconnue / inactive / erreurs de dépôt
 {

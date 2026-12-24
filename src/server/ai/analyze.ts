@@ -165,6 +165,10 @@ function validationNote(error: {
     .slice(0, 300);
 }
 
+function addTokens(total: number | null, value: number | null): number | null {
+  return value === null ? total : (total ?? 0) + value;
+}
+
 async function chooseSlug(
   repository: AiAnalysisRepository,
   title: string,
@@ -229,7 +233,9 @@ export async function analyzeSource(
   // 2. Cache par empreinte (aucun appel si analyse identique déjà réussie).
   const cached = await repository.findCompletedAnalysisByFingerprint(fingerprint);
 
-  if (cached) {
+  // Une analyse sans article vient d'un traitement interrompu : elle ne vaut pas
+  // cache, sinon l'article ne serait jamais créé.
+  if (cached?.article_id) {
     return {
       status: "cached",
       analysisId: cached.id,
@@ -262,6 +268,9 @@ export async function analyzeSource(
   let lastError: unknown = null;
   let lastNote: string | null = null;
   let validOutput: AnalysisOutput | null = null;
+  // Cumul sur toutes les tentatives : chaque réponse reçue est facturée.
+  let inputTokens: number | null = null;
+  let outputTokens: number | null = null;
 
   for (let attempt = 1; attempt <= config.maxAttempts; attempt += 1) {
     attempts = attempt;
@@ -278,6 +287,8 @@ export async function analyzeSource(
       });
 
       lastGeneration = generation;
+      inputTokens = addTokens(inputTokens, generation.inputTokens);
+      outputTokens = addTokens(outputTokens, generation.outputTokens);
 
       const validation = schema.safeParse(generation.parsed);
 
@@ -294,8 +305,6 @@ export async function analyzeSource(
     }
   }
 
-  const inputTokens = lastGeneration?.inputTokens ?? null;
-  const outputTokens = lastGeneration?.outputTokens ?? null;
   const estimatedCostUsd = estimateCostUsd(
     { inputTokens, outputTokens },
     {
