@@ -1225,5 +1225,29 @@
     "title": "Pas de connexion",
     "text": "Le site n'a pas pu être joint. Vérifiez votre connexion à Internet, puis réessayez.",
     "retry": "Réessayer"
+  },
+  "push": {
+    "title": "Notifications sur cet appareil",
+    "text": "Soyez prévenu quand un article correspond à vos alertes, même site fermé. Se déconnecter les arrête sur cet appareil.",
+    "many": "{count} articles repérés par vos alertes",
+    "loading": "Vérification de cet appareil…",
+    "enable": "Activer sur cet appareil",
+    "disable": "Désactiver sur cet appareil",
+    "pending": "Un instant…",
+    "active": "Les notifications sont actives sur cet appareil.",
+    "readyTitle": "Notifications activées",
+    "readyText": "Vous serez prévenu ici quand un article correspond à vos alertes.",
+    "unavailable": "Les notifications sur l'appareil ne sont pas encore disponibles sur ce site.",
+    "help": {
+      "denied": "Vous avez refusé les notifications de ce site. Autorisez-les dans les réglages du navigateur ou de l'appareil, puis rechargez la page.",
+      "install": "Sur iPhone et iPad, installez d'abord le site : touchez « Partager », puis « Sur l'écran d'accueil ». Ouvrez-le ensuite depuis son icône et revenez ici.",
+      "missing": "Ce navigateur ne permet pas les notifications."
+    },
+    "errors": {
+      "browser": "Le navigateur n'a pas pu activer les notifications. Réessayez dans quelques instants.",
+      "signed_out": "Votre session a expiré. Reconnectez-vous, puis réessayez.",
+      "unsupported": "Le service de notifications de ce navigateur n'est pas pris en charge. Essayez avec Chrome, Edge, Firefox ou Safari.",
+      "unavailable": "Le réglage n'a pas été enregistré. Réessayez dans quelques instants."
+    }
   }
 }

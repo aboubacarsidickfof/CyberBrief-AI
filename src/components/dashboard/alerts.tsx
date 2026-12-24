@@ -2,6 +2,7 @@ import "server-only";
 
 import { StatePanel } from "@/components/content/state-panel";
 import { AlertChangeForm, AlertForm, EmailFrequencyForm } from "@/components/dashboard/alert-forms";
+import { PushCard } from "@/components/pwa/push-card";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/auth/dal";
 import { accountPath } from "@/lib/auth/paths";
@@ -10,6 +11,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/types";
 import { ALERT_LIMITS } from "@/lib/validation/alerts";
 import { isEmailConfigured } from "@/server/email/resend";
+import { getPushPublicKey } from "@/server/push/sender";
 import { getAlerts, getEmailFrequency, type AlertSummary } from "@/server/queries/alerts";
 import { getCategoryList, type CategorySummary } from "@/server/queries/categories";
 
@@ -47,6 +49,17 @@ export async function Alerts({ locale, dict }: { locale: Locale; dict: Dictionar
         <p className="text-muted max-w-2xl text-sm leading-relaxed">{copy.description}</p>
         <p className="text-sm">{fillTemplate(copy.usage, { count: alerts.length, limit })}</p>
       </div>
+
+      <section aria-labelledby="alert-push-title" className={cardClassName}>
+        <h2 id="alert-push-title" className="font-semibold">
+          {dict.push.title}
+        </h2>
+        <PushCard
+          publicKey={getPushPublicKey()}
+          alertsHref={accountPath(locale, "alerts")}
+          copy={dict.push}
+        />
+      </section>
 
       <section aria-labelledby="alert-emails-title" className={cardClassName}>
         <h2 id="alert-emails-title" className="font-semibold">

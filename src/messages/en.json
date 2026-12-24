@@ -1225,5 +1225,29 @@
     "title": "No connection",
     "text": "The site could not be reached. Check your internet connection, then try again.",
     "retry": "Try again"
+  },
+  "push": {
+    "title": "Notifications on this device",
+    "text": "Get notified when an article matches your alerts, even with the site closed. Signing out stops them on this device.",
+    "many": "{count} articles matched your alerts",
+    "loading": "Checking this device…",
+    "enable": "Turn on for this device",
+    "disable": "Turn off for this device",
+    "pending": "One moment…",
+    "active": "Notifications are on for this device.",
+    "readyTitle": "Notifications are on",
+    "readyText": "You will be notified here when an article matches your alerts.",
+    "unavailable": "Device notifications are not available on this site yet.",
+    "help": {
+      "denied": "You blocked notifications from this site. Allow them in your browser or device settings, then reload the page.",
+      "install": "On iPhone and iPad, install the site first: tap “Share”, then “Add to Home Screen”. Then open it from its icon and come back here.",
+      "missing": "This browser does not support notifications."
+    },
+    "errors": {
+      "browser": "The browser could not turn on notifications. Please try again in a moment.",
+      "signed_out": "Your session has expired. Sign in again, then retry.",
+      "unsupported": "This browser's notification service is not supported. Try Chrome, Edge, Firefox or Safari.",
+      "unavailable": "The setting was not saved. Please try again in a moment."
+    }
   }
 }

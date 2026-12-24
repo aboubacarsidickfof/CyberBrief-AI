@@ -180,6 +180,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 
 ### Phase 10 — PWA
 
+- **Notifications sur l'appareil (livrées)** : contenu chiffré pour l'appareil et demande signée. L'adresse d'envoi vient du navigateur : son hôte, lu sur l'URL analysée, doit appartenir à Google, Mozilla, Apple ou Microsoft, à l'inscription et à l'envoi, et aucune redirection n'est suivie. Adresses et clés d'appareil ne sont lisibles que par le serveur ; les journaux ne gardent que le nom du service. L'abonnement est lié à la session : la déconnexion ou un changement de mot de passe l'arrête. Le droit Premium est revérifié à l'envoi.
 - **Service worker (livré)** : il n'utilise aucun cache et n'agit que si une page ne peut pas être jointe. Aucun article, compte ou contenu Premium ne reste donc sur l'appareil. La CSP de la Phase 11 devra autoriser `worker-src 'self'` et `manifest-src 'self'`.
 - HTTPS obligatoire en production (`Secure` sur les cookies de session).
 

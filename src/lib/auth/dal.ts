@@ -23,11 +23,14 @@ export type CurrentUser = {
   role: UserRole;
   locale: Locale | null;
   createdAt: string | null;
+  /** Session Supabase, qui prend fin à la déconnexion. */
+  sessionId: string | null;
 };
 
 type ClaimsLike = {
   sub?: unknown;
   email?: unknown;
+  session_id?: unknown;
   user_metadata?: Record<string, unknown> | null;
 };
 
@@ -100,6 +103,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     role: role ?? "free",
     locale: isLocale(localeValue ?? "") ? (localeValue as Locale) : null,
     createdAt: profile?.created_at ?? null,
+    sessionId: typeof claims.session_id === "string" ? claims.session_id : null,
   };
 });
 

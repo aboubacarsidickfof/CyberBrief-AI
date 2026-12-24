@@ -38,8 +38,8 @@ a:focus-visible{outline:2px solid #7ba0ff;outline-offset:3px}
 /**
  * Code du service worker, servi sur `/sw.js`.
  *
- * Il ne fait que remplacer l'erreur du navigateur quand une page ne peut pas
- * être jointe. Aucun cache, volontairement : une page peut contenir des données
+ * Il remplace l'erreur du navigateur quand une page ne peut pas être jointe, et
+ * affiche les notifications reçues. Aucun cache, volontairement : une page peut contenir des données
  * de compte ou un article corrigé depuis.
  */
 export function buildServiceWorker(dictionaries: Record<Locale, OfflineCopy>): string {
@@ -87,6 +87,36 @@ self.addEventListener("fetch", (event) => {
   if (event.request.mode === "navigate" && event.request.method === "GET") {
     event.respondWith(openPage(event));
   }
+});
+
+function readMessage(event) {
+  try {
+    return event.data.json();
+  } catch {
+    // Les navigateurs exigent une notification pour chaque message reçu.
+    return { title: "CyberBrief AI" };
+  }
+}
+
+self.addEventListener("push", (event) => {
+  const { title, body, tag, lang, url } = readMessage(event);
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      lang,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
+      data: { url },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const { origin } = self.location;
+  const target = new URL(event.notification.data?.url ?? "/", origin);
+  event.waitUntil(self.clients.openWindow(target.origin === origin ? target.href : origin + "/"));
 });
 `;
 }

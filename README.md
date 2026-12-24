@@ -115,6 +115,7 @@ npm run verify:db
 | `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (50 contrôles) : aucun réseau ni écriture    |
 | `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                         |
 | `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte et newsletter : contenu, inscription, reprises, désinscription et workflow n8n (39 contrôles) : aucun réseau ni écriture |
+| `npm run verify:push`       | `tsx scripts/verify-push.mts`       | Notifications sur l'appareil : adresses autorisées, chiffrement, envoi et affichage (16 contrôles) : aucun réseau ni écriture             |
 | `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                  |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
@@ -135,6 +136,7 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 - **Phase 6** : `AUTOMATION_WEBHOOK_SECRET` (serveur uniquement, secret HMAC partagé avec n8n, généré avec `openssl rand -hex 32`). Sans lui, les webhooks `/api/v1/automation/*` répondent `503 service_unavailable`. Il n'est jamais préfixé `NEXT_PUBLIC_` ni versionné.
 - **Phase 9** : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` et `STRIPE_PRO_PRODUCT_ID` (serveur uniquement). Sans elles, le site annonce que l'abonnement n'est pas ouvert ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.10). Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
 - **Phase 9 (e-mails)** : `RESEND_API_KEY` et `EMAIL_FROM` (serveur uniquement). Sans elles, le site annonce que les e-mails ne sont pas disponibles ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.11). `NEWSLETTER_DAILY_LIMIT` (facultatif) limite les envois de la newsletter (§ 4.12).
+- **Phase 10 (notifications)** : `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY`. Sans elles, le site annonce que les notifications sur l'appareil ne sont pas disponibles ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.13).
 - Ne jamais préfixer une clé secrète par `NEXT_PUBLIC_` et ne jamais committer `.env.local`.
 
 ---
@@ -254,7 +256,7 @@ cyberbrief-ai/
 | `/fr/confirmer-newsletter`, `/en/confirm-newsletter`               | GET       | Confirmation de l'inscription à la newsletter                                                                                                                          |
 | `/manifest.webmanifest`, `/sw.js`                                  | GET       | Site installable et page de secours hors connexion                                                                                                                     |
 | `/api/v1/email/unsubscribe`                                        | GET, POST | Désinscription en un clic depuis les messageries                                                                                                                       |
-| `/api/v1/automation/alert-emails`                                  | POST      | Envoi des e-mails d'alerte dus et de la newsletter (webhook n8n signé HMAC)                                                                                            |
+| `/api/v1/automation/alert-emails`                                  | POST      | Envoi des notifications sur les appareils, des e-mails d'alerte dus et de la newsletter (webhook n8n signé HMAC)                                                       |
 | `/fr/tableau-de-bord/alertes`, `/en/dashboard/alerts`              | GET       | Alertes du lecteur (session requise, noindex)                                                                                                                          |
 | `/fr/tableau-de-bord/notifications`, `/en/dashboard/notifications` | GET       | Articles repérés par les alertes : `?page=` (session requise, noindex)                                                                                                 |
 | `/fr/auth/callback`, `/en/auth/callback`                           | GET       | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
@@ -411,20 +413,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                |
-| ----- | ----------------------------------- | ------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                          |
-| 2     | Identité visuelle et interface      | **Terminée**                          |
-| 3     | Base de données et authentification | **Terminée**                          |
-| 4     | Système d'actualités                | **Livrée — en attente de validation** |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation** |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation** |
-| 7     | Administration                      | **Livrée — en attente de validation** |
-| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation |
-| 9     | Abonnements et paiements (Stripe)   | **Livrée**                            |
-| 10    | PWA                                 | **En cours** (tranche 1 livrée)       |
-| 11    | Sécurité et tests                   | Planifiée                             |
-| 12    | Déploiement                         | Planifiée                             |
+| Phase | Contenu                             | Statut                                  |
+| ----- | ----------------------------------- | --------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                            |
+| 2     | Identité visuelle et interface      | **Terminée**                            |
+| 3     | Base de données et authentification | **Terminée**                            |
+| 4     | Système d'actualités                | **Livrée — en attente de validation**   |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation**   |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation**   |
+| 7     | Administration                      | **Livrée — en attente de validation**   |
+| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation   |
+| 9     | Abonnements et paiements (Stripe)   | **Livrée**                              |
+| 10    | PWA                                 | **Livrée** (vrais téléphones à essayer) |
+| 11    | Sécurité et tests                   | Planifiée                               |
+| 12    | Déploiement                         | Planifiée                               |
 
 ---
 

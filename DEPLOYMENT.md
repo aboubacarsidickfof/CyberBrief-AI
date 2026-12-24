@@ -224,6 +224,17 @@ Appliquer `20261224210000_phase9_newsletter.sql` dans le **SQL Editor**, après 
 
 Essai : s'inscrire en bas de page, confirmer depuis l'e-mail, puis vérifier la réception le jeudi suivant et le lien de désinscription.
 
+### 4.13 Notifications sur l'appareil (Phase 10)
+
+1. Appliquer `20261224220000_phase10_push.sql` dans le **SQL Editor**, après celle du § 4.12 et **avant** de déployer le code.
+2. Créer une paire de clés, gratuite et sans compte, avec `npx web-push generate-vapid-keys`.
+3. Les ajouter dans `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY`, puis redéployer. `NEXT_PUBLIC_APP_URL` doit être en `https://`. Garder ces clés : en changer oblige chaque lecteur à réactiver ses appareils.
+4. Le workflow n8n des e-mails d'alerte (§ 4.11) envoie aussi les notifications, même sans Resend. Il doit être importé et actif.
+
+Essai sur un vrai téléphone : activer dans **Alertes** (sur iPhone, installer d'abord le site), publier un article correspondant à une alerte, attendre 15 minutes au plus, toucher la notification, puis se déconnecter et vérifier que plus rien n'arrive. **Administration > Suivi** montre les envois, sous `cyberbrief-push`.
+
+Limites : sur ordinateur, le navigateur doit en général être ouvert. Si un navigateur renouvelle de lui-même son abonnement, le lecteur doit réactiver l'appareil dans **Alertes**.
+
 ---
 
 ## 5. Développement local

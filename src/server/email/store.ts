@@ -35,7 +35,7 @@ export function createAlertEmailStore(): EmailStore<AlertEmailClaim> | null {
     async finish(emailId, outcome) {
       const { error } = await trusted.rpc("finish_alert_email", {
         p_email_id: emailId,
-        p_outcome: outcome,
+        p_outcome: outcome === "gone" ? "rejected" : outcome,
       });
 
       // Issue non enregistrée : le passage suivant renverra la même clé, sans doublon.

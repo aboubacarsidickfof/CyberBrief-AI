@@ -122,11 +122,11 @@ La signature porte sur le corps brut **exactement** envoyé (sans re-sérialisat
 
 ### `POST /api/v1/automation/alert-emails`
 
-Envoie les e-mails d'alerte dus, puis la newsletter du jeudi. Appelé par n8n toutes les 15 minutes, avec les mêmes en-têtes HMAC ; corps `{}`, ignoré, 1 Ko au plus.
+Envoie les notifications sur les appareils, les e-mails d'alerte dus, puis la newsletter du jeudi. Appelé par n8n toutes les 15 minutes, avec les mêmes en-têtes HMAC ; corps `{}`, ignoré, 1 Ko au plus.
 
-- `200` : `{ "data": { "alerts": { "sent": 3, "rejected": 0, "postponed": 0 }, "newsletter": { … } } }`, avec `reason` si un envoi a échoué. `newsletter` vaut `null` si des alertes ont été reportées : elles passent d'abord. Les e-mails reportés repartent à un prochain appel.
+- `200` : `{ "data": { "push": { "sent": 2, "rejected": 0, "postponed": 0 }, "alerts": { "sent": 3, "rejected": 0, "postponed": 0 }, "newsletter": { … } } }`, avec `reason` si un envoi a échoué. `newsletter` vaut `null` si des alertes ont été reportées : elles passent d'abord. `push` vaut `null` sans clés de notification, `alerts` et `newsletter` sans Resend. Les e-mails reportés repartent à un prochain appel.
 - `401 unauthorized` : signature ou horodatage invalide.
-- `503 service_unavailable` : secret, base ou Resend non configuré ou indisponible.
+- `503 service_unavailable` : secret ou base non configuré ou indisponible, ou ni Resend ni clés de notification.
 
 ### `/api/v1/email/unsubscribe?token=…&lang=fr|en`
 

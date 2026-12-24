@@ -4,11 +4,11 @@ Ce dossier versionne les workflows n8n exportés. Aucun secret n'y est stocké :
 
 ## 1. Contrat des webhooks
 
-| Route                                  | Rôle                                               | Corps maximal |
-| -------------------------------------- | -------------------------------------------------- | ------------- |
-| `POST /api/v1/automation/ingest`       | Ingestion normalisée + déduplication + analyse IA  | 128 Ko        |
-| `POST /api/v1/automation/logs`         | Journal d'étape ou d'erreur dans `automation_logs` | 32 Ko         |
-| `POST /api/v1/automation/alert-emails` | Envoi des e-mails d'alerte dus et de la newsletter | 1 Ko          |
+| Route                                  | Rôle                                                                  | Corps maximal |
+| -------------------------------------- | --------------------------------------------------------------------- | ------------- |
+| `POST /api/v1/automation/ingest`       | Ingestion normalisée + déduplication + analyse IA                     | 128 Ko        |
+| `POST /api/v1/automation/logs`         | Journal d'étape ou d'erreur dans `automation_logs`                    | 32 Ko         |
+| `POST /api/v1/automation/alert-emails` | Envoi des notifications, des e-mails d'alerte dus et de la newsletter | 1 Ko          |
 
 Les trois routes exigent les en-têtes suivants :
 
@@ -82,7 +82,7 @@ Si vous aviez importé une version antérieure, réimportez le fichier puis repo
 
 ### E-mails d'alerte et newsletter
 
-[`cyberbrief-alert-emails.json`](cyberbrief-alert-emails.json) : toutes les 15 minutes, appel signé de `POST /api/v1/automation/alert-emails`. Le site décide lui-même des e-mails dus ; mêmes variables d'environnement, aucun réglage. Livré **inactif**. Tant que Resend n'est pas configuré, le site répond `503`.
+[`cyberbrief-alert-emails.json`](cyberbrief-alert-emails.json) : toutes les 15 minutes, appel signé de `POST /api/v1/automation/alert-emails`. Le site décide lui-même des notifications et des e-mails dus ; mêmes variables d'environnement, aucun réglage. Livré **inactif**. Tant que ni Resend ni les clés de notification ne sont configurés, le site répond `503`.
 
 ### Variantes Gmail / NVD / CISA KEV
 

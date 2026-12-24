@@ -268,6 +268,16 @@ Insertion uniquement via `service_role` (fonctions serveur) ; lecture réservée
 
 Aucun accès direct des clients : seule la fonction `record_article_view()` écrit, et uniquement pour un article `published`. Lecture réservée aux admins.
 
+### 3.23 Notifications sur l'appareil
+
+Tables du serveur, sans aucun accès client, même administrateur :
+
+- `push_subscriptions` : un appareil activé (compte, session, adresse d'envoi unique, clés de chiffrement), dix au plus par compte. Effacé quand sa session prend fin ou quand l'appareil n'existe plus.
+- `push_messages` : un envoi par appareil et par passage ; son `id` sert d'étiquette sur l'appareil. Gardé 2 jours.
+- `push_message_items` : notifications regroupées dans un envoi.
+
+Fonctions `save_push_subscription`, `has_push_subscription`, `delete_push_subscription`, `claim_push_messages` et `finish_push_message` (`service_role`). La réservation lit `auth.sessions`.
+
 ---
 
 ## 4. Fonctions et triggers

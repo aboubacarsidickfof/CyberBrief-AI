@@ -94,7 +94,7 @@ export function createNewsletterStore(): EmailStore<NewsletterClaim> | null {
     async finish(deliveryId, outcome) {
       const { error } = await trusted.rpc("finish_newsletter_delivery", {
         p_delivery_id: deliveryId,
-        p_outcome: outcome,
+        p_outcome: outcome === "gone" ? "rejected" : outcome,
       });
 
       // Issue non enregistrée : le passage suivant renverra la même clé, sans doublon.

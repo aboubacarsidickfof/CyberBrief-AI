@@ -439,6 +439,40 @@ export type Database = {
         Returns: undefined;
       };
       newsletter_stats: { Args: Record<string, never>; Returns: NewsletterStatsRow[] };
+      save_push_subscription: {
+        Args: {
+          p_user_id: string;
+          p_session_id: string;
+          p_endpoint: string;
+          p_p256dh: string;
+          p_auth: string;
+        };
+        Returns: undefined;
+      };
+      has_push_subscription: {
+        Args: { p_user_id: string; p_session_id: string; p_endpoint: string };
+        Returns: boolean;
+      };
+      delete_push_subscription: {
+        Args: { p_user_id: string; p_endpoint: string };
+        Returns: undefined;
+      };
+      claim_push_messages: {
+        Args: { p_limit?: number; p_now?: string };
+        Returns: {
+          message_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          locale: string;
+          total: number;
+          articles: { slug: string; title: string; alert: string | null }[];
+        }[];
+      };
+      finish_push_message: {
+        Args: { p_message_id: string; p_outcome: "sent" | "rejected" | "released" | "gone" };
+        Returns: undefined;
+      };
       claim_alert_emails: {
         Args: { p_limit?: number; p_now?: string };
         Returns: {
