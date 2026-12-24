@@ -1,5 +1,7 @@
 # Déploiement — CyberBrief AI
 
+> **Pour mettre le site en ligne, suivre [`docs/MISE-EN-LIGNE.md`](docs/MISE-EN-LIGNE.md), dans l'ordre.** Ce document-ci détaille chaque service.
+
 > **Statut : aucun déploiement public n'a encore été réalisé (Phase 12).** Les Phases 3 à 6 utilisent un **projet Supabase hébergé** comme base de données et service d'authentification, avec l'application exécutée localement (développement et build de production local). La couche IA (Phase 5) et l'automatisation n8n (Phase 6) sont vérifiées avec des mocks ; aucune clé OpenAI payante n'est nécessaire pour le build et aucun workflow n8n réel n'a encore été exécuté. Le déploiement public (GitHub → Vercel + Supabase + n8n) reste prévu en Phase 12, après validation des phases fonctionnelles.
 
 ---
@@ -151,6 +153,8 @@ La requête doit retourner une ligne. L'administration est ensuite accessible de
 
 ### 4.8 Migrations de la Phase 7
 
+> Première mise en ligne : appliquer toutes les migrations ensemble, comme indiqué dans `docs/MISE-EN-LIGNE.md`. L'ordre ci-dessous ne sert que si un ancien site public tourne déjà.
+
 Deux migrations, dans cet ordre, dans le **SQL Editor** :
 
 1. `20261224160000_phase7_admin_additions.sql`, **avant** de déployer le nouveau code.
@@ -280,9 +284,9 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 
 ## 6. Intégration continue et Vercel (Phase 12)
 
-1. Créer le dépôt GitHub privé et pousser `main`.
+1. Pousser `main` sur GitHub.
 2. Importer le dépôt dans Vercel (framework détecté : Next.js ; commande de build : `npm run build`).
-3. Renseigner les variables d'environnement par environnement (Preview / Production) dans Vercel ; `NEXT_PUBLIC_APP_URL` doit être l'URL HTTPS publique pour que les cookies soient `Secure` et que les callbacks d'authentification soient corrects.
+3. `npm run build` vérifie d'abord la configuration de production (`scripts/check-deployment.mjs`) ; hors de Vercel, lancer la construction avec `CHECK_DEPLOYMENT=1`. Renseigner les variables d'environnement par environnement (Preview / Production) dans Vercel ; `NEXT_PUBLIC_APP_URL` doit être l'URL HTTPS publique pour que les cookies soient `Secure` et que les callbacks d'authentification soient corrects.
 4. Mettre à jour **Authentication > URL Configuration** dans Supabase avec le domaine de production et configurer le SMTP.
 5. Protéger la branche `main` : PR obligatoire, `npm run check` vert.
 6. Vérifier après déploiement :

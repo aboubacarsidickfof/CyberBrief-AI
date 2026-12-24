@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/check-deployment.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -25,7 +26,8 @@
     "verify:push": "tsx scripts/verify-push.mts",
     "verify:security": "tsx scripts/verify-security.mts",
     "verify:postgres": "node scripts/verify-postgres.mjs",
-    "verify:secrets": "node scripts/verify-secrets.mjs"
+    "verify:secrets": "node scripts/verify-secrets.mjs",
+    "verify:deployment": "tsx scripts/verify-deployment.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

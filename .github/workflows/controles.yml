@@ -36,7 +36,7 @@ jobs:
       - name: Tests sans réseau
         run: |
           status=0
-          for suite in ai automation admin account billing emails pwa push security; do
+          for suite in ai automation admin account billing emails pwa push security deployment; do
             echo "::group::$suite"
             npm run -s "verify:$suite" || { status=1; echo "::error::verify:$suite a échoué"; }
             echo "::endgroup::"

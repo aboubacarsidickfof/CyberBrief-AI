@@ -119,6 +119,7 @@ npm run verify:db
 | `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus (limites, empreintes, rafales, panne du compteur), adresse des visiteurs et CSP (31 contrôles) : aucun réseau ni écriture |
 | `npm run verify:postgres`   | `node scripts/verify-postgres.mjs`  | Migrations, droits et règles SQL sur un PostgreSQL local jetable (415 contrôles) ; demande `TEST_DATABASE_URL`                                |
 | `npm run verify:secrets`    | `node scripts/verify-secrets.mjs`   | Recherche de clés secrètes dans tout l'historique Git                                                                                         |
+| `npm run verify:deployment` | `tsx scripts/verify-deployment.mts` | Garde-fou de configuration, plan du site et `robots.txt` (17 contrôles) : aucun réseau                                                        |
 | `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                      |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
@@ -416,20 +417,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                  |
-| ----- | ----------------------------------- | --------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                            |
-| 2     | Identité visuelle et interface      | **Terminée**                            |
-| 3     | Base de données et authentification | **Terminée**                            |
-| 4     | Système d'actualités                | **Livrée — en attente de validation**   |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation**   |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation**   |
-| 7     | Administration                      | **Livrée — en attente de validation**   |
-| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation   |
-| 9     | Abonnements et paiements (Stripe)   | **Livrée**                              |
-| 10    | PWA                                 | **Livrée** (vrais téléphones à essayer) |
-| 11    | Sécurité et tests                   | Livrée, contrôles GitHub à lancer       |
-| 12    | Déploiement                         | Planifiée                               |
+| Phase | Contenu                             | Statut                                      |
+| ----- | ----------------------------------- | ------------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                                |
+| 2     | Identité visuelle et interface      | **Terminée**                                |
+| 3     | Base de données et authentification | **Terminée**                                |
+| 4     | Système d'actualités                | **Livrée — en attente de validation**       |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation**       |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation**       |
+| 7     | Administration                      | **Livrée — en attente de validation**       |
+| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation       |
+| 9     | Abonnements et paiements (Stripe)   | **Livrée**                                  |
+| 10    | PWA                                 | **Livrée** (vrais téléphones à essayer)     |
+| 11    | Sécurité et tests                   | **Livrée**                                  |
+| 12    | Déploiement                         | **En cours** : voir `docs/MISE-EN-LIGNE.md` |
 
 ---
 

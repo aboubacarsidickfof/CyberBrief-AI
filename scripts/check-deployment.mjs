@@ -1,0 +1,119 @@
+/**
+ * CyberBrief AI — garde-fou de la configuration de production.
+ *
+ * Lancé avant chaque `npm run build`. Sur Vercel en production, une erreur
+ * arrête la mise en ligne : la version précédente du site reste en place.
+ * Ailleurs, il ne fait rien, sauf avec CHECK_DEPLOYMENT=1.
+ *
+ * Seuls les noms des variables sont affichés, jamais leurs valeurs.
+ */
+
+import { pathToFileURL } from "node:url";
+
+/** Services facultatifs : tout renseigner, ou rien. */
+const SERVICES = [
+  {
+    label: "Abonnements (Stripe)",
+    names: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRO_PRODUCT_ID"],
+  },
+  { label: "E-mails d'alerte et newsletter (Resend)", names: ["RESEND_API_KEY", "EMAIL_FROM"] },
+  {
+    label: "Notifications sur l'appareil (VAPID)",
+    names: ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"],
+  },
+];
+
+/**
+ * @param {string | undefined} value
+ * @returns {URL | null}
+ */
+function parseUrl(value) {
+  return value && URL.canParse(value) ? new URL(value) : null;
+}
+
+/**
+ * @param {Record<string, string | undefined>} env
+ * @returns {{ errors: string[]; warnings: string[] }}
+ */
+export function deploymentIssues(env) {
+  /** @type {string[]} */
+  const errors = [];
+  /** @type {string[]} */
+  const warnings = [];
+  /** @param {string} name */
+  const read = (name) => env[name]?.trim() || undefined;
+  /** @param {string} name */
+  const isPublicSite = (name) => {
+    const url = parseUrl(read(name));
+    return url?.protocol === "https:" && !["localhost", "127.0.0.1"].includes(url.hostname);
+  };
+
+  const site = parseUrl(read("NEXT_PUBLIC_APP_URL"));
+  if (!isPublicSite("NEXT_PUBLIC_APP_URL") || site?.pathname !== "/" || site.search) {
+    errors.push(
+      "NEXT_PUBLIC_APP_URL doit être l'adresse publique du site, en https:// et sans chemin.",
+    );
+  }
+
+  if (!isPublicSite("NEXT_PUBLIC_SUPABASE_URL")) {
+    errors.push("NEXT_PUBLIC_SUPABASE_URL doit être l'adresse https:// du projet Supabase.");
+  }
+  if (!read("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")) {
+    errors.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY est absente.");
+  }
+  if (!read("SUPABASE_SECRET_KEY")?.startsWith("sb_secret_")) {
+    errors.push("SUPABASE_SECRET_KEY doit commencer par sb_secret_ (nouvelle clé secrète).");
+  }
+
+  for (const name of Object.keys(env)) {
+    if (
+      name.startsWith("NEXT_PUBLIC_") &&
+      /^(sb_secret_|sk_|rk_|sk-|whsec_|re_)/.test(read(name) ?? "")
+    ) {
+      errors.push(`${name} contient une clé secrète : elle serait visible par tous.`);
+    }
+  }
+
+  for (const { label, names } of SERVICES) {
+    const missing = names.filter((name) => !read(name));
+    if (missing.length === names.length) {
+      warnings.push(`${label} : désactivé, aucune clé.`);
+    } else if (missing.length > 0) {
+      errors.push(`${label} : il manque ${missing.join(", ")}.`);
+    }
+  }
+  if (/^(sk|rk)_test_/.test(read("STRIPE_SECRET_KEY") ?? "")) {
+    warnings.push("Stripe est en mode test : aucun vrai paiement ne sera encaissé.");
+  }
+
+  if (read("AI_PROVIDER") === "ollama") {
+    if (!isPublicSite("OLLAMA_BASE_URL")) {
+      errors.push("AI_PROVIDER=ollama : un Ollama installé sur ton ordinateur est inaccessible.");
+    }
+  } else if (!read("OPENAI_API_KEY")) {
+    warnings.push("Analyses et traductions IA : désactivées, OPENAI_API_KEY absente.");
+  }
+
+  const automation = read("AUTOMATION_WEBHOOK_SECRET");
+  if (!automation) {
+    warnings.push("Automatisation n8n : désactivée, AUTOMATION_WEBHOOK_SECRET absente.");
+  } else if (automation.length < 32) {
+    errors.push("AUTOMATION_WEBHOOK_SECRET doit compter au moins 32 caractères.");
+  }
+
+  return { errors, warnings };
+}
+
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isMain && (process.env.VERCEL_ENV === "production" || process.env.CHECK_DEPLOYMENT === "1")) {
+  const { errors, warnings } = deploymentIssues(process.env);
+  for (const warning of warnings) console.log(`• ${warning}`);
+  for (const error of errors) console.error(`✗ ${error}`);
+
+  if (errors.length > 0) {
+    console.error("Mise en ligne arrêtée : corrigez ces variables, voir docs/MISE-EN-LIGNE.md.");
+    process.exit(1);
+  }
+  console.log("Configuration de production complète.");
+}

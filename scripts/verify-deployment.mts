@@ -1,0 +1,155 @@
+import robotsFile from "../src/app/robots";
+import { buildSitemap } from "../src/lib/sitemap";
+import { deploymentIssues } from "./check-deployment.mjs";
+
+/**
+ * Vérification de la mise en ligne (Phase 12), sans réseau : garde-fou de la
+ * configuration, plan du site et `robots.txt`.
+ *
+ * Exécution : npm run verify:deployment
+ */
+
+let passed = 0;
+let failed = 0;
+
+function check(name: string, condition: boolean): void {
+  if (condition) {
+    passed += 1;
+  } else {
+    failed += 1;
+    console.error(`✗ ${name}`);
+  }
+}
+
+// --- Configuration de production ---------------------------------------------------
+
+const READY = {
+  NEXT_PUBLIC_APP_URL: "https://exemple.test",
+  NEXT_PUBLIC_SUPABASE_URL: "https://projet.supabase.test",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_valeur",
+  SUPABASE_SECRET_KEY: "sb_secret_valeur",
+};
+const errorsWith = (changes: Record<string, string | undefined>) =>
+  deploymentIssues({ ...READY, ...changes }).errors;
+const warningsWith = (changes: Record<string, string | undefined>) =>
+  deploymentIssues({ ...READY, ...changes }).warnings;
+const blocks = (changes: Record<string, string | undefined>, name: string) =>
+  errorsWith(changes).some((issue) => issue.includes(name));
+
+check("configuration minimale acceptée", errorsWith({}).length === 0);
+check(
+  "adresse du site absente, locale, non sécurisée ou avec un chemin : refusée",
+  [undefined, "", "http://localhost:3000", "https://localhost", "http://exemple.test", "exemple"]
+    .concat("https://exemple.test/fr")
+    .every((value) => blocks({ NEXT_PUBLIC_APP_URL: value }, "NEXT_PUBLIC_APP_URL")),
+);
+check(
+  "Supabase incomplet : refusé",
+  ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"].every(
+    (name) => blocks({ [name]: " " }, name),
+  ),
+);
+check(
+  "ancienne clé secrète Supabase : refusée",
+  blocks({ SUPABASE_SECRET_KEY: "eyJancienne" }, "SUPABASE_SECRET_KEY"),
+);
+check(
+  "clé secrète dans une variable publique : refusée",
+  blocks({ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_secret_x" }, "PUBLISHABLE_KEY") &&
+    blocks({ NEXT_PUBLIC_AUTRE: "sk_live_x" }, "NEXT_PUBLIC_AUTRE"),
+);
+check(
+  "service à moitié configuré : refusé",
+  blocks({ STRIPE_SECRET_KEY: "sk_live_x" }, "STRIPE_WEBHOOK_SECRET") &&
+    blocks({ RESEND_API_KEY: "re_x" }, "EMAIL_FROM") &&
+    blocks({ VAPID_PUBLIC_KEY: "x" }, "VAPID_PRIVATE_KEY"),
+);
+check(
+  "Ollama local : refusé en ligne",
+  blocks({ AI_PROVIDER: "ollama" }, "AI_PROVIDER") &&
+    errorsWith({ AI_PROVIDER: "ollama", OLLAMA_BASE_URL: "https://ia.exemple.test" }).length === 0,
+);
+check(
+  "secret d'automatisation trop court : refusé",
+  blocks({ AUTOMATION_WEBHOOK_SECRET: "court" }, "AUTOMATION_WEBHOOK_SECRET"),
+);
+check(
+  "Stripe en mode test : signalé sans bloquer",
+  (() => {
+    const stripe = {
+      STRIPE_SECRET_KEY: "sk_test_x",
+      STRIPE_WEBHOOK_SECRET: "whsec_x",
+      STRIPE_PRO_PRODUCT_ID: "prod_x",
+    };
+    return (
+      errorsWith(stripe).length === 0 &&
+      warningsWith(stripe).some((issue) => issue.includes("mode test"))
+    );
+  })(),
+);
+check(
+  "fonctions absentes : annoncées",
+  ["Stripe", "Resend", "VAPID", "OPENAI_API_KEY", "AUTOMATION_WEBHOOK_SECRET"].every((name) =>
+    warningsWith({}).some((issue) => issue.includes(name)),
+  ),
+);
+check(
+  "aucune valeur affichée",
+  !JSON.stringify(
+    deploymentIssues({ SUPABASE_SECRET_KEY: "VALEUR", NEXT_PUBLIC_APP_URL: "VALEUR" }),
+  ).includes("VALEUR"),
+);
+
+// --- Plan du site et robots.txt ----------------------------------------------------
+
+const sitemap = buildSitemap("https://exemple.test", {
+  articles: [{ slug: "faille-a", updatedAt: "2026-12-20T10:00:00Z" }],
+  categories: [{ slug: "cloud" }],
+  vulnerabilities: [{ cveId: "CVE-2026-0001", updatedAt: null }],
+});
+const urls = sitemap.map(({ url }) => url);
+
+check(
+  "plan du site : pages, articles, catégories et vulnérabilités dans les deux langues",
+  [
+    "/fr",
+    "/en",
+    "/fr/actualites",
+    "/en/news",
+    "/fr/tarifs",
+    "/en/pricing",
+    "/fr/actualites/faille-a",
+    "/en/news/faille-a",
+    "/fr/categories/cloud",
+    "/en/vulnerabilities/CVE-2026-0001",
+  ].every((path) => urls.includes(`https://exemple.test${path}`)),
+);
+check("plan du site : aucun doublon", new Set(urls).size === urls.length);
+check(
+  "plan du site : ni recherche, ni compte, ni administration",
+  !urls.some((url) => /recherche|search|tableau|dashboard|admin|connexion|login/.test(url)),
+);
+check(
+  "plan du site : chaque page indique l'autre langue",
+  sitemap.every(({ alternates }) => alternates?.languages?.fr && alternates.languages.en),
+);
+check(
+  "plan du site : date de l'article reprise, jamais inventée",
+  sitemap.find(({ url }) => url.endsWith("/fr/actualites/faille-a"))?.lastModified ===
+    "2026-12-20T10:00:00Z" &&
+    sitemap.find(({ url }) => url.endsWith("/fr/categories/cloud"))?.lastModified === undefined,
+);
+
+{
+  // Selon le chargeur, l'export par défaut d'un fichier `.ts` arrive emballé.
+  const robots = (robotsFile as { default?: typeof robotsFile }).default ?? robotsFile;
+  const { rules, sitemap: address } = robots();
+  check(
+    "robots.txt : site ouvert, API fermée, plan indiqué",
+    JSON.stringify(rules) === JSON.stringify({ userAgent: "*", allow: "/", disallow: "/api/" }) &&
+      String(address).endsWith("/sitemap.xml"),
+  );
+}
+
+console.log(`${passed}/${passed + failed} contrôles réussis (mise en ligne, aucun réseau)`);
+process.exit(failed === 0 ? 0 : 1);
