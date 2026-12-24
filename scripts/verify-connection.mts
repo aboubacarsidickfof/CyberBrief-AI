@@ -64,8 +64,10 @@ const suffix = randomBytes(6).toString("hex");
 const database = `cyberbrief_test_${suffix}`;
 const foreign = `cyberbrief_autre_${suffix}`;
 const login = `cyberbrief_test_app_${suffix}`;
-const at = (name: string) => {
-  const url = new URL(server);
+const hosted = `cyberbrief-hebergeur-${suffix}`;
+const host = `cyberbrief_test_admin_${suffix}`;
+const at = (name: string, base = server) => {
+  const url = new URL(base);
   url.pathname = `/${name}`;
   return url.toString();
 };
@@ -82,6 +84,50 @@ await admin.connect();
 
 try {
   rolesBefore = await roles();
+
+  // Hébergeur : base déjà créée, compte sans pouvoir sur le serveur. Impossible à
+  // essayer si un autre projet de ce serveur a déjà installé les rôles communs.
+  if (rolesBefore.includes("service_role")) {
+    console.log("Installation chez un hébergeur : non vérifiée, les rôles existent déjà ici.");
+  } else {
+    await admin.query(`create role ${host} login createdb createrole password 'essai'`);
+    const hostUrl = new URL(at(hosted));
+    hostUrl.username = host;
+    hostUrl.password = "essai";
+    const hostAdmin = new pg.Client({ connectionString: at("postgres", hostUrl) });
+    await hostAdmin.connect();
+    await hostAdmin.query(`create database "${hosted}"`);
+    await hostAdmin.end();
+    const online = () =>
+      installDatabase({ serverUrl: hostUrl.toString(), database: hosted, login, online: true });
+    const { url } = await online();
+    check(
+      "hébergeur : installée sans droit d'administration du serveur, puis à jour",
+      (await online()).applied.length === 0,
+    );
+    const site = createDatabase(url!);
+    const seen = await site.asService(async (tx) => {
+      const { id } = await tx
+        .insertInto("sources")
+        .values({ name: "Essai", slug: "essai", kind: "rss", is_active: false })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return tx.selectFrom("sources").select("feed_url").where("id", "=", id).execute();
+    });
+    check("hébergeur : les traitements de confiance lisent et écrivent tout", seen.length === 1);
+    check(
+      "hébergeur : un visiteur reste limité par les règles",
+      (await site.asVisitor((tx) => tx.selectFrom("sources").select("id").execute())).length === 0,
+    );
+    await site.close();
+    const cleaner = new pg.Client({ connectionString: at("postgres", hostUrl) });
+    await cleaner.connect();
+    await cleaner.query(`drop database "${hosted}" with (force)`);
+    for (const role of [login, "anon", "authenticated", "service_role", "cyberbrief_auth"]) {
+      await cleaner.query(`drop role ${role}`);
+    }
+    await cleaner.end();
+  }
 
   // Installation
   const install = (folder?: string) =>
@@ -300,13 +346,13 @@ try {
   // Seulement ce que ce script a créé.
   await db?.close();
   await owner?.end();
-  for (const name of [database, foreign]) {
-    await admin.query(`drop database if exists ${name} with (force)`);
+  for (const name of [database, foreign, hosted]) {
+    await admin.query(`drop database if exists "${name}" with (force)`);
   }
   for (const role of await roles()) {
     if (
       !rolesBefore.includes(role) &&
-      [login, "anon", "authenticated", "service_role", "cyberbrief_auth"].includes(role)
+      [login, "anon", "authenticated", "service_role", "cyberbrief_auth", host].includes(role)
     ) {
       await admin.query(`drop role ${role}`);
     }

@@ -1,133 +1,115 @@
 import "server-only";
 
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sql, type SqlBool } from "kysely";
 
-import type {
-  AiAnalysisPatch,
-  AiAnalysisRepository,
-  ExistingAnalysis,
-  NewAiAnalysisRow,
-  NewArticleRow,
-} from "./analyze";
+import { getDatabase, type Tx } from "@/server/db";
+import { attempt } from "@/server/db/attempt";
+import { toRow } from "@/server/db/json";
+
+import type { AiAnalysisRepository } from "./analyze";
 import { readMonthlyUsage } from "./usage";
 
 /**
- * Dépôt Supabase de la couche IA (`service_role`, `server-only`).
+ * Dépôt de la couche IA (`service_role`).
  *
- * Les tables `ai_analyses` et `articles` ne sont pas modifiables par un
- * client, même administrateur : seules les fonctions serveur de confiance
- * écrivent. L'empreinte de cache est stockée dans `ai_analyses.content` et
- * filtrée via le chemin JSON `content->>fingerprint`.
+ * Aucun compte, même administrateur, n'écrit dans `ai_analyses`. L'empreinte de
+ * cache est stockée dans `ai_analyses.content`.
  */
+export function createAiAnalysisRepository(): AiAnalysisRepository | null {
+  const database = getDatabase();
 
-export function createSupabaseAiAnalysisRepository(): AiAnalysisRepository | null {
-  const supabase = createSupabaseAdminClient();
-
-  if (!supabase) {
+  if (!database) {
     return null;
   }
 
+  const { asService } = database;
+
+  /** Première ligne, ou `null` si elle n'existe pas ou n'a pas pu être lue. */
+  async function find<T>(label: string, run: (tx: Tx) => Promise<T | undefined>) {
+    const read = await attempt(`[ai] ${label}`, () => asService(run));
+    return (read.ok && read.value) || null;
+  }
+
+  const succeeds = async (label: string, run: (tx: Tx) => Promise<unknown>) =>
+    (await attempt(`[ai] ${label}`, () => asService(run))).ok;
+
+  async function insert(label: string, run: (tx: Tx) => Promise<{ id: string }>) {
+    const saved = await attempt(`[ai] ${label} insert`, () => asService(run));
+    return saved.ok ? { id: saved.value.id } : { error: saved.message ?? "insertion impossible" };
+  }
+
   return {
-    async getMonthlySpendUsd(monthStartIso: string): Promise<number | null> {
-      return (await readMonthlyUsage(supabase, monthStartIso))?.totalUsd ?? null;
+    async getMonthlySpendUsd(monthStartIso) {
+      return (await readMonthlyUsage(asService, monthStartIso))?.totalUsd ?? null;
     },
 
-    async findCompletedAnalysisByFingerprint(
-      fingerprint: string,
-    ): Promise<ExistingAnalysis | null> {
-      const { data, error } = await supabase
-        .from("ai_analyses")
-        .select("id, article_id, content, model, prompt_version, created_at")
-        .eq("status", "completed")
-        .filter("content->>fingerprint", "eq", fingerprint)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+    findCompletedAnalysisByFingerprint: (fingerprint) =>
+      find("fingerprint lookup", (tx) =>
+        tx
+          .selectFrom("ai_analyses")
+          .select(["id", "article_id", "content", "model", "prompt_version", "created_at"])
+          .where("status", "=", "completed")
+          .where(sql<SqlBool>`content ->> 'fingerprint' = ${fingerprint}`)
+          .orderBy("created_at", "desc")
+          .limit(1)
+          .executeTakeFirst(),
+      ),
 
-      if (error || !data) {
-        return null;
-      }
+    findArticleBySourceUrl: (sourceUrl) =>
+      find("article lookup", (tx) =>
+        tx
+          .selectFrom("articles")
+          .select(["id", "status"])
+          .where("source_url", "=", sourceUrl)
+          .limit(1)
+          .executeTakeFirst(),
+      ),
 
-      return data as ExistingAnalysis;
+    async findCategoryIdBySlug(slug) {
+      const row = await find("category lookup", (tx) =>
+        tx
+          .selectFrom("categories")
+          .select("id")
+          .where("slug", "=", slug)
+          .where("is_active", "=", true)
+          .executeTakeFirst(),
+      );
+
+      return row?.id ?? null;
     },
 
-    async findArticleBySourceUrl(
-      sourceUrl: string,
-    ): Promise<{ id: string; status: string } | null> {
-      const { data, error } = await supabase
-        .from("articles")
-        .select("id, status")
-        .eq("source_url", sourceUrl)
-        .limit(1)
-        .maybeSingle();
-
-      if (error || !data) {
-        return null;
-      }
-
-      return data;
-    },
-
-    async findCategoryIdBySlug(slug: string): Promise<string | null> {
-      const { data, error } = await supabase
-        .from("categories")
-        .select("id")
-        .eq("slug", slug)
-        .eq("is_active", true)
-        .maybeSingle();
-
-      if (error || !data) {
-        return null;
-      }
-
-      return data.id;
-    },
-
-    async slugExists(slug: string): Promise<boolean> {
-      const { data, error } = await supabase
-        .from("articles")
-        .select("id")
-        .eq("slug", slug)
-        .limit(1)
-        .maybeSingle();
+    async slugExists(slug) {
+      const read = await attempt("[ai] slug lookup", () =>
+        asService((tx) =>
+          tx.selectFrom("articles").select("id").where("slug", "=", slug).executeTakeFirst(),
+        ),
+      );
 
       // En cas d'erreur de lecture, on suppose le slug occupé.
-      return Boolean(error || data);
+      return !read.ok || read.value !== undefined;
     },
 
-    async insertAnalysis(row: NewAiAnalysisRow): Promise<{ id: string } | { error: string }> {
-      const { data, error } = await supabase.from("ai_analyses").insert(row).select("id").single();
+    insertAnalysis: (row) =>
+      insert("analysis", (tx) =>
+        tx.insertInto("ai_analyses").values(toRow(row)).returning("id").executeTakeFirstOrThrow(),
+      ),
 
-      if (error || !data) {
-        return { error: error?.message ?? "insertion de l'analyse impossible" };
-      }
+    updateAnalysis: (id, patch) =>
+      succeeds("analysis update", (tx) =>
+        tx.updateTable("ai_analyses").set(patch).where("id", "=", id).execute(),
+      ),
 
-      return { id: data.id };
-    },
+    insertArticle: (row) =>
+      insert("article", (tx) =>
+        tx.insertInto("articles").values(toRow(row)).returning("id").executeTakeFirstOrThrow(),
+      ),
 
-    async updateAnalysis(id: string, patch: AiAnalysisPatch): Promise<boolean> {
-      const { error } = await supabase.from("ai_analyses").update(patch).eq("id", id);
-
-      return !error;
-    },
-
-    async insertArticle(row: NewArticleRow): Promise<{ id: string } | { error: string }> {
-      const { data, error } = await supabase.from("articles").insert(row).select("id").single();
-
-      if (error || !data) {
-        return { error: error?.message ?? "insertion de l'article impossible" };
-      }
-
-      return { id: data.id };
-    },
-
-    async addArticleCategory(articleId: string, categoryId: string): Promise<boolean> {
-      const { error } = await supabase.from("article_categories").insert({
-        article_id: articleId,
-        category_id: categoryId,
-      });
-
-      return !error;
-    },
+    addArticleCategory: (articleId, categoryId) =>
+      succeeds("article category", (tx) =>
+        tx
+          .insertInto("article_categories")
+          .values({ article_id: articleId, category_id: categoryId })
+          .execute(),
+      ),
   };
 }

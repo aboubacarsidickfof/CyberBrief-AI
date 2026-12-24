@@ -4,7 +4,7 @@ import type { SourceRow } from "@/types/database";
 import { traced, type AdminLogWriter } from "./log";
 
 /**
- * Cœur de la gestion des sources, indépendant de Supabase (dépôt injecté).
+ * Cœur de la gestion des sources, indépendant de la base (dépôt injecté).
  * Mêmes garanties que la relecture : trace écrite avant la modification et
  * version revérifiée dans l'écriture.
  */

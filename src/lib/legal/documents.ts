@@ -79,7 +79,7 @@ const fr: Record<LegalPage, Build> = {
           present(
             "Votre compte : adresse e-mail, mot de passe sous forme chiffrée illisible, nom affiché facultatif et langue. Ils sont nécessaires au service que vous demandez.",
             "Votre espace : favoris, articles lus, catégories suivies, alertes et notifications. L'historique de lecture se remplit quand vous lisez un article en étant connecté ; vous pouvez l'effacer à tout moment.",
-            "Votre connexion : adresse IP, type d'appareil et dates de session, conservés par notre service de connexion et notre hébergeur pour protéger les comptes et le site. C'est notre intérêt légitime.",
+            "Votre connexion : adresse IP, type d'appareil et dates de session, conservés par le site et notre hébergeur pour protéger les comptes et le site. C'est notre intérêt légitime.",
             "Protection contre les abus : une empreinte codée, calculée à partir de votre adresse IP ou de votre e-mail, compte les tentatives répétées. L'adresse elle-même n'est pas enregistrée dans ce compteur.",
             services.payments &&
               "Votre abonnement : offre, statut, dates et identifiants Stripe. Votre carte est saisie chez Stripe ; nous n'y avons jamais accès.",
@@ -96,10 +96,10 @@ const fr: Record<LegalPage, Build> = {
         blocks: [
           "Seules les personnes qui administrent le site y ont accès, dans la limite de leur rôle. Elles ne voient pas vos favoris, votre historique ni vos alertes dans l'administration. Nous faisons appel à ces prestataires :",
           present(
-            `Hébergement du site : ${identity.host}`,
-            "Supabase : base de données, connexion aux comptes et e-mails de connexion",
+            `Hébergement du site et de sa base de données : ${identity.host}`,
             services.payments && "Stripe : paiements et factures",
-            services.emails && "Resend : envoi de la newsletter et des e-mails d'alerte",
+            services.emails &&
+              "Resend : envoi des e-mails de compte, de la newsletter et des alertes",
             services.push &&
               "Le fabricant de votre navigateur (Apple, Google, Mozilla ou Microsoft) : acheminement des notifications",
           ),
@@ -260,7 +260,7 @@ const en: Record<LegalPage, Build> = {
           present(
             "Your account: email address, password in an unreadable encrypted form, optional display name and language. They are needed for the service you ask for.",
             "Your space: bookmarks, articles read, followed categories, alerts and notifications. Reading history is recorded when you read an article while signed in; you can clear it at any time.",
-            "Your connection: IP address, device type and session dates, kept by our sign-in service and our host to protect accounts and the site. This is our legitimate interest.",
+            "Your connection: IP address, device type and session dates, kept by the site and our host to protect accounts and the site. This is our legitimate interest.",
             "Abuse protection: a coded fingerprint, computed from your IP address or your email, counts repeated attempts. The address itself is not stored in this counter.",
             services.payments &&
               "Your subscription: plan, status, dates and Stripe identifiers. You enter your card with Stripe; we never have access to it.",
@@ -277,10 +277,9 @@ const en: Record<LegalPage, Build> = {
         blocks: [
           "Only the people who run the site have access to it, within the limits of their role. They cannot see your bookmarks, history or alerts in the administration area. We use these providers:",
           present(
-            `Site hosting: ${identity.host}`,
-            "Supabase: database, account sign-in and sign-in emails",
+            `Hosting of the site and its database: ${identity.host}`,
             services.payments && "Stripe: payments and invoices",
-            services.emails && "Resend: sending the newsletter and alert emails",
+            services.emails && "Resend: sending account emails, the newsletter and alerts",
             services.push &&
               "Your browser's maker (Apple, Google, Mozilla or Microsoft): delivering notifications",
           ),

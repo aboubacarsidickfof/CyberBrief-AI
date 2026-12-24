@@ -1,7 +1,11 @@
 import "server-only";
 
+import { jsonArrayFrom } from "kysely/helpers/postgres";
+
 import type { Locale } from "@/lib/i18n/config";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { Tx } from "@/server/db";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
 
 /** Catégories éditoriales actives, localisées (lecture publique via RLS). */
 
@@ -20,133 +24,73 @@ export type CategoryListResult =
 export type CategoryResult =
   { status: "ok"; category: CategorySummary } | { status: "not_found" } | { status: "unavailable" };
 
-type CategoryTranslation = {
-  locale?: unknown;
-  name?: unknown;
-  description?: unknown;
-};
-
-type CategoryRow = {
-  id?: unknown;
-  slug?: unknown;
-  icon?: unknown;
-  color?: unknown;
-  category_translations?: unknown;
-};
-
-const CATEGORY_SELECT =
-  "id, slug, icon, color, sort_order, category_translations ( locale, name, description )";
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+function selectActiveCategories(tx: Tx) {
+  return tx
+    .selectFrom("categories")
+    .select((eb) => [
+      "id",
+      "slug",
+      "icon",
+      "color",
+      jsonArrayFrom(
+        eb
+          .selectFrom("category_translations as t")
+          .select(["t.locale", "t.name", "t.description"])
+          .whereRef("t.category_id", "=", "categories.id")
+          .orderBy("t.locale"),
+      ).as("texts"),
+    ])
+    .where("is_active", "=", true);
 }
 
-function asString(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
+type CategoryRow = Awaited<
+  ReturnType<ReturnType<typeof selectActiveCategories>["execute"]>
+>[number];
 
-function toCategorySummary(value: unknown, locale: Locale): CategorySummary | null {
-  const row = asRecord(value) as CategoryRow | null;
-  const id = asString(row?.id);
-  const slug = asString(row?.slug);
-
-  if (!row || !id || !slug) {
-    return null;
-  }
-
-  const translations = Array.isArray(row.category_translations)
-    ? row.category_translations
-        .map((entry) => asRecord(entry) as CategoryTranslation | null)
-        .filter((entry): entry is CategoryTranslation => entry !== null)
-    : [];
-
-  const translation =
-    translations.find((entry) => entry.locale === locale) ?? translations[0] ?? null;
+function toCategorySummary({ texts, ...category }: CategoryRow, locale: Locale): CategorySummary {
+  const text = texts.find((entry) => entry.locale === locale) ?? texts[0];
 
   return {
-    id,
-    slug,
-    icon: asString(row.icon),
-    color: asString(row.color),
-    name: asString(translation?.name) ?? slug,
-    description: asString(translation?.description),
+    ...category,
+    name: text?.name ?? category.slug,
+    description: text?.description ?? null,
   };
 }
 
 /** Liste des catégories actives triées par ordre d'affichage. */
 export async function getCategoryList(locale: Locale): Promise<CategoryListResult> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "unavailable" };
   }
 
-  try {
-    const { data, error } = await supabase
-      .from("categories")
-      .select(CATEGORY_SELECT)
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .order("slug", { ascending: true });
+  const read = await attempt("[categories] list query", () =>
+    reader((tx) => selectActiveCategories(tx).orderBy("sort_order").orderBy("slug").execute()),
+  );
 
-    if (error) {
-      console.error("[categories] list query failed", { code: error.code });
-      return { status: "unavailable" };
-    }
-
-    const categories = (Array.isArray(data) ? data : [])
-      .map((row) => toCategorySummary(row, locale))
-      .filter((category): category is CategorySummary => category !== null);
-
-    return { status: "ok", categories };
-  } catch (error) {
-    console.error(
-      "[categories] list query threw",
-      error instanceof Error ? error.message : "unknown",
-    );
-    return { status: "unavailable" };
-  }
+  return read.ok
+    ? { status: "ok", categories: read.value.map((row) => toCategorySummary(row, locale)) }
+    : { status: "unavailable" };
 }
 
 /** Catégorie active par slug (404 côté page si absente ou inactive). */
 export async function getCategoryBySlug(slug: string, locale: Locale): Promise<CategoryResult> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "unavailable" };
   }
 
-  try {
-    const { data, error } = await supabase
-      .from("categories")
-      .select(CATEGORY_SELECT)
-      .eq("slug", slug)
-      .eq("is_active", true)
-      .maybeSingle();
+  const read = await attempt("[categories] detail query", () =>
+    reader((tx) => selectActiveCategories(tx).where("slug", "=", slug).executeTakeFirst()),
+  );
 
-    if (error) {
-      console.error("[categories] detail query failed", { code: error.code });
-      return { status: "unavailable" };
-    }
-
-    if (!data) {
-      return { status: "not_found" };
-    }
-
-    const category = toCategorySummary(data, locale);
-
-    if (!category) {
-      return { status: "not_found" };
-    }
-
-    return { status: "ok", category };
-  } catch (error) {
-    console.error(
-      "[categories] detail query threw",
-      error instanceof Error ? error.message : "unknown",
-    );
+  if (!read.ok) {
     return { status: "unavailable" };
   }
+
+  return read.value
+    ? { status: "ok", category: toCategorySummary(read.value, locale) }
+    : { status: "not_found" };
 }

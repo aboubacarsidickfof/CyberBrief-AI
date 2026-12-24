@@ -1,9 +1,7 @@
 /**
  * Types de la base de données CyberBrief AI.
  *
- * Écrits à la main pour refléter exactement les migrations versionnées de
- * `supabase/migrations/`. Lorsque le projet Supabase hébergé sera créé, ces
- * types pourront être régénérés avec `supabase gen types typescript`.
+ * Écrits à la main pour refléter exactement les migrations de `database/`.
  */
 
 export type UserRole = "visitor" | "free" | "pro" | "business" | "admin";
@@ -351,12 +349,7 @@ export type ArticleViewRow = {
   visitor_hash: string;
 };
 
-type TableDefinition<Row, Relationships extends unknown[] = []> = {
-  Row: Row;
-  Insert: Partial<Row>;
-  Update: Partial<Row>;
-  Relationships: Relationships;
-};
+type TableDefinition<Row> = { Row: Row };
 
 export type Database = {
   public: {
@@ -385,7 +378,6 @@ export type Database = {
       automation_logs: TableDefinition<AutomationLogRow>;
       article_views: TableDefinition<ArticleViewRow>;
     };
-    Views: Record<string, never>;
     Functions: {
       is_admin: { Args: Record<string, never>; Returns: boolean };
       has_role: { Args: { required_roles: UserRole[] }; Returns: boolean };
@@ -511,22 +503,5 @@ export type Database = {
         Returns: AdminUserRow[];
       };
     };
-    Enums: {
-      user_role: UserRole;
-      article_status: ArticleStatus;
-      criticality_level: CriticalityLevel;
-      cve_severity: CveSeverity;
-      ai_analysis_level: AiUsageLevel;
-      ai_analysis_status: AiAnalysisStatus;
-      translation_status: TranslationStatus;
-      source_kind: SourceKind;
-      ingest_status: IngestStatus;
-      automation_status: AutomationStatus;
-      subscription_status: SubscriptionStatus;
-      notification_type: NotificationType;
-      alert_frequency: AlertFrequency;
-      newsletter_status: NewsletterStatus;
-    };
-    CompositeTypes: Record<string, never>;
   };
 };

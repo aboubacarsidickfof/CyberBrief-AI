@@ -1,25 +1,16 @@
 import "server-only";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ProfilePatch } from "@/lib/validation/account";
 import { cancelBeforeDeletion } from "@/server/billing/billing";
 import { createBillingStore } from "@/server/billing/store";
 import { createBillingGateway, getStripe } from "@/server/billing/stripe";
 import { getAccounts } from "@/server/auth";
 import { getDatabase } from "@/server/db";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
 import { limitLogin } from "@/server/security/limits";
 
 import type { AccountRepository, DeletionRepository } from "./settings";
-
-type QueryError = { code?: string } | null;
-
-function succeeded(operation: string, error: QueryError): boolean {
-  if (error) {
-    console.error(`[account] ${operation} failed`, { code: error.code });
-  }
-
-  return !error;
-}
 
 /** Réglages du lecteur : tout passe par sa session, donc par la RLS. */
 export async function createAccountRepository(): Promise<
@@ -28,56 +19,78 @@ export async function createAccountRepository(): Promise<
     })
   | null
 > {
-  const session = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!session) {
+  if (!reader) {
     return null;
   }
 
   return {
     async updateProfile(userId, patch) {
-      const { data, error } = await session
-        .from("profiles")
-        .update(patch)
-        .eq("id", userId)
-        .select("id")
-        .maybeSingle();
+      const saved = await attempt("[account] profile update", () =>
+        reader((tx) =>
+          tx
+            .updateTable("profiles")
+            .set(patch)
+            .where("id", "=", userId)
+            .returning("id")
+            .executeTakeFirst(),
+        ),
+      );
 
-      return succeeded("profile update", error) && data !== null;
+      return saved.ok && saved.value !== undefined;
     },
 
     async listActiveCategoryIds() {
-      const { data, error } = await session.from("categories").select("id").eq("is_active", true);
+      const read = await attempt("[account] category list", () =>
+        reader((tx) =>
+          tx.selectFrom("categories").select("id").where("is_active", "=", true).execute(),
+        ),
+      );
 
-      return succeeded("category list", error) ? (data ?? []).map((row) => row.id) : null;
+      return read.ok ? read.value.map((row) => row.id) : null;
     },
 
     async listFollowedCategoryIds(userId) {
-      const { data, error } = await session
-        .from("user_favorite_categories")
-        .select("category_id")
-        .eq("user_id", userId);
+      const read = await attempt("[account] followed list", () =>
+        reader((tx) =>
+          tx
+            .selectFrom("user_favorite_categories")
+            .select("category_id")
+            .where("user_id", "=", userId)
+            .execute(),
+        ),
+      );
 
-      return succeeded("followed list", error) ? (data ?? []).map((row) => row.category_id) : null;
+      return read.ok ? read.value.map((row) => row.category_id) : null;
     },
 
     async follow(userId, categoryIds) {
-      const { error } = await session.from("user_favorite_categories").upsert(
-        categoryIds.map((categoryId) => ({ user_id: userId, category_id: categoryId })),
-        { onConflict: "user_id,category_id", ignoreDuplicates: true },
+      const saved = await attempt("[account] follow", () =>
+        reader((tx) =>
+          tx
+            .insertInto("user_favorite_categories")
+            .values(categoryIds.map((id) => ({ user_id: userId, category_id: id })))
+            .onConflict((conflict) => conflict.doNothing())
+            .execute(),
+        ),
       );
 
-      return succeeded("follow", error);
+      return saved.ok;
     },
 
     async unfollow(userId, categoryIds) {
-      const { error } = await session
-        .from("user_favorite_categories")
-        .delete()
-        .eq("user_id", userId)
-        .in("category_id", categoryIds);
+      const removed = await attempt("[account] unfollow", () =>
+        reader((tx) =>
+          tx
+            .deleteFrom("user_favorite_categories")
+            .where("user_id", "=", userId)
+            .where("category_id", "in", categoryIds)
+            .execute(),
+        ),
+      );
 
-      return succeeded("unfollow", error);
+      return removed.ok;
     },
   };
 }
@@ -95,18 +108,14 @@ export function createDeletionRepository(): DeletionRepository | null {
   }
 
   /** `null` si l'opération a échoué. */
-  async function attempt<T>(operation: string, run: () => Promise<T>): Promise<T | null> {
-    try {
-      return await run();
-    } catch (error) {
-      succeeded(operation, error as { code?: string });
-      return null;
-    }
+  async function valueOf<T>(operation: string, run: () => Promise<T>): Promise<T | null> {
+    const outcome = await attempt(`[account] ${operation}`, run);
+    return outcome.ok ? outcome.value : null;
   }
 
   return {
     async getRole(userId) {
-      const row = await attempt("role read", () =>
+      const row = await valueOf("role read", () =>
         database.asService((tx) =>
           tx
             .selectFrom("user_roles")
@@ -120,7 +129,7 @@ export function createDeletionRepository(): DeletionRepository | null {
     },
 
     hasValidations: (userId) =>
-      attempt("validation check", () =>
+      valueOf("validation check", () =>
         database.asService(async (tx) => {
           const article = await tx
             .selectFrom("articles")
@@ -140,7 +149,7 @@ export function createDeletionRepository(): DeletionRepository | null {
       ),
 
     async checkPassword({ id, email }, password) {
-      const checked = await attempt("password check", () =>
+      const checked = await valueOf("password check", () =>
         limitLogin(
           email,
           () => accounts.checkPassword(id, password),
@@ -172,7 +181,7 @@ export function createDeletionRepository(): DeletionRepository | null {
     },
 
     async deleteUser(userId) {
-      const deleted = await attempt("account deletion", async () => {
+      const deleted = await valueOf("account deletion", async () => {
         await accounts.deleteUser(userId);
         return true;
       });

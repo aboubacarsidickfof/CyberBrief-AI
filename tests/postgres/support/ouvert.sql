@@ -1,4 +1,4 @@
--- Imitation minimale de ce que Supabase fournit avant nos migrations.
+-- Socle de remplacement d'un hébergeur qui ouvre par défaut tout nouvel objet.
 -- Les rôles `anon`, `authenticated` et `service_role` sont créés par le lanceur.
 
 create schema auth;

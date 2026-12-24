@@ -4,7 +4,7 @@ import type { ArticleRow } from "@/types/database";
 import type { AdminLogEntry, AdminLogWriter } from "./log";
 
 /**
- * Cœur de la relecture d'un article, indépendant de Supabase (dépôt injecté).
+ * Cœur de la relecture d'un article, indépendant de la base (dépôt injecté).
  *
  * - La trace est écrite avant la modification : sans trace, rien ne change.
  *   Si la modification n'aboutit pas, la trace est annotée, jamais supprimée.

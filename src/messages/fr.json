@@ -229,7 +229,7 @@
       "backHome": "Retour à l'accueil",
       "loading": "Vérification de la session…",
       "unavailableTitle": "Authentification indisponible",
-      "unavailableText": "Le service d'authentification n'est pas configuré sur cet environnement. Renseignez les variables Supabase dans .env.local (voir .env.example).",
+      "unavailableText": "Le service d'authentification n'est pas configuré sur cet environnement. Lancez npm run db:setup, qui renseigne DATABASE_URL et AUTH_SECRET dans .env.local.",
       "showPassword": "Afficher le mot de passe",
       "hidePassword": "Masquer le mot de passe"
     },
@@ -324,7 +324,7 @@
     "roleLabel": "Formule",
     "memberSinceLabel": "Membre depuis",
     "sessionTitle": "Session",
-    "sessionText": "Vous êtes connecté avec une session sécurisée Supabase. La déconnexion invalide cette session.",
+    "sessionText": "Vous êtes connecté avec une session sécurisée. La déconnexion invalide cette session.",
     "logout": "Se déconnecter",
     "homeLink": "Retour à l'accueil",
     "navLabel": "Espace personnel",

@@ -1,83 +1,79 @@
 import "server-only";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { Tx } from "@/server/db";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
 
 import type { ReadingListRepository } from "./reading-list";
 
-function succeeded(operation: string, error: { code: string } | null): boolean {
-  if (error) {
-    console.error(`[account] ${operation} failed`, { code: error.code });
-  }
-
-  return !error;
-}
-
 /** Dépôt du lecteur : tout passe par sa session, donc par la RLS. */
 export async function createReadingListRepository(): Promise<ReadingListRepository | null> {
-  const session = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!session) {
+  if (!reader) {
     return null;
   }
 
+  const write = async (label: string, run: (tx: Tx) => Promise<unknown>): Promise<boolean> =>
+    (await attempt(`[account] ${label}`, () => reader(run))).ok;
+
   return {
     async canRead(articleId) {
-      const { data, error } = await session
-        .from("articles")
-        .select("id")
-        .eq("id", articleId)
-        .eq("status", "published")
-        .maybeSingle();
+      const read = await attempt("[account] article check", () =>
+        reader((tx) =>
+          tx
+            .selectFrom("articles")
+            .select("id")
+            .where("id", "=", articleId)
+            .where("status", "=", "published")
+            .executeTakeFirst(),
+        ),
+      );
 
-      return succeeded("article check", error) ? data !== null : null;
+      return read.ok ? read.value !== undefined : null;
     },
 
-    async addBookmark(userId, articleId) {
-      const { error } = await session
-        .from("bookmarks")
-        .upsert(
-          { user_id: userId, article_id: articleId },
-          { onConflict: "user_id,article_id", ignoreDuplicates: true },
-        );
+    addBookmark: (userId, articleId) =>
+      write("bookmark insert", (tx) =>
+        tx
+          .insertInto("bookmarks")
+          .values({ user_id: userId, article_id: articleId })
+          .onConflict((conflict) => conflict.doNothing())
+          .execute(),
+      ),
 
-      return succeeded("bookmark insert", error);
-    },
+    removeBookmark: (userId, articleId) =>
+      write("bookmark delete", (tx) =>
+        tx
+          .deleteFrom("bookmarks")
+          .where("user_id", "=", userId)
+          .where("article_id", "=", articleId)
+          .execute(),
+      ),
 
-    async removeBookmark(userId, articleId) {
-      const { error } = await session
-        .from("bookmarks")
-        .delete()
-        .eq("user_id", userId)
-        .eq("article_id", articleId);
+    saveReading: (userId, articleId, readAt) =>
+      write("reading upsert", (tx) =>
+        tx
+          .insertInto("reading_history")
+          .values({ user_id: userId, article_id: articleId, read_at: readAt })
+          .onConflict((conflict) =>
+            conflict.columns(["user_id", "article_id"]).doUpdateSet({ read_at: readAt }),
+          )
+          .execute(),
+      ),
 
-      return succeeded("bookmark delete", error);
-    },
+    removeReading: (userId, articleId) =>
+      write("reading delete", (tx) =>
+        tx
+          .deleteFrom("reading_history")
+          .where("user_id", "=", userId)
+          .where("article_id", "=", articleId)
+          .execute(),
+      ),
 
-    async saveReading(userId, articleId, readAt) {
-      const { error } = await session
-        .from("reading_history")
-        .upsert(
-          { user_id: userId, article_id: articleId, read_at: readAt },
-          { onConflict: "user_id,article_id" },
-        );
-
-      return succeeded("reading upsert", error);
-    },
-
-    async removeReading(userId, articleId) {
-      const { error } = await session
-        .from("reading_history")
-        .delete()
-        .eq("user_id", userId)
-        .eq("article_id", articleId);
-
-      return succeeded("reading delete", error);
-    },
-
-    async clearHistory(userId) {
-      const { error } = await session.from("reading_history").delete().eq("user_id", userId);
-
-      return succeeded("history clear", error);
-    },
+    clearHistory: (userId) =>
+      write("history clear", (tx) =>
+        tx.deleteFrom("reading_history").where("user_id", "=", userId).execute(),
+      ),
   };
 }

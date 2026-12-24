@@ -4,7 +4,7 @@ import type { UserRole } from "@/types/database";
 import { traced, type AdminLogWriter } from "./log";
 
 /**
- * Changement de rôle, indépendant de Supabase (dépôt injecté). Personne ne
+ * Changement de rôle, indépendant de la base (dépôt injecté). Personne ne
  * modifie son propre rôle : il reste ainsi toujours un administrateur.
  */
 

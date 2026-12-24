@@ -16,7 +16,10 @@ const SERVICES = [
     label: "Abonnements (Stripe)",
     names: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRO_PRODUCT_ID"],
   },
-  { label: "E-mails d'alerte et newsletter (Resend)", names: ["RESEND_API_KEY", "EMAIL_FROM"] },
+  {
+    label: "E-mails de compte, alertes et newsletter (Resend)",
+    names: ["RESEND_API_KEY", "EMAIL_FROM"],
+  },
   {
     label: "Notifications sur l'appareil (VAPID)",
     names: ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"],
@@ -58,20 +61,30 @@ export function deploymentIssues(env) {
     );
   }
 
-  if (!isPublicSite("NEXT_PUBLIC_SUPABASE_URL")) {
-    errors.push("NEXT_PUBLIC_SUPABASE_URL doit être l'adresse https:// du projet Supabase.");
+  const database = parseUrl(read("DATABASE_URL"));
+  if (
+    !database ||
+    !["postgresql:", "postgres:"].includes(database.protocol) ||
+    ["", "localhost", "127.0.0.1", "[::1]"].includes(database.hostname) ||
+    database.searchParams.get("sslmode") !== "verify-full"
+  ) {
+    errors.push(
+      "DATABASE_URL doit être l'adresse en ligne écrite par db:setup, avec sslmode=verify-full.",
+    );
+  } else if (database.username === "postgres") {
+    errors.push("DATABASE_URL utilise le compte administrateur : prenez celui du site.");
   }
-  if (!read("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")) {
-    errors.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY est absente.");
+  if (read("DATABASE_ADMIN_URL")) {
+    errors.push("DATABASE_ADMIN_URL n'a rien à faire en ligne : retirez-la.");
   }
-  if (!read("SUPABASE_SECRET_KEY")?.startsWith("sb_secret_")) {
-    errors.push("SUPABASE_SECRET_KEY doit commencer par sb_secret_ (nouvelle clé secrète).");
+  if ((read("AUTH_SECRET")?.length ?? 0) < 32) {
+    errors.push("AUTH_SECRET doit compter au moins 32 caractères.");
   }
 
   for (const name of Object.keys(env)) {
     if (
       name.startsWith("NEXT_PUBLIC_") &&
-      /^(sb_secret_|sk_|rk_|sk-|whsec_|re_)/.test(read(name) ?? "")
+      /^(sk_|rk_|sk-|whsec_|re_|postgres(ql)?:)/.test(read(name) ?? "")
     ) {
       errors.push(`${name} contient une clé secrète : elle serait visible par tous.`);
     }
@@ -84,6 +97,9 @@ export function deploymentIssues(env) {
     } else if (missing.length > 0) {
       errors.push(`${label} : il manque ${missing.join(", ")}.`);
     }
+  }
+  if (!read("RESEND_API_KEY")) {
+    warnings.push("Sans Resend, inscription et mot de passe oublié sont impossibles.");
   }
   if (/^(sk|rk)_test_/.test(read("STRIPE_SECRET_KEY") ?? "")) {
     warnings.push("Stripe est en mode test : aucun vrai paiement ne sera encaissé.");

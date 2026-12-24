@@ -1,8 +1,10 @@
 import "server-only";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { EmailFrequency } from "@/lib/validation/emails";
 import type { AlertChange, AlertRequest, NotificationChange } from "@/lib/validation/alerts";
+import type { Tx } from "@/server/db";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
 
 /**
  * Alertes et notifications du lecteur : tout passe par sa session (RLS), avec
@@ -11,120 +13,118 @@ import type { AlertChange, AlertRequest, NotificationChange } from "@/lib/valida
 
 export type AlertResult = "ok" | "not_found" | "limit_reached" | "unavailable";
 
-type QueryError = { code?: string; message?: string };
+const LIMIT_REACHED = "alert_limit_reached";
 
-function failure(operation: string, error: QueryError): AlertResult {
-  if (error.message === "alert_limit_reached") {
-    return "limit_reached";
-  }
+/** `run` retourne faux si la ligne visée n'existe pas pour ce lecteur. */
+async function change(label: string, run: (tx: Tx) => Promise<boolean>): Promise<AlertResult> {
+  const reader = await getReader();
 
-  console.error(`[account] ${operation} failed`, { code: error.code });
-  return "unavailable";
-}
-
-export async function saveAlert(
-  { id, values }: AlertRequest,
-  userId: string,
-): Promise<AlertResult> {
-  const session = await createSupabaseServerClient();
-
-  if (!session) {
+  if (!reader) {
     return "unavailable";
   }
 
-  if (!id) {
-    const { error } = await session
-      .from("alerts")
-      .insert({ ...values, user_id: userId, frequency: "instant" });
+  const outcome = await attempt(`[account] ${label}`, () => reader(run), LIMIT_REACHED);
 
-    return error ? failure("alert creation", error) : "ok";
+  if (!outcome.ok) {
+    return outcome.message === LIMIT_REACHED ? "limit_reached" : "unavailable";
   }
 
-  const { data, error } = await session
-    .from("alerts")
-    .update(values)
-    .eq("id", id)
-    .eq("user_id", userId)
-    .select("id")
-    .maybeSingle();
-
-  if (error) {
-    return failure("alert update", error);
-  }
-
-  return data ? "ok" : "not_found";
+  return outcome.value ? "ok" : "not_found";
 }
 
-export async function changeAlert(
+export function saveAlert({ id, values }: AlertRequest, userId: string): Promise<AlertResult> {
+  if (!id) {
+    return change("alert creation", async (tx) => {
+      await tx
+        .insertInto("alerts")
+        .values({ ...values, user_id: userId, frequency: "instant" })
+        .execute();
+      return true;
+    });
+  }
+
+  return change("alert update", async (tx) => {
+    const row = await tx
+      .updateTable("alerts")
+      .set(values)
+      .where("id", "=", id)
+      .where("user_id", "=", userId)
+      .returning("id")
+      .executeTakeFirst();
+    return row !== undefined;
+  });
+}
+
+export function changeAlert(
   { alertId, intent }: AlertChange,
   userId: string,
 ): Promise<AlertResult> {
-  const session = await createSupabaseServerClient();
+  return change("alert change", async (tx) => {
+    if (intent === "delete") {
+      await tx
+        .deleteFrom("alerts")
+        .where("id", "=", alertId)
+        .where("user_id", "=", userId)
+        .execute();
+      // Une alerte déjà supprimée ailleurs donne le résultat voulu.
+      return true;
+    }
 
-  if (!session) {
-    return "unavailable";
-  }
-
-  const table = session.from("alerts");
-  const change =
-    intent === "delete" ? table.delete() : table.update({ is_active: intent === "resume" });
-  const { data, error } = await change
-    .eq("id", alertId)
-    .eq("user_id", userId)
-    .select("id")
-    .maybeSingle();
-
-  if (error) {
-    return failure("alert change", error);
-  }
-
-  // Une alerte déjà supprimée ailleurs donne le résultat voulu.
-  return data || intent === "delete" ? "ok" : "not_found";
+    const row = await tx
+      .updateTable("alerts")
+      .set({ is_active: intent === "resume" })
+      .where("id", "=", alertId)
+      .where("user_id", "=", userId)
+      .returning("id")
+      .executeTakeFirst();
+    return row !== undefined;
+  });
 }
 
-export async function saveEmailFrequency(
+export function saveEmailFrequency(
   frequency: EmailFrequency,
   userId: string,
 ): Promise<AlertResult> {
-  const session = await createSupabaseServerClient();
+  const preference = {
+    email_notifications: frequency !== "none",
+    ...(frequency === "none" ? {} : { alert_frequency: frequency }),
+  };
 
-  if (!session) {
-    return "unavailable";
-  }
-
-  const { error } = await session.from("user_preferences").upsert(
-    {
-      user_id: userId,
-      email_notifications: frequency !== "none",
-      ...(frequency === "none" ? {} : { alert_frequency: frequency }),
-    },
-    { onConflict: "user_id" },
-  );
-
-  return error ? failure("email preference change", error) : "ok";
+  return change("email preference change", async (tx) => {
+    await tx
+      .insertInto("user_preferences")
+      .values({ user_id: userId, ...preference })
+      .onConflict((conflict) => conflict.column("user_id").doUpdateSet(preference))
+      .execute();
+    return true;
+  });
 }
 
-export async function changeNotifications(
-  change: NotificationChange,
+export function changeNotifications(
+  request: NotificationChange,
   userId: string,
 ): Promise<AlertResult> {
-  const session = await createSupabaseServerClient();
+  return change("notification change", async (tx) => {
+    if (request.intent === "remove") {
+      await tx
+        .deleteFrom("notifications")
+        .where("user_id", "=", userId)
+        .where("id", "=", request.notificationId)
+        .execute();
+      return true;
+    }
 
-  if (!session) {
-    return "unavailable";
-  }
+    let update = tx
+      .updateTable("notifications")
+      .set({ read_at: new Date().toISOString() })
+      .where("user_id", "=", userId)
+      .where("read_at", "is", null);
 
-  const table = session.from("notifications");
-  const query =
-    change.intent === "remove"
-      ? table.delete().eq("user_id", userId).eq("id", change.notificationId)
-      : table
-          .update({ read_at: new Date().toISOString() })
-          .eq("user_id", userId)
-          .is("read_at", null);
-  const { error } = await (change.intent === "read"
-    ? query.eq("id", change.notificationId)
-    : query);
+    if (request.intent === "read") {
+      update = update.where("id", "=", request.notificationId);
+    }
 
-  return error ? failure("notification change", error) : "ok";
+    await update.execute();
+    return true;
+  });
 }

@@ -1,8 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { createClient } from "@supabase/supabase-js";
-
 import nextConfig from "../next.config";
 import { buildContentSecurityPolicy } from "../src/lib/security/csp";
 import {
@@ -17,7 +15,6 @@ import {
   type RateLimitStore,
   type RateRule,
 } from "../src/server/security/rate-limit";
-import { createVisitorFetch, forwardableIp } from "../src/server/security/visitor-fetch";
 
 /**
  * Vérification de la limitation des abus et de la CSP (Phase 11), sans réseau ni écriture
@@ -73,144 +70,6 @@ check("IPv4 écrite en IPv6 : même visiteur", normalizeIp("::ffff:203.0.113.7")
 check(
   "adresse absente ou illisible : inconnue",
   [null, undefined, "", "unknown", "<script>"].every((value) => normalizeIp(value) === null),
-);
-
-// --- Adresse du visiteur transmise à Supabase Auth ---------------------------------
-
-check("IPv4 transmise telle quelle", forwardableIp("203.0.113.7, 10.0.0.1") === "203.0.113.7");
-check(
-  "IPv6 transmise : adresse valide, commune à tout le réseau /64",
-  forwardableIp("2001:db8:1:2:3:4:5:6") === "2001:db8:1:2::" &&
-    forwardableIp("::1") === "0:0:0:0::",
-);
-check("adresse illisible : non transmise", forwardableIp("unknown") === null);
-
-{
-  const SUPABASE_URL = "https://projet.supabase.test";
-  const PUBLIC_KEY = "sb_publishable_test";
-  const SECRET_KEY = "sb_secret_test";
-  type Sent = { path: string; headers: Headers };
-
-  const connect = (secretKey: string | undefined, forwardedFor: string | null) => {
-    const sent: Sent[] = [];
-    const network: typeof fetch = async (input, init) => {
-      sent.push({
-        path: new URL(input instanceof Request ? input.url : input).pathname,
-        headers: new Headers(init?.headers),
-      });
-      return Response.json({ error_code: "invalid_credentials" }, { status: 400 });
-    };
-    const client = createClient(SUPABASE_URL, PUBLIC_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      global: {
-        fetch: createVisitorFetch({
-          url: SUPABASE_URL,
-          publishableKey: PUBLIC_KEY,
-          secretKey,
-          forwardedFor,
-          fetch: network,
-        }),
-      },
-    });
-    return { client, sent };
-  };
-  const isPublic = ({ headers }: Sent) =>
-    headers.get("apikey") === PUBLIC_KEY &&
-    !headers.has("sb-forwarded-for") &&
-    ![...headers.values()].some((value) => value.includes(SECRET_KEY));
-
-  const { client, sent } = connect(SECRET_KEY, "203.0.113.7");
-  const credentials = { email: "a@example.test", password: "x" };
-  await client.auth.signInWithPassword(credentials);
-  await client.auth.signUp(credentials);
-  await client.auth.resetPasswordForEmail(credentials.email);
-  await client.auth.verifyOtp({ token_hash: "x", type: "email" });
-  await client.auth.refreshSession({ refresh_token: "x" });
-  check(
-    "connexion, inscription, oubli, lien et session : adresse et clé secrète",
-    sent.length >= 5 &&
-      ["token", "signup", "recover", "verify"].every((name) =>
-        sent.some(({ path }) => path === `/auth/v1/${name}`),
-      ) &&
-      sent.every(
-        ({ headers }) =>
-          headers.get("sb-forwarded-for") === "203.0.113.7" &&
-          headers.get("apikey") === SECRET_KEY &&
-          headers.get("authorization") === `Bearer ${SECRET_KEY}`,
-      ),
-  );
-
-  sent.length = 0;
-  await client.from("articles").select("id");
-  await client.rpc("is_admin");
-  check(
-    "données : jamais la clé secrète, la RLS s'applique toujours",
-    sent.length === 2 && sent.every(isPublic),
-  );
-
-  const direct = async (url: string, init: RequestInit) => {
-    const calls: Sent[] = [];
-    await createVisitorFetch({
-      url: SUPABASE_URL,
-      publishableKey: PUBLIC_KEY,
-      secretKey: SECRET_KEY,
-      forwardedFor: "203.0.113.7",
-      fetch: async (input, options) => {
-        calls.push({ path: String(input), headers: new Headers(options?.headers) });
-        return new Response();
-      },
-    })(url, init);
-    return calls[0];
-  };
-  const asReader = { apikey: PUBLIC_KEY, Authorization: "Bearer jeton-du-lecteur" };
-  const change = await direct(`${SUPABASE_URL}/auth/v1/user`, { method: "PUT", headers: asReader });
-  check(
-    "nouveau mot de passe : le jeton du lecteur est gardé",
-    change?.headers.get("authorization") === "Bearer jeton-du-lecteur" &&
-      change.headers.get("apikey") === SECRET_KEY,
-  );
-  const elsewhere = await Promise.all(
-    [
-      `${SUPABASE_URL}/auth/v1/admin/users`,
-      `${SUPABASE_URL}/auth/v1/logout`,
-      `${SUPABASE_URL}/auth/v1/user`,
-      `${SUPABASE_URL}/rest/v1/auth/v1/token`,
-      `${SUPABASE_URL}.pirate.test/auth/v1/token`,
-    ].map((url) => direct(url, { headers: asReader })),
-  );
-  check(
-    "toute autre adresse : clé publique seulement",
-    elsewhere.every((call) => call !== undefined && isPublic(call)),
-  );
-
-  const unavailable: [string | undefined, string | null][] = [
-    [undefined, "203.0.113.7"],
-    ["eyJ-ancienne-cle", "203.0.113.7"],
-    [SECRET_KEY, "unknown"],
-    [SECRET_KEY, null],
-  ];
-  const fallbacks = await Promise.all(
-    unavailable.map(async ([key, ip]) => {
-      const attempt = connect(key, ip);
-      await attempt.client.auth.signInWithPassword(credentials);
-      return attempt.sent;
-    }),
-  );
-  check(
-    "clé ou adresse manquante, ancienne clé : connexion comme avant",
-    fallbacks.every((calls) => calls.length === 1 && calls.every(isPublic)),
-  );
-}
-
-const usesPublicKey = readdirSync("src", { recursive: true, encoding: "utf8" })
-  .filter((file) => /\.tsx?$/.test(file))
-  .map((file) => readFileSync(path.join("src", file), "utf8"))
-  .filter((source) =>
-    /create(Server)?Client(<\w+>)?\(config\.url, config\.publishableKey/.test(source),
-  );
-check(
-  "chaque client du serveur transmet l'adresse",
-  usesPublicKey.length === 1 && usesPublicKey.every((source) => source.includes("visitorFetch(")),
 );
 
 // --- Limites -----------------------------------------------------------------------

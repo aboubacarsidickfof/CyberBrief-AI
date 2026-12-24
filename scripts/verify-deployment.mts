@@ -23,11 +23,11 @@ function check(name: string, condition: boolean): void {
 
 // --- Configuration de production ---------------------------------------------------
 
+const DATABASE_URL = "postgresql://site:mdp@db.exemple.test/cyberbrief?sslmode=verify-full";
 const READY = {
   NEXT_PUBLIC_APP_URL: "https://exemple.test",
-  NEXT_PUBLIC_SUPABASE_URL: "https://projet.supabase.test",
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_valeur",
-  SUPABASE_SECRET_KEY: "sb_secret_valeur",
+  DATABASE_URL,
+  AUTH_SECRET: "x".repeat(43),
 };
 const errorsWith = (changes: Record<string, string | undefined>) =>
   deploymentIssues({ ...READY, ...changes }).errors;
@@ -44,18 +44,32 @@ check(
     .every((value) => blocks({ NEXT_PUBLIC_APP_URL: value }, "NEXT_PUBLIC_APP_URL")),
 );
 check(
-  "Supabase incomplet : refusé",
-  ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"].every(
-    (name) => blocks({ [name]: " " }, name),
-  ),
+  "base absente, locale, d'un autre type ou sans chiffrement vérifié : refusée",
+  [
+    " ",
+    "postgresql://site:mdp@localhost/cyberbrief?sslmode=verify-full",
+    DATABASE_URL.replace("postgresql:", "https:"),
+    DATABASE_URL.replace("?sslmode=verify-full", ""),
+    DATABASE_URL.replace("verify-full", "disable"),
+  ].every((value) => blocks({ DATABASE_URL: value }, "DATABASE_URL")),
 );
 check(
-  "ancienne clé secrète Supabase : refusée",
-  blocks({ SUPABASE_SECRET_KEY: "eyJancienne" }, "SUPABASE_SECRET_KEY"),
+  "compte administrateur de la base : refusé",
+  blocks({ DATABASE_URL: DATABASE_URL.replace("site:", "postgres:") }, "DATABASE_URL") &&
+    blocks({ DATABASE_ADMIN_URL: DATABASE_URL }, "DATABASE_ADMIN_URL"),
+);
+check(
+  "clé des sessions absente ou trop courte : refusée",
+  blocks({ AUTH_SECRET: undefined }, "AUTH_SECRET") &&
+    blocks({ AUTH_SECRET: "court" }, "AUTH_SECRET"),
+);
+check(
+  "sans Resend : inscriptions fermées, signalé",
+  warningsWith({}).some((issue) => issue.includes("Resend") && issue.includes("inscription")),
 );
 check(
   "clé secrète dans une variable publique : refusée",
-  blocks({ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_secret_x" }, "PUBLISHABLE_KEY") &&
+  blocks({ NEXT_PUBLIC_BASE: DATABASE_URL }, "NEXT_PUBLIC_BASE") &&
     blocks({ NEXT_PUBLIC_AUTRE: "sk_live_x" }, "NEXT_PUBLIC_AUTRE"),
 );
 check(
@@ -122,7 +136,11 @@ check(
 check(
   "aucune valeur affichée",
   !JSON.stringify(
-    deploymentIssues({ SUPABASE_SECRET_KEY: "VALEUR", NEXT_PUBLIC_APP_URL: "VALEUR" }),
+    deploymentIssues({
+      DATABASE_URL: "VALEUR",
+      AUTH_SECRET: "VALEUR",
+      NEXT_PUBLIC_APP_URL: "VALEUR",
+    }),
   ).includes("VALEUR"),
 );
 

@@ -15,7 +15,6 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run typecheck && npm run build",
-    "verify:db": "node scripts/verify-database.mjs",
     "verify:ai": "tsx scripts/verify-ai.mts",
     "verify:automation": "tsx scripts/verify-automation.mts",
     "verify:admin": "tsx scripts/verify-admin.mts",
@@ -28,14 +27,13 @@
     "db:setup": "node scripts/setup-database.mjs",
     "verify:accounts": "tsx scripts/verify-accounts.mts",
     "verify:connection": "tsx scripts/verify-connection.mts",
+    "verify:queries": "tsx scripts/verify-queries.mts",
     "verify:postgres": "node scripts/verify-postgres.mjs",
     "verify:secrets": "node scripts/verify-secrets.mjs",
     "verify:deployment": "tsx scripts/verify-deployment.mts",
     "verify:legal": "tsx scripts/verify-legal.mts"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.120.1",
     "better-auth": "^1.7.32",
     "clsx": "^2.1.1",
     "kysely": "^0.29.10",

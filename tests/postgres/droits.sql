@@ -29,6 +29,13 @@ end $$;
 select pg_temp.ok('RLS active sur toutes les tables', '',
   (select coalesce(string_agg(relname, ',' order by relname), '') from pg_class
    where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity));
+select pg_temp.ok('traitements de confiance : une règle sur chaque table', '', (
+  select coalesce(string_agg(t.tablename, ', '), '') from pg_tables t
+  where t.schemaname = 'public' and not exists (
+    select 1 from pg_policies p
+    where p.schemaname = 'public' and p.tablename = t.tablename
+      and p.roles = '{service_role}' and p.cmd = 'ALL' and p.qual = 'true' and p.with_check = 'true'
+  )));
 select pg_temp.ok('aucune vue publique (elle contournerait la RLS)', '',
   (select coalesce(string_agg(relname, ',' order by relname), '') from pg_class
    where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')));

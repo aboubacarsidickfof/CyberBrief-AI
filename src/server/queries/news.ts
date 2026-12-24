@@ -1,5 +1,8 @@
 import "server-only";
 
+import { sql, type ExpressionBuilder, type Selection, type SqlBool } from "kysely";
+import { jsonArrayFrom, jsonObjectFrom } from "kysely/helpers/postgres";
+
 import type { Locale } from "@/lib/i18n/config";
 import { ARTICLE_BASE_LOCALE, resolveContentLanguage } from "@/lib/content/language";
 import {
@@ -11,16 +14,16 @@ import {
   type GlossaryEntry,
   type LinkItem,
 } from "@/lib/content/structure";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { CriticalityLevel, Database } from "@/types/database";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { getDatabase, type Tx } from "@/server/db";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
+import type { Schema } from "@/server/db/schema";
+import type { CriticalityLevel } from "@/types/database";
 
 /**
  * Requêtes du centre d'actualités.
  *
- * Toutes les lectures passent par le client Supabase lié aux cookies de la
- * requête : la RLS s'applique selon le rôle réel (anonyme, free, pro,
+ * Toutes les lectures passent par la session de la requête : la RLS s'applique selon le rôle réel (anonyme, free, pro,
  * business, admin). Les requêtes filtrent en plus explicitement
  * `status = 'published'` pour qu'un administrateur ne voie jamais de
  * brouillon sur les pages publiques.
@@ -115,253 +118,146 @@ export type ArticleDetailResult =
   { status: "ok"; article: ArticleDetail } | { status: "not_found" } | { status: "unavailable" };
 
 // -----------------------------------------------------------------------------
-// Formes de lignes renvoyées par PostgREST (relations imbriquées)
-// -----------------------------------------------------------------------------
-
-type SourceJoinRow = {
-  name?: unknown;
-  slug?: unknown;
-  url?: unknown;
-} | null;
-
-type ArticleCardRow = {
-  id?: unknown;
-  slug?: unknown;
-  title?: unknown;
-  summary?: unknown;
-  criticality?: unknown;
-  is_featured?: unknown;
-  is_premium?: unknown;
-  published_at?: unknown;
-  original_locale?: unknown;
-  image_url?: unknown;
-  source_url?: unknown;
-  source_name?: unknown;
-  article_translations?: unknown;
-  article_categories?: unknown;
-  sources?: unknown;
-};
-
-type ArticleDetailTranslationRow = {
-  locale?: unknown;
-  title?: unknown;
-  summary?: unknown;
-  technical_analysis?: unknown;
-  potential_impacts?: unknown;
-  affected_audiences?: unknown;
-  defensive_recommendations?: unknown;
-  confirmed_facts?: unknown;
-  hypotheses?: unknown;
-  glossary?: unknown;
-  status?: unknown;
-};
-
-type ArticleDetailRow = {
-  id?: unknown;
-  slug?: unknown;
-  title?: unknown;
-  summary?: unknown;
-  criticality?: unknown;
-  is_featured?: unknown;
-  is_premium?: unknown;
-  published_at?: unknown;
-  updated_at?: unknown;
-  original_locale?: unknown;
-  image_url?: unknown;
-  image_credit?: unknown;
-  source_url?: unknown;
-  source_name?: unknown;
-  technical_analysis?: unknown;
-  potential_impacts?: unknown;
-  affected_audiences?: unknown;
-  defensive_recommendations?: unknown;
-  confirmed_facts?: unknown;
-  hypotheses?: unknown;
-  reference_links?: unknown;
-  glossary?: unknown;
-  article_translations?: unknown;
-  article_categories?: unknown;
-  sources?: unknown;
-};
-
-// -----------------------------------------------------------------------------
 // Sélections et normalisation
 // -----------------------------------------------------------------------------
 
-/** Colonnes d'une carte d'article, aussi imbriquées dans les listes du lecteur. */
-export function cardSelect(innerCategory: boolean): string {
-  // PostgREST n'écarte un article que si la jointure est imposée à chaque
-  // niveau : sans `categories!inner`, le filtre par catégorie serait sans effet.
-  const join = innerCategory ? "!inner" : "";
+type FromArticles = ExpressionBuilder<Schema, "articles">;
 
-  return `
-    id, slug, title, summary, criticality, is_featured, is_premium, published_at,
-    original_locale, image_url, source_url, source_name,
-    article_translations ( locale, title, summary, status ),
-    article_categories${join} ( categories${join} ( slug, icon, category_translations ( locale, name ) ) ),
-    sources ( name, slug, url )
-  `;
+/** Colonnes d'une carte d'article, aussi utilisées dans les listes du lecteur. */
+export function cardFields(eb: FromArticles) {
+  return [
+    "articles.id",
+    "articles.slug",
+    "articles.title",
+    "articles.summary",
+    "articles.criticality",
+    "articles.is_featured",
+    "articles.is_premium",
+    "articles.published_at",
+    "articles.original_locale",
+    "articles.image_url",
+    "articles.source_url",
+    "articles.source_name",
+    jsonArrayFrom(
+      eb
+        .selectFrom("article_translations as t")
+        .select(["t.locale", "t.title", "t.summary"])
+        .whereRef("t.article_id", "=", "articles.id")
+        .where("t.status", "=", "published"),
+    ).as("translations"),
+    jsonArrayFrom(
+      eb
+        .selectFrom("article_categories as link")
+        .innerJoin("categories as c", "c.id", "link.category_id")
+        .select((category) => [
+          "c.slug",
+          "c.icon",
+          jsonArrayFrom(
+            category
+              .selectFrom("category_translations as ct")
+              .select(["ct.locale", "ct.name"])
+              .whereRef("ct.category_id", "=", "c.id")
+              .orderBy("ct.locale"),
+          ).as("names"),
+        ])
+        .whereRef("link.article_id", "=", "articles.id")
+        .orderBy("c.sort_order")
+        .orderBy("c.slug"),
+    ).as("categories"),
+    jsonObjectFrom(
+      eb
+        .selectFrom("sources as s")
+        .select(["s.name", "s.url"])
+        .whereRef("s.id", "=", "articles.source_id"),
+    ).as("source"),
+  ] as const;
 }
 
-const ARTICLE_DETAIL_SELECT = `
-  id, slug, title, summary, criticality, is_featured, is_premium, published_at, updated_at,
-  original_locale, image_url, image_credit, source_url, source_name,
-  technical_analysis, potential_impacts, affected_audiences,
-  defensive_recommendations, confirmed_facts, hypotheses, reference_links, glossary,
-  article_translations ( locale, title, summary, technical_analysis,
-    potential_impacts, affected_audiences, defensive_recommendations, confirmed_facts,
-    hypotheses, glossary, status ),
-  article_categories ( categories ( slug, icon, category_translations ( locale, name ) ) ),
-  sources ( name, slug, url )
-`;
+export type ArticleCardRow = Selection<Schema, "articles", ReturnType<typeof cardFields>[number]>;
 
-const SEARCH_SOURCE_LIMIT = 60;
-const SEARCH_TOTAL_LIMIT = 120;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+function detailFields(eb: FromArticles) {
+  return [
+    "articles.updated_at",
+    "articles.image_credit",
+    "articles.technical_analysis",
+    "articles.potential_impacts",
+    "articles.affected_audiences",
+    "articles.defensive_recommendations",
+    "articles.confirmed_facts",
+    "articles.hypotheses",
+    "articles.reference_links",
+    "articles.glossary",
+    jsonArrayFrom(
+      eb
+        .selectFrom("article_translations as full")
+        .select([
+          "full.locale",
+          "full.technical_analysis",
+          "full.potential_impacts",
+          "full.affected_audiences",
+          "full.defensive_recommendations",
+          "full.confirmed_facts",
+          "full.hypotheses",
+          "full.glossary",
+        ])
+        .whereRef("full.article_id", "=", "articles.id")
+        .where("full.status", "=", "published"),
+    ).as("details"),
+  ] as const;
 }
 
-function asString(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
+type ArticleDetailRow = ArticleCardRow &
+  Selection<Schema, "articles", ReturnType<typeof detailFields>[number]>;
 
-function asBoolean(value: unknown): boolean {
-  return value === true;
-}
+/** Texte utile, ou `null` s'il est vide. */
+const textOrNull = (value: string | null | undefined): string | null =>
+  value?.trim() ? value : null;
 
-function asRecordArray(value: unknown): Record<string, unknown>[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value
-    .map((entry) => asRecord(entry))
-    .filter((entry): entry is Record<string, unknown> => entry !== null);
-}
-
-function asCriticality(value: unknown): CriticalityLevel | null {
-  return value === "low" || value === "medium" || value === "high" || value === "critical"
-    ? value
-    : null;
-}
-
-function pickPublishedTranslation(
-  translationsValue: unknown,
-  locale: Locale,
-): { locale: string; title: string | null; summary: string | null } | null {
-  const translations = asRecordArray(translationsValue);
-
-  for (const translation of translations) {
-    if (translation.locale === locale && translation.status === "published") {
-      return {
-        locale,
-        title: asString(translation.title),
-        summary: asString(translation.summary),
-      };
-    }
-  }
-
-  return null;
-}
-
-function normalizeCategories(value: unknown, locale: Locale): ArticleCategory[] {
-  const seen = new Set<string>();
-  const categories: ArticleCategory[] = [];
-
-  for (const join of asRecordArray(value)) {
-    const category = asRecord(join.categories);
-
-    if (!category) {
-      continue;
-    }
-
-    const slug = asString(category.slug);
-
-    if (!slug || seen.has(slug)) {
-      continue;
-    }
-
-    seen.add(slug);
-
-    const translations = asRecordArray(category.category_translations);
-    const translated =
-      translations.find((entry) => entry.locale === locale) ?? translations[0] ?? null;
-    const name = asString(translated?.name) ?? slug;
-
-    categories.push({
-      slug,
-      name,
-      icon: asString(category.icon),
-    });
-  }
-
-  return categories;
-}
-
-export function toArticleCard(row: ArticleCardRow, locale: Locale): ArticleCard | null {
-  const id = asString(row.id);
-  const slug = asString(row.slug);
-  const baseTitle = asString(row.title);
-
-  if (!id || !slug || !baseTitle) {
-    return null;
-  }
-
-  const translation = pickPublishedTranslation(row.article_translations, locale);
-  const originalLocale = asString(row.original_locale) ?? locale;
-  const title = translation?.title?.trim() ? translation.title : baseTitle;
-  const summary = translation ? translation.summary : (asString(row.summary) ?? null);
-  const source = asRecord(row.sources) as SourceJoinRow;
+export function toArticleCard(row: ArticleCardRow, locale: Locale): ArticleCard {
+  const translation = row.translations.find((entry) => entry.locale === locale);
 
   return {
-    id,
-    slug,
-    title,
-    summary: summary && summary.trim() ? summary : null,
-    criticality: asCriticality(row.criticality),
-    isFeatured: asBoolean(row.is_featured),
-    isPremium: asBoolean(row.is_premium),
-    publishedAt: asString(row.published_at),
-    originalLocale,
-    ...resolveContentLanguage(locale, translation !== null),
+    id: row.id,
+    slug: row.slug,
+    title: textOrNull(translation?.title) ?? row.title,
+    summary: textOrNull(translation ? translation.summary : row.summary),
+    criticality: row.criticality,
+    isFeatured: row.is_featured,
+    isPremium: row.is_premium,
+    publishedAt: row.published_at,
+    originalLocale: row.original_locale,
+    ...resolveContentLanguage(locale, translation !== undefined),
     imageUrl: safeHttpsUrl(row.image_url),
-    sourceName: asString(source?.name) ?? asString(row.source_name),
-    sourceUrl: safeHttpsUrl(row.source_url) ?? safeHttpsUrl(source?.url),
-    categories: normalizeCategories(row.article_categories, locale),
+    sourceName: row.source?.name ?? row.source_name,
+    sourceUrl: safeHttpsUrl(row.source_url) ?? safeHttpsUrl(row.source?.url),
+    categories: row.categories.map(({ slug, icon, names }) => ({
+      slug,
+      icon,
+      name: (names.find((entry) => entry.locale === locale) ?? names[0])?.name ?? slug,
+    })),
   };
 }
 
 /** À n'appeler que pour un article déjà renvoyé par la RLS au lecteur courant. */
 async function readDeepAnalysis(articleId: string, locale: Locale): Promise<string | null> {
-  const trusted = createSupabaseAdminClient();
+  const database = getDatabase();
+  const read = await attempt("[news] deep analysis read", async () =>
+    database?.asService((tx) =>
+      tx
+        .selectFrom("articles")
+        .leftJoin("article_translations as t", (join) =>
+          join
+            .onRef("t.article_id", "=", "articles.id")
+            .on("t.locale", "=", locale)
+            .on("t.status", "=", "published"),
+        )
+        .select((eb) => eb.fn.coalesce("t.deep_analysis", "articles.deep_analysis").as("text"))
+        .where("articles.id", "=", articleId)
+        .executeTakeFirst(),
+    ),
+  );
 
-  if (!trusted) {
-    console.error("[news] deep analysis unavailable", { code: "not_configured" });
-    return null;
-  }
-
-  const [article, translation] = await Promise.all([
-    trusted.from("articles").select("deep_analysis").eq("id", articleId).maybeSingle(),
-    trusted
-      .from("article_translations")
-      .select("deep_analysis")
-      .eq("article_id", articleId)
-      .eq("locale", locale)
-      .eq("status", "published")
-      .maybeSingle(),
-  ]);
-  const error = article.error ?? translation.error;
-
-  if (error) {
-    console.error("[news] deep analysis read failed", { code: error.code });
-    return null;
-  }
-
-  return translation.data?.deep_analysis ?? article.data?.deep_analysis ?? null;
+  return read.ok ? textOrNull(read.value?.text) : null;
 }
 
 function toArticleDetail(
@@ -369,369 +265,165 @@ function toArticleDetail(
   rawDeepAnalysis: string | null,
   locale: Locale,
   includeDeepAnalysis: boolean,
-): ArticleDetail | null {
-  const id = asString(row.id);
-  const slug = asString(row.slug);
-  const baseTitle = asString(row.title);
-
-  if (!id || !slug || !baseTitle) {
-    return null;
-  }
-
-  const originalLocale = asString(row.original_locale) ?? locale;
-  const translations = asRecordArray(row.article_translations) as ArticleDetailTranslationRow[];
-  const publishedTranslations = translations.filter(
-    (entry) => entry.status === "published" && typeof entry.locale === "string",
-  );
-  const translation = publishedTranslations.find((entry) => entry.locale === locale) ?? null;
-
-  const pickLocalized = (key: keyof ArticleDetailTranslationRow): string | null => {
-    if (translation && typeof translation[key] === "string") {
-      return translation[key] as string;
-    }
-
-    return asString(row[key as keyof ArticleDetailRow]);
-  };
-
-  const title = (translation ? asString(translation.title) : null)?.trim()
-    ? (asString(translation?.title) as string)
-    : baseTitle;
-  const summary = translation ? asString(translation.summary) : asString(row.summary);
-  const technicalAnalysis = pickLocalized("technical_analysis");
-  const hasDeepAnalysis = Boolean(rawDeepAnalysis && rawDeepAnalysis.trim());
-  const deepAnalysis = includeDeepAnalysis && hasDeepAnalysis ? rawDeepAnalysis : null;
-
-  const localizedList = (
-    key:
-      | "potential_impacts"
-      | "affected_audiences"
-      | "defensive_recommendations"
-      | "confirmed_facts"
-      | "hypotheses",
-  ) => {
-    if (translation && translation[key] !== undefined && translation[key] !== null) {
-      return toStringList(translation[key]);
-    }
-
-    return toStringList(row[key]);
-  };
-
-  const glossarySource =
-    translation && translation.glossary !== undefined ? translation.glossary : row.glossary;
-
-  const source = asRecord(row.sources) as SourceJoinRow;
-  const publishedAt = asString(row.published_at);
-  const updatedAt = asString(row.updated_at);
-
-  const localeSet = new Set<string>([ARTICLE_BASE_LOCALE]);
-
-  for (const entry of publishedTranslations) {
-    if (typeof entry.locale === "string") {
-      localeSet.add(entry.locale);
-    }
-  }
-
-  const availableLocales = (["fr", "en"] as const).filter((code) => localeSet.has(code));
+): ArticleDetail {
+  const card = toArticleCard(row, locale);
+  const text = row.details.find((entry) => entry.locale === locale) ?? row;
+  const technicalAnalysis = textOrNull(text.technical_analysis ?? row.technical_analysis);
+  const locales = new Set<string>([
+    ARTICLE_BASE_LOCALE,
+    ...row.details.map((entry) => entry.locale),
+  ]);
+  const deepAnalysis = includeDeepAnalysis ? rawDeepAnalysis : null;
 
   return {
-    id,
-    slug,
-    title,
-    summary: summary && summary.trim() ? summary : null,
-    criticality: asCriticality(row.criticality),
-    isFeatured: asBoolean(row.is_featured),
-    isPremium: asBoolean(row.is_premium),
-    publishedAt,
-    updatedAt: updatedAt && publishedAt && updatedAt !== publishedAt ? updatedAt : null,
-    originalLocale,
-    ...resolveContentLanguage(locale, translation !== null),
-    availableLocales: availableLocales.length > 0 ? [...availableLocales] : [locale],
-    imageUrl: safeHttpsUrl(row.image_url),
-    imageCredit: asString(row.image_credit)?.trim() || null,
-    sourceName: asString(source?.name) ?? asString(row.source_name),
-    sourceUrl: safeHttpsUrl(row.source_url) ?? safeHttpsUrl(source?.url),
-    categories: normalizeCategories(row.article_categories, locale),
-    technicalAnalysis: technicalAnalysis?.trim() ? technicalAnalysis : null,
-    deepAnalysis: deepAnalysis?.trim() ? deepAnalysis : null,
-    deepAnalysisLocked: hasDeepAnalysis && !includeDeepAnalysis,
-    confirmedFacts: localizedList("confirmed_facts"),
-    hypotheses: localizedList("hypotheses"),
-    potentialImpacts: localizedList("potential_impacts"),
-    affectedAudiences: localizedList("affected_audiences"),
-    defensiveRecommendations: localizedList("defensive_recommendations"),
-    glossary: toGlossary(glossarySource),
+    ...card,
+    updatedAt: row.published_at && row.updated_at !== row.published_at ? row.updated_at : null,
+    availableLocales: (["fr", "en"] as const).filter((code) => locales.has(code)),
+    imageCredit: row.image_credit?.trim() || null,
+    technicalAnalysis,
+    deepAnalysis,
+    deepAnalysisLocked: rawDeepAnalysis !== null && !includeDeepAnalysis,
+    confirmedFacts: toStringList(text.confirmed_facts),
+    hypotheses: toStringList(text.hypotheses),
+    potentialImpacts: toStringList(text.potential_impacts),
+    affectedAudiences: toStringList(text.affected_audiences),
+    defensiveRecommendations: toStringList(text.defensive_recommendations),
+    glossary: toGlossary(text.glossary),
     references: toLinkList(row.reference_links),
     readingMinutes: estimateReadingMinutes([
-      title,
-      summary,
+      card.title,
+      card.summary,
       technicalAnalysis,
-      includeDeepAnalysis ? rawDeepAnalysis : null,
+      deepAnalysis,
     ]),
   };
-}
-
-// -----------------------------------------------------------------------------
-// Recherche
-// -----------------------------------------------------------------------------
-
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_*]/g, (character) => `\\${character}`);
-}
-
-type SearchScope = {
-  locale: Locale;
-  q: string;
-  category?: string;
-  criticality?: CriticalityLevel;
-  from?: string;
-  to?: string;
-};
-
-/**
- * Collecte les identifiants d'articles correspondant à la recherche :
- * 1. plein texte sur `search_vector` (colonnes de l'article, config `simple`) ;
- * 2. correspondances dans les traductions publiées de la langue demandée
- *    (titre ou résumé), que `search_vector` n'indexe pas.
- *
- * La liste est plafonnée (SEARCH_SOURCE_LIMIT par source, SEARCH_TOTAL_LIMIT
- * au total) afin de borner la taille des URL PostgREST. Retourne `null` en
- * cas d'erreur de requête.
- */
-async function findSearchCandidateIds(
-  supabase: SupabaseClient<Database>,
-  scope: SearchScope,
-): Promise<string[] | null> {
-  const idSelect = scope.category
-    ? "id, article_categories!inner ( categories!inner ( slug ) )"
-    : "id";
-
-  let baseQuery = supabase
-    .from("articles")
-    .select(idSelect)
-    .eq("status", "published")
-    .textSearch("search_vector", scope.q, { type: "websearch", config: "simple" });
-
-  if (scope.category) {
-    baseQuery = baseQuery.eq("article_categories.categories.slug", scope.category);
-  }
-
-  if (scope.criticality) {
-    baseQuery = baseQuery.eq("criticality", scope.criticality);
-  }
-
-  if (scope.from) {
-    baseQuery = baseQuery.gte("published_at", scope.from);
-  }
-
-  if (scope.to) {
-    baseQuery = baseQuery.lte("published_at", scope.to);
-  }
-
-  const pattern = `*${escapeLikePattern(scope.q)}*`;
-
-  const [baseResult, titleResult, summaryResult] = await Promise.all([
-    baseQuery
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: true })
-      .limit(SEARCH_SOURCE_LIMIT),
-    supabase
-      .from("article_translations")
-      .select("article_id")
-      .eq("locale", scope.locale)
-      .eq("status", "published")
-      .ilike("title", pattern)
-      .limit(SEARCH_SOURCE_LIMIT),
-    supabase
-      .from("article_translations")
-      .select("article_id")
-      .eq("locale", scope.locale)
-      .eq("status", "published")
-      .ilike("summary", pattern)
-      .limit(SEARCH_SOURCE_LIMIT),
-  ]);
-
-  if (baseResult.error || titleResult.error || summaryResult.error) {
-    console.error("[news] search candidate query failed", {
-      code: baseResult.error?.code ?? titleResult.error?.code ?? summaryResult.error?.code,
-    });
-    return null;
-  }
-
-  const ids = new Set<string>();
-
-  for (const row of asRecordArray(baseResult.data)) {
-    const id = asString(row.id);
-
-    if (id) {
-      ids.add(id);
-    }
-  }
-
-  const translationIds = new Set<string>();
-
-  for (const row of [...asRecordArray(titleResult.data), ...asRecordArray(summaryResult.data)]) {
-    const id = asString(row.article_id);
-
-    if (id && UUID_PATTERN.test(id)) {
-      translationIds.add(id);
-    }
-  }
-
-  if (translationIds.size > 0) {
-    let translationQuery = supabase
-      .from("articles")
-      .select(idSelect)
-      .eq("status", "published")
-      .in("id", [...translationIds]);
-
-    if (scope.category) {
-      translationQuery = translationQuery.eq("article_categories.categories.slug", scope.category);
-    }
-
-    if (scope.criticality) {
-      translationQuery = translationQuery.eq("criticality", scope.criticality);
-    }
-
-    if (scope.from) {
-      translationQuery = translationQuery.gte("published_at", scope.from);
-    }
-
-    if (scope.to) {
-      translationQuery = translationQuery.lte("published_at", scope.to);
-    }
-
-    const translationResult = await translationQuery
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: true })
-      .limit(SEARCH_SOURCE_LIMIT);
-
-    if (translationResult.error) {
-      console.error("[news] search translation filter failed", {
-        code: translationResult.error.code,
-      });
-      return null;
-    }
-
-    for (const row of asRecordArray(translationResult.data)) {
-      const id = asString(row.id);
-
-      if (id) {
-        ids.add(id);
-      }
-    }
-  }
-
-  return [...ids].slice(0, SEARCH_TOTAL_LIMIT);
 }
 
 // -----------------------------------------------------------------------------
 // Listes et fiche article
 // -----------------------------------------------------------------------------
 
-const EMPTY_LIST_META = { total: 0, totalPages: 0 } as const;
+/** Les jokers SQL saisis par le lecteur sont des caractères ordinaires. */
+const escapeLike = (value: string) => value.replace(/[\\%_]/g, (character) => `\\${character}`);
+
+/**
+ * Recherche dans le texte de l'article (`search_vector`) et dans les
+ * traductions publiées de la langue demandée, qu'il n'indexe pas.
+ */
+function matchingArticleIds(tx: Tx, q: string, locale: Locale) {
+  const pattern = `%${escapeLike(q)}%`;
+
+  return tx
+    .selectFrom("articles as found")
+    .select("found.id")
+    .where(sql<SqlBool>`found.search_vector @@ websearch_to_tsquery('simple', ${q})`)
+    .union(
+      tx
+        .selectFrom("article_translations as found_text")
+        .select("found_text.article_id as id")
+        .where("found_text.locale", "=", locale)
+        .where("found_text.status", "=", "published")
+        .where((eb) =>
+          eb.or([
+            eb("found_text.title", "ilike", pattern),
+            eb("found_text.summary", "ilike", pattern),
+          ]),
+        ),
+    );
+}
+
+function filterArticles(tx: Tx, params: Omit<ArticleListParams, "page" | "limit" | "sort">) {
+  let query = tx.selectFrom("articles").where("articles.status", "=", "published");
+  const { q, categoryIds, category } = params;
+
+  if (q) {
+    query = query.where("articles.id", "in", matchingArticleIds(tx, q, params.locale));
+  }
+
+  if (categoryIds) {
+    query = query.where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom("article_categories as link")
+          .select("link.article_id")
+          .whereRef("link.article_id", "=", "articles.id")
+          .where(sql<SqlBool>`link.category_id = any(${categoryIds}::uuid[])`),
+      ),
+    );
+  }
+
+  if (category) {
+    query = query.where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom("article_categories as link")
+          .innerJoin("categories as c", "c.id", "link.category_id")
+          .select("link.article_id")
+          .whereRef("link.article_id", "=", "articles.id")
+          .where("c.slug", "=", category),
+      ),
+    );
+  }
+
+  if (params.criticality) {
+    query = query.where("articles.criticality", "=", params.criticality);
+  }
+
+  if (params.from) {
+    query = query.where("articles.published_at", ">=", params.from);
+  }
+
+  if (params.to) {
+    query = query.where("articles.published_at", "<=", params.to);
+  }
+
+  return query;
+}
 
 /** Liste paginée d'articles publiés, filtrée par la RLS selon le rôle courant. */
 export async function getArticleList(params: ArticleListParams): Promise<ArticleListResult> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "unavailable" };
   }
 
   const page = Math.max(1, params.page);
   const limit = Math.max(1, Math.min(50, params.limit));
+  const read = await attempt("[news] article list query", () =>
+    reader(async (tx) => {
+      const articles = filterArticles(tx, params);
+      const { total } = await articles
+        .select((eb) => eb.fn.countAll<number>().as("total"))
+        .executeTakeFirstOrThrow();
+      const rows = await articles
+        .select(cardFields)
+        .orderBy("articles.published_at", (order) =>
+          (params.sort === "oldest" ? order.asc() : order.desc()).nullsLast(),
+        )
+        .orderBy("articles.id")
+        .limit(limit)
+        .offset((page - 1) * limit)
+        .execute();
 
-  try {
-    let searchIds: string[] | null = null;
+      return { total, rows };
+    }),
+  );
 
-    if (params.q) {
-      searchIds = await findSearchCandidateIds(supabase, {
-        locale: params.locale,
-        q: params.q,
-        ...(params.category ? { category: params.category } : {}),
-        ...(params.criticality ? { criticality: params.criticality } : {}),
-        ...(params.from ? { from: params.from } : {}),
-        ...(params.to ? { to: params.to } : {}),
-      });
-
-      if (searchIds === null) {
-        return { status: "unavailable" };
-      }
-
-      if (searchIds.length === 0) {
-        return {
-          status: "ok",
-          articles: [],
-          ...EMPTY_LIST_META,
-          page,
-          pageSize: limit,
-        };
-      }
-    }
-
-    let query = supabase
-      .from("articles")
-      .select(cardSelect(Boolean(params.category || params.categoryIds)), { count: "exact" })
-      .eq("status", "published");
-
-    if (searchIds) {
-      query = query.in("id", searchIds);
-    }
-
-    if (params.categoryIds) {
-      query = query.in("article_categories.category_id", params.categoryIds);
-    }
-
-    if (params.category) {
-      query = query.eq("article_categories.categories.slug", params.category);
-    }
-
-    if (params.criticality) {
-      query = query.eq("criticality", params.criticality);
-    }
-
-    if (params.from) {
-      query = query.gte("published_at", params.from);
-    }
-
-    if (params.to) {
-      query = query.lte("published_at", params.to);
-    }
-
-    const ascending = params.sort === "oldest";
-    const rangeStart = (page - 1) * limit;
-
-    const { data, error, count } = await query
-      .order("published_at", { ascending, nullsFirst: false })
-      .order("id", { ascending: true })
-      .range(rangeStart, rangeStart + limit - 1);
-
-    if (error) {
-      console.error("[news] article list query failed", { code: error.code });
-      return { status: "unavailable" };
-    }
-
-    const rows = asRecordArray(data) as ArticleCardRow[];
-    const articles = rows
-      .map((row) => toArticleCard(row, params.locale))
-      .filter((article): article is ArticleCard => article !== null);
-    const total = typeof count === "number" ? count : articles.length;
-
-    return {
-      status: "ok",
-      articles,
-      total,
-      page,
-      pageSize: limit,
-      totalPages: total > 0 ? Math.ceil(total / limit) : 0,
-    };
-  } catch (error) {
-    console.error(
-      "[news] article list query threw",
-      error instanceof Error ? error.message : "unknown",
-    );
+  if (!read.ok) {
     return { status: "unavailable" };
   }
+
+  const { total, rows } = read.value;
+
+  return {
+    status: "ok",
+    articles: rows.map((row) => toArticleCard(row, params.locale)),
+    total,
+    page,
+    pageSize: limit,
+    totalPages: Math.ceil(total / limit),
+  };
 }
 
 /** Derniers articles publiés (accueil). */
@@ -741,11 +433,7 @@ export async function getLatestArticles(
 ): Promise<{ status: "ok"; articles: ArticleCard[] } | { status: "unavailable" }> {
   const result = await getArticleList({ locale, page: 1, limit });
 
-  if (result.status !== "ok") {
-    return result;
-  }
-
-  return { status: "ok", articles: result.articles };
+  return result.status === "ok" ? { status: "ok", articles: result.articles } : result;
 }
 
 /** Articles publiés de la même catégorie, hors article courant. */
@@ -755,40 +443,27 @@ export async function getRelatedArticles(params: {
   excludeId: string;
   limit?: number;
 }): Promise<{ status: "ok"; articles: ArticleCard[] } | { status: "unavailable" }> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "unavailable" };
   }
 
-  try {
-    const { data, error } = await supabase
-      .from("articles")
-      .select(cardSelect(true))
-      .eq("status", "published")
-      .eq("article_categories.categories.slug", params.categorySlug)
-      .neq("id", params.excludeId)
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: true })
-      .limit(Math.max(1, Math.min(6, params.limit ?? 3)));
+  const read = await attempt("[news] related articles query", () =>
+    reader((tx) =>
+      filterArticles(tx, { locale: params.locale, category: params.categorySlug })
+        .where("articles.id", "!=", params.excludeId)
+        .select(cardFields)
+        .orderBy("articles.published_at", (order) => order.desc().nullsLast())
+        .orderBy("articles.id")
+        .limit(Math.max(1, Math.min(6, params.limit ?? 3)))
+        .execute(),
+    ),
+  );
 
-    if (error) {
-      console.error("[news] related articles query failed", { code: error.code });
-      return { status: "unavailable" };
-    }
-
-    const articles = (asRecordArray(data) as ArticleCardRow[])
-      .map((row) => toArticleCard(row, params.locale))
-      .filter((article): article is ArticleCard => article !== null);
-
-    return { status: "ok", articles };
-  } catch (error) {
-    console.error(
-      "[news] related articles query threw",
-      error instanceof Error ? error.message : "unknown",
-    );
-    return { status: "unavailable" };
-  }
+  return read.ok
+    ? { status: "ok", articles: read.value.map((row) => toArticleCard(row, params.locale)) }
+    : { status: "unavailable" };
 }
 
 /**
@@ -800,47 +475,39 @@ export async function getArticleBySlug(params: {
   locale: Locale;
   includeDeepAnalysis: boolean;
 }): Promise<ArticleDetailResult> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "unavailable" };
   }
 
-  try {
-    const { data, error } = await supabase
-      .from("articles")
-      .select(ARTICLE_DETAIL_SELECT)
-      .eq("slug", params.slug)
-      .eq("status", "published")
-      .maybeSingle();
+  const read = await attempt("[news] article detail query", () =>
+    reader((tx) =>
+      tx
+        .selectFrom("articles")
+        .select(cardFields)
+        .select(detailFields)
+        .where("articles.slug", "=", params.slug)
+        .where("articles.status", "=", "published")
+        .executeTakeFirst(),
+    ),
+  );
 
-    if (error) {
-      console.error("[news] article detail query failed", { code: error.code });
-      return { status: "unavailable" };
-    }
+  if (!read.ok) {
+    return { status: "unavailable" };
+  }
 
-    if (!data) {
-      return { status: "not_found" };
-    }
+  if (!read.value) {
+    return { status: "not_found" };
+  }
 
-    const row = asRecord(data) as ArticleDetailRow;
-    const article = toArticleDetail(
-      row,
-      await readDeepAnalysis(String(row.id), params.locale),
+  return {
+    status: "ok",
+    article: toArticleDetail(
+      read.value,
+      await readDeepAnalysis(read.value.id, params.locale),
       params.locale,
       params.includeDeepAnalysis,
-    );
-
-    if (!article) {
-      return { status: "not_found" };
-    }
-
-    return { status: "ok", article };
-  } catch (error) {
-    console.error(
-      "[news] article detail query threw",
-      error instanceof Error ? error.message : "unknown",
-    );
-    return { status: "unavailable" };
-  }
+    ),
+  };
 }

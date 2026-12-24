@@ -229,7 +229,7 @@
       "backHome": "Back to home",
       "loading": "Checking your session…",
       "unavailableTitle": "Authentication unavailable",
-      "unavailableText": "The authentication service is not configured in this environment. Set the Supabase variables in .env.local (see .env.example).",
+      "unavailableText": "The authentication service is not configured in this environment. Run npm run db:setup, which sets DATABASE_URL and AUTH_SECRET in .env.local.",
       "showPassword": "Show password",
       "hidePassword": "Hide password"
     },
@@ -324,7 +324,7 @@
     "roleLabel": "Plan",
     "memberSinceLabel": "Member since",
     "sessionTitle": "Session",
-    "sessionText": "You are signed in with a secure Supabase session. Signing out revokes this session.",
+    "sessionText": "You are signed in with a secure session. Signing out revokes this session.",
     "logout": "Sign out",
     "homeLink": "Back to home",
     "navLabel": "Personal area",

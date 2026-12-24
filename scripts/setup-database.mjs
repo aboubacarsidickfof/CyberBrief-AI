@@ -1,13 +1,17 @@
 /**
- * CyberBrief AI — installe ou met à jour la base PostgreSQL locale.
+ * CyberBrief AI — installe ou met à jour la base PostgreSQL.
  *
  *   npm run db:setup                  serveur local, port 5432
- *   npm run db:setup -- --port 5433   autre serveur
+ *   npm run db:setup -- --port 5433   autre serveur local
+ *   npm run db:setup -- --online      base déjà créée chez un hébergeur
  *
  * Demande le mot de passe administrateur de PostgreSQL sans l'afficher ni le
  * garder. Crée la base `cyberbrief`, un compte réservé au site, puis applique
  * les migrations manquantes. L'adresse de ce compte est écrite dans
  * `.env.local`. Relancer la commande ne refait que ce qui manque.
+ *
+ * En ligne, elle demande l'adresse administrateur donnée par l'hébergeur et
+ * écrit les réglages du site dans `.env.en-ligne`, que Next.js ne lit pas.
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -19,8 +23,10 @@ import { pathToFileURL } from "node:url";
 
 import pg from "pg";
 
-const FOLDERS = ["database", "supabase/migrations"];
+const FOLDERS = ["database"];
 const ENV_FILE = ".env.local";
+const ONLINE_FILE = ".env.en-ligne";
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
 /**
@@ -59,15 +65,18 @@ export function withEnvValue(text, name, value) {
 /** @param {pg.Client} client */
 async function ensureAccessRoles(client) {
   for (const role of ["anon", "authenticated", "service_role", "cyberbrief_auth"]) {
-    const bypass = role === "service_role";
     const { rows } = await client.query(
       "select rolsuper, rolbypassrls, rolcanlogin from pg_roles where rolname = $1",
       [role],
     );
 
     if (rows.length === 0) {
-      await client.query(`create role ${role} nologin${bypass ? " bypassrls" : ""}`);
-    } else if (rows[0].rolsuper || rows[0].rolcanlogin || rows[0].rolbypassrls !== bypass) {
+      await client.query(`create role ${role} nologin`);
+    } else if (
+      rows[0].rolsuper ||
+      rows[0].rolcanlogin ||
+      (rows[0].rolbypassrls && role !== "service_role")
+    ) {
       throw new Error(
         `Le rôle « ${role} » existe déjà avec d'autres droits, sans doute pour un autre projet. Rien n'a été modifié.`,
       );
@@ -148,17 +157,29 @@ async function applyMigrations(client, files) {
 }
 
 /**
- * @param {{ serverUrl: string; database: string; login: string; migrations?: string; newPassword?: boolean }} options
+ * @param {{ serverUrl: string; database: string; login: string; migrations?: string; newPassword?: boolean; online?: boolean }} options
+ * `online` : la base existe déjà chez un hébergeur.
  * @returns {Promise<{ applied: string[]; url: string | null }>} `url` : adresse
  * de l'application, seulement si son mot de passe vient d'être créé.
  */
-export async function installDatabase({ serverUrl, database, login, migrations, newPassword }) {
+export async function installDatabase({
+  serverUrl,
+  database,
+  login,
+  migrations,
+  newPassword,
+  online = false,
+}) {
   const server = new URL(serverUrl);
 
-  if (!["localhost", "127.0.0.1", "[::1]"].includes(server.hostname)) {
-    throw new Error("Cette commande n'accepte qu'un serveur PostgreSQL local.");
+  if (!LOCAL_HOSTS.includes(server.hostname)) {
+    if (!online) {
+      throw new Error("Cette commande n'accepte qu'un serveur PostgreSQL local.");
+    }
+    // Chiffrement et identité du serveur toujours vérifiés.
+    server.searchParams.set("sslmode", "verify-full");
   }
-  if (!NAME.test(database) || !NAME.test(login)) {
+  if ((!online && !NAME.test(database)) || database === "" || !NAME.test(login)) {
     throw new Error("Nom de base ou de compte invalide.");
   }
 
@@ -171,16 +192,23 @@ export async function installDatabase({ serverUrl, database, login, migrations, 
     return client;
   };
 
-  const admin = await connect("postgres");
-  let owner;
+  if (!online) {
+    const admin = await connect("postgres");
+    try {
+      const { rows } = await admin.query("select 1 from pg_database where datname = $1", [
+        database,
+      ]);
+      if (rows.length === 0) {
+        await admin.query(`create database ${database} template template0 encoding 'UTF8'`);
+      }
+    } finally {
+      await admin.end();
+    }
+  }
+
+  const owner = await connect(database);
 
   try {
-    const { rows } = await admin.query("select 1 from pg_database where datname = $1", [database]);
-    if (rows.length === 0) {
-      await admin.query(`create database ${database} template template0 encoding 'UTF8'`);
-    }
-
-    owner = await connect(database);
     await ensureAccessRoles(owner);
     const applied = await applyMigrations(owner, migrationFiles(migrations));
 
@@ -202,15 +230,15 @@ export async function installDatabase({ serverUrl, database, login, migrations, 
       url = address.toString();
     }
 
+    const quoted = owner.escapeIdentifier(database);
     await owner.query(`
       grant anon, authenticated, service_role, cyberbrief_auth to ${login};
-      revoke all on database ${database} from public;
-      grant connect on database ${database} to ${login}`);
+      revoke all on database ${quoted} from public;
+      grant connect on database ${quoted} to ${login}`);
 
     return { applied, url };
   } finally {
-    await owner?.end();
-    await admin.end();
+    await owner.end();
   }
 }
 
@@ -249,20 +277,61 @@ function askSecret(question) {
   });
 }
 
+/** @param {boolean} newPassword */
+async function installOnline(newPassword) {
+  console.log("Collez l'adresse administrateur « directe » (sans pooler) de la base.");
+  const address = await askSecret("postgresql://… (invisible) : ");
+  if (!/^postgres(ql)?:\/\//.test(address) || !URL.canParse(address)) {
+    throw new Error("Adresse invalide : elle commence par postgresql://.");
+  }
+  const server = new URL(address);
+  console.log(`Serveur ${server.hostname}, base ${decodeURIComponent(server.pathname.slice(1))}.`);
+
+  const { applied, url } = await installDatabase({
+    serverUrl: address,
+    database: decodeURIComponent(server.pathname.slice(1)),
+    login: "cyberbrief_app",
+    newPassword,
+    online: true,
+  });
+
+  if (url) {
+    let text = existsSync(ONLINE_FILE) ? readFileSync(ONLINE_FILE, "utf8") : "";
+    text = withEnvValue(text, "DATABASE_URL", url);
+    if (!newPassword && !/^AUTH_SECRET=\S/m.test(text)) {
+      text = withEnvValue(text, "AUTH_SECRET", randomBytes(32).toString("base64url"));
+    }
+    writeFileSync(ONLINE_FILE, text, { mode: 0o600 });
+    console.log(`Réglages écrits dans ${ONLINE_FILE} : à copier chez l'hébergeur du site.`);
+  } else {
+    console.log("Le compte du site existe déjà : son mot de passe n'a pas changé.");
+  }
+
+  console.log(
+    applied.length > 0 ? `${applied.length} migrations appliquées.` : "La base était déjà à jour.",
+  );
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
       port: { type: "string", default: "5432" },
       user: { type: "string", default: "postgres" },
+      online: { type: "boolean", default: false },
+      "new-password": { type: "boolean", default: false },
     },
   });
-  const server = new URL("postgresql://127.0.0.1");
-  server.port = values.port;
-  server.username = values.user;
 
   if (!process.stdin.isTTY) {
     throw new Error("Lancez cette commande dans un terminal : elle demande un mot de passe.");
   }
+  if (values.online) {
+    return installOnline(values["new-password"]);
+  }
+
+  const server = new URL("postgresql://127.0.0.1");
+  server.port = values.port;
+  server.username = values.user;
 
   console.log(`Serveur PostgreSQL local, port ${values.port}, compte ${values.user}.`);
   server.password = encodeURIComponent(await askSecret("Mot de passe (invisible) : "));
@@ -273,7 +342,7 @@ async function main() {
     database: "cyberbrief",
     login: "cyberbrief_app",
     // Adresse perdue ou jamais écrite : un nouveau mot de passe est nécessaire.
-    newPassword: !/^DATABASE_URL=\S/m.test(text),
+    newPassword: values["new-password"] || !/^DATABASE_URL=\S/m.test(text),
   });
 
   if (url) {

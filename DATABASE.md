@@ -1,15 +1,15 @@
 # Base de données — CyberBrief AI
 
-> **Statut : Phase 3 livrée.** Le schéma est **appliqué et vérifié sur le projet Supabase hébergé** (`csysfohgadnegoweagjx.supabase.co`, région du projet). Les migrations versionnées se trouvent dans [`supabase/migrations/`](supabase/migrations/) et ne doivent plus être modifiées après application : toute évolution passe par une nouvelle migration.
+> Les migrations se trouvent dans [`database/`](database/) et ne doivent plus être modifiées après application : toute évolution passe par une nouvelle migration. Installation : [DEPLOYMENT.md](DEPLOYMENT.md) § 4.
 
 ---
 
 ## 1. Principes
 
-- **PostgreSQL** hébergé par Supabase, schéma `public` pour les données applicatives ; `auth.users` reste géré par Supabase Auth.
-- **RLS activée sur les 23 tables**, dès leur création, sans exception.
+- **PostgreSQL** 15 ou plus, schéma `public` pour les données applicatives, `auth` pour les comptes, `internal` pour la liste des migrations.
+- **RLS activée sur toutes les tables publiques**, dès leur création, sans exception.
 - **Privilèges au moindre privilège** : `REVOKE ALL` sur les tables, séquences et fonctions publiques, puis `GRANT` explicites à `anon`, `authenticated` et `service_role` (migration `..._rls_policies_and_grants.sql`).
-- **Migrations versionnées** dans `supabase/migrations/` (`AAAAMMJJHHMMSS_description.sql`), jamais modifiées après application.
+- **Migrations versionnées** dans `database/` (`AAAAMMJJHHMMSS_description.sql`), jamais modifiées après application.
 - Identifiants : `uuid` générés par `gen_random_uuid()`. Horodatage : `timestamptz not null default now()`.
 - Clés étrangères explicites avec `on delete` adapté (`cascade` pour les données possédées, `set null` pour les références éditoriales, `restrict` pour les validateurs humains).
 - Contraintes `CHECK` pour les invariants métier, index sur les colonnes filtrées ou triées.
@@ -193,7 +193,7 @@ Index : `(status)`, `(source_id)`, `(article_id)`, `(received_at desc)`. Écritu
 
 Index : `(article_id)`, `(ingest_item_id)`, `(status)`, `(created_at desc)`. Alimente le suivi des erreurs IA et des coûts dans l'administration ; écriture `service_role` uniquement, lecture admin.
 
-Phase 5 (sans changement de schéma) : `content` contient `{ fingerprint, output, references, cve_ids, dropped, provider_request_id }` pour une analyse `completed` (`null` pour `failed`). L'empreinte SHA-256 sert de clé de cache et est filtrée via le chemin JSON `content->>fingerprint` (vérifié sur PostgREST) ; le plafond mensuel additionne `estimated_cost_usd` des lignes du mois (au plus les 5 000 plus récentes). Une colonne dédiée indexée pourra remplacer ce filtre JSON si le volume l'exige.
+Phase 5 (sans changement de schéma) : `content` contient `{ fingerprint, output, references, cve_ids, dropped, provider_request_id }` pour une analyse `completed` (`null` pour `failed`). L'empreinte SHA-256 sert de clé de cache et est filtrée via le chemin JSON `content->>fingerprint` ; le plafond mensuel additionne `estimated_cost_usd` des lignes du mois (au plus les 5 000 plus récentes). Une colonne dédiée indexée pourra remplacer ce filtre JSON si le volume l'exige.
 
 ### 3.11 `vulnerabilities`
 
@@ -366,84 +366,35 @@ Toutes les tables ont `ENABLE ROW LEVEL SECURITY`. Les politiques sont **permiss
 - Le rôle n'est **jamais** lu dans `user_metadata` ou `app_metadata` pour autoriser une écriture : seules les fonctions `is_admin()` / `has_role()` interrogeant `user_roles` font foi.
 - La RLS de `articles` est la garde Premium et la garantie de validation humaine au niveau base : les rôles non autorisés ne voient ni brouillons, ni `pending_review`, ni `rejected`, ni `archived`, ni articles premium. Les sous-requêtes de `article_translations` et `article_categories` sont soumises à cette RLS.
 - Les tables d'ingestion, d'analyses IA, de journaux, de vues et de newsletter ne sont **jamais** modifiables directement par un client, même administrateur : seules les fonctions serveur / `service_role` écrivent.
-- Le client admin (`src/lib/supabase/admin.ts`) est protégé par `server-only` et n'est jamais utilisé pour répondre directement à une requête utilisateur sans contrôle d'autorisation préalable.
+- `service_role` ne contourne pas la RLS par un droit du serveur : la règle `service_access` lui ouvre chaque table (migration `20261224233000`). **Toute nouvelle table publique doit en recevoir une** ; `verify:postgres` échoue sinon.
+- `asService` (`src/server/db/`) est réservé au serveur, après contrôle de l'autorisation.
 
 ---
 
 ## 7. Vérification de la base et de la RLS
 
 ```bash
-npm run verify:db    # nécessite .env.local avec URL, clé publiable et clé secrète
+# Serveur local uniquement ; chaque commande crée ses bases temporaires puis les supprime
+TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:postgres
+TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:connection
+TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:accounts
+TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:queries
 ```
 
-Le script [`scripts/verify-database.mjs`](scripts/verify-database.mjs) exécute une matrice de **250 contrôles** contre le projet Supabase cible :
+- `verify:postgres` (551 contrôles) : migrations, droits, cloisonnement des données personnelles et règles SQL. Tout est joué deux fois, dont une sur une base où les nouveaux objets sont ouverts par défaut : un `revoke` oublié devient visible.
+- `verify:connection` (27) : installation, y compris avec un compte d'hébergeur sans droit d'administration, puis identités et valeurs.
+- `verify:accounts` (39) : inscription, sessions, mots de passe et suppression.
+- `verify:queries` (96) : lectures et écritures de toutes les pages, et réaction à une panne.
 
-- création de 6 comptes de test (deux `free` distincts A et B, un `pro`, un `business`, un `admin` via `service_role`, un compte « ghost » sans lignes applicatives) ;
-- vérification du trigger `handle_new_user()` (profil, rôle `free`, préférences, abonnement `free`/`active`) ;
-- tests `anon`, `authenticated` (chaque utilisateur) et `admin` sur **chacune des 23 tables** : lecture autorisée/interdite, création, modification, suppression, cloisonnement entre utilisateurs, colonnes non accordées, lignes inactives masquées ;
-- fonctions `is_admin()` / `has_role()` (admin, free, pro, business, anon) ;
-- visibilité des articles : publié gratuit, premium (masqué pour `anon`/`free`, visible pour `pro`/`business`/`admin`), brouillon de l'auteur, brouillon d'un autre, `pending_review`, `rejected`, `archived`, traductions et associations de catégories ;
-- contraintes de validation : publication sans `published_at`/`validated_by`/`validated_at` refusée, traduction publiée sans validation refusée ;
-- `record_article_view()` : 3 vues valides enregistrées, empreinte invalide rejetée (`22023`), brouillon ignoré, insertion directe refusée même pour l'admin ;
-- CRUD administrateur (source, catégorie, langue, rôle, profil d'un autre utilisateur, abonnement, newsletter) ;
-- **nettoyage** en `finally` des comptes et lignes créés, avec vérification de l'absence de résidus.
-
-**Dernier résultat : 250/250 contrôles réussis** (voir [SECURITY.md](SECURITY.md) § 5). À exécuter uniquement sur un projet de développement / staging : le script modifie temporairement la base cible.
+Les lancer l'une après l'autre : elles partagent les rôles du serveur. Sous Windows, indiquer le chemin de `psql.exe` dans `PSQL` s'il n'est pas dans le PATH. Pour une nouvelle migration : ajouter ses règles dans `tests/postgres/`, et ses accès dans `droits.sql`. GitHub lance ces tests sur PostgreSQL 17.
 
 ---
 
 ## 8. Application des migrations et exploitation
 
-### Projet Supabase hébergé (cible actuelle)
-
-Les quatre migrations ont été appliquées via le **Dashboard Supabase > SQL Editor** (concaténées dans l'ordre, car la CLI n'était pas authentifiée sur le poste). Pour toute nouvelle migration :
-
-```bash
-# Option A — CLI Supabase (recommandé)
-npx supabase login
-npx supabase link --project-ref csysfohgadnegoweagjx
-npx supabase db push          # applique les migrations non encore appliquées
-
-# Option B — Dashboard > SQL Editor : coller le contenu de la nouvelle migration
-```
-
-> Ne jamais exécuter `supabase db reset` sur le projet hébergé : cette commande est réservée au développement local.
-
-### Développement local (optionnel, Docker)
-
-```bash
-npx supabase start
-npx supabase db reset          # rejoue les 4 migrations + seed.sql
-```
-
-### PostgreSQL sans Supabase (en cours de remplacement)
-
-> **Étapes 1 et 2 sur 3 livrées** : base, connexion directe et comptes. Les articles, réglages, alertes et l'administration lisent encore Supabase, qui ne connaît pas ces nouveaux comptes : ces pages restent vides ou en erreur jusqu'à l'étape 3.
-
-```bash
-node scripts/setup-database.mjs --port 5433   # port de votre PostgreSQL, 5432 par défaut
-```
-
-- La commande demande le mot de passe administrateur, puis crée la base `cyberbrief` et le compte `cyberbrief_app`. Elle applique `database/` puis `supabase/migrations/` et écrit `DATABASE_URL` et `AUTH_SECRET` dans `.env.local`. La relancer n'applique que les nouvelles migrations.
+- `npm run db:setup` installe ou met à jour la base ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.1 à 4.4). La relancer n'applique que les nouvelles migrations.
 - Elle refuse une base qui contient les tables d'un autre projet et une migration modifiée après coup. La liste des migrations passées est dans `internal.migrations`.
-- `cyberbrief_app` n'a **aucun droit propre**. Chaque demande passe par `src/server/db/` et choisit une identité le temps d'une transaction : `asVisitor`, `asUser(id)` ou `asService`. Les règles RLS s'appliquent comme avant.
-- Comptes : `auth.users`, `auth.accounts` (empreintes des mots de passe), `auth.sessions` et `auth.verifications`, lus par le seul rôle `cyberbrief_auth`. Suspendre un compte et fermer ses sessions : `update auth.users set banned_until = '2030-01-01' where email = '…';`
+- `cyberbrief_app` n'a **aucun droit propre**. Chaque demande passe par `src/server/db/` et choisit une identité le temps d'une transaction : `asVisitor`, `asUser(id)` ou `asService`.
+- Comptes : `auth.users`, `auth.accounts` (empreintes des mots de passe), `auth.sessions` et `auth.verifications`, lus par le seul rôle `cyberbrief_auth`.
 - Les dates sont lues en texte, à la microseconde : `updated_at` sert de version dans l'administration.
-
-### Tests sur un PostgreSQL jetable
-
-```bash
-# Serveur local uniquement ; crée deux bases temporaires puis les supprime
-TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:postgres
-TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:connection
-TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify:accounts
-```
-
-Sous Windows, indiquer aussi le chemin de `psql.exe` dans `PSQL` s'il n'est pas dans le PATH. Pour une nouvelle migration : ajouter ses règles dans `tests/postgres/`, et ses accès dans `droits.sql`. GitHub lance ces tests sur PostgreSQL 17, la version de `supabase/config.jsonc`.
-
-### Sauvegardes et restauration
-
-- Sauvegardes automatiques Supabase (quotidiennes en plan Pro ; export manuel documenté en plan Free).
-- Export logique périodique : `npx supabase db dump -f backup.sql` (hors dépôt, jamais de données personnelles dans Git).
-- Test de restauration obligatoire avant la mise en production (Phase 12), puis périodiquement.
-- Toute migration est testée sur un projet de dev/staging (et la matrice `npm run verify:db` rejouée) avant application en production.
+- Sauvegardes et restauration : [DEPLOYMENT.md](DEPLOYMENT.md) § 8. Essai de restauration obligatoire avant la mise en ligne.

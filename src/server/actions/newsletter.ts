@@ -21,7 +21,7 @@ export type ConfirmationState = "idle" | "ok" | "unknown_token" | "unavailable";
 async function getVisitorHash(): Promise<string> {
   const ip = (await getVisitorIp()) ?? "unknown";
 
-  return createHmac("sha256", getServerEnv().SUPABASE_SECRET_KEY ?? "")
+  return createHmac("sha256", getServerEnv().AUTH_SECRET ?? "")
     .update(`newsletter:${ip}`)
     .digest("hex");
 }

@@ -1,4 +1,4 @@
--- Données d'essai, uniquement pour la base jetable. Jamais dans Supabase.
+-- Données d'essai, uniquement pour la base jetable. Jamais dans une vraie base.
 -- Articles 1 à 23 : publiés, sauf 13 (à relire) ; 7 est réservé aux abonnés.
 
 insert into auth.users (id, email, raw_user_meta_data, email_confirmed_at) values

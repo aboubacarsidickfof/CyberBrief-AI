@@ -4,8 +4,9 @@
  * Crée deux bases temporaires, y applique toutes les migrations dans l'ordre,
  * exécute `tests/postgres/*.sql`, puis supprime ces bases.
  *
- * Deux bases : « ouvert » imite Supabase, où tout nouvel objet est accessible
- * aux clients ; « ferme » utilise le socle réel de `database/`.
+ * Deux bases : « ferme » utilise le socle réel ; dans « ouvert », tout nouvel
+ * objet est accessible aux comptes, comme chez certains hébergeurs : un `revoke`
+ * oublié dans une migration devient alors visible.
  *
  * TEST_DATABASE_URL : serveur PostgreSQL LOCAL, compte autorisé à créer des
  * bases. Aucune autre adresse n'est acceptée, et `.env.local` n'est jamais lu.
@@ -17,7 +18,7 @@ import { randomBytes } from "node:crypto";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 
-const MIGRATIONS = "supabase/migrations";
+const MIGRATIONS = "database";
 const TESTS = "tests/postgres";
 const ROLES = ["anon", "authenticated", "service_role", "cyberbrief_auth"];
 
@@ -103,11 +104,13 @@ async function checkConcurrency(database) {
 }
 
 async function verify(database, mode) {
-  const base = mode === "ferme" ? sqlFiles("database") : [`${TESTS}/support/supabase.sql`];
+  const isBase = (file) => path.basename(file).startsWith("0000");
+  const base =
+    mode === "ferme" ? sqlFiles(MIGRATIONS).filter(isBase) : [`${TESTS}/support/ouvert.sql`];
   for (const file of base) {
     await must(database, ["-v", `mode=${mode}`, "-f", file], `Socle ${path.basename(file)}`);
   }
-  for (const file of sqlFiles(MIGRATIONS)) {
+  for (const file of sqlFiles(MIGRATIONS).filter((name) => !isBase(name))) {
     await must(database, ["-1", "-f", file], `Migration ${path.basename(file)} (${mode})`);
   }
   await must(database, ["-1", "-f", `${TESTS}/support/donnees.sql`], "Données d'essai");
@@ -134,8 +137,7 @@ try {
   const existing = await must("postgres", ["-c", "select rolname from pg_roles"], "Rôles");
   missingRoles = ROLES.filter((role) => !existing.split(/\r?\n/).includes(role));
   for (const role of missingRoles) {
-    const option = role === "service_role" ? " bypassrls" : "";
-    await must("postgres", ["-c", `create role ${role}${option}`], `Rôle ${role}`);
+    await must("postgres", ["-c", `create role ${role}`], `Rôle ${role}`);
   }
 
   const modes = ["ouvert", "ferme"];

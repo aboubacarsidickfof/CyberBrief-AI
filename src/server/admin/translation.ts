@@ -9,7 +9,7 @@ import type { ArticleTranslationRow } from "@/types/database";
 import { traced, type AdminLogWriter } from "./log";
 import { canonicalJson } from "./review";
 
-/** Relecture d'une traduction, indépendante de Supabase (dépôt injecté). */
+/** Relecture d'une traduction, indépendante de la base (dépôt injecté). */
 
 export type TranslationPatch = Partial<
   Omit<ArticleTranslationRow, "article_id" | "locale" | "created_at" | "updated_at">

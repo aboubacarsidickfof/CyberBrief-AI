@@ -1,5 +1,7 @@
 import "server-only";
 
+import { sql, type SqlBool } from "kysely";
+
 import {
   toAffectedProducts,
   toCvssScore,
@@ -7,8 +9,9 @@ import {
   toLinkList,
   type LinkItem,
 } from "@/lib/content/structure";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { CveSeverity } from "@/types/database";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
+import type { CveSeverity, VulnerabilityRow } from "@/types/database";
 
 /**
  * Requêtes du centre de vulnérabilités (données réelles NVD / CISA / éditeurs
@@ -65,76 +68,60 @@ export type VulnerabilityDetailResult =
   | { status: "not_found" }
   | { status: "unavailable" };
 
-const LIST_SELECT =
-  "cve_id, title, description, cvss_score, severity, exploited_in_wild, published_at, last_modified_at";
+const SUMMARY_FIELDS = [
+  "cve_id",
+  "title",
+  "description",
+  "cvss_score",
+  "severity",
+  "exploited_in_wild",
+  "published_at",
+  "last_modified_at",
+] as const satisfies readonly (keyof VulnerabilityRow)[];
 
-const DETAIL_SELECT =
-  "cve_id, title, description, cvss_score, cvss_vector, severity, exploited_in_wild, affected_products, affected_versions, remediation, patches, official_sources, published_at, last_modified_at, updated_at";
+const DETAIL_FIELDS = [
+  ...SUMMARY_FIELDS,
+  "cvss_vector",
+  "affected_products",
+  "affected_versions",
+  "remediation",
+  "patches",
+  "official_sources",
+  "updated_at",
+] as const satisfies readonly (keyof VulnerabilityRow)[];
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-}
+const cleanText = (value: string | null, maxLength = 4000): string | null =>
+  value?.trim().slice(0, maxLength) || null;
 
-function asString(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
-
-function cleanOptionalText(value: unknown, maxLength = 4000): string | null {
-  const text = asString(value)?.trim();
-  return text ? text.slice(0, maxLength) : null;
-}
-
-function asSeverity(value: unknown): CveSeverity | null {
-  return value === "none" ||
-    value === "low" ||
-    value === "medium" ||
-    value === "high" ||
-    value === "critical"
-    ? value
-    : null;
-}
-
-function toSummary(row: Record<string, unknown>): VulnerabilitySummary | null {
-  const cveId = asString(row.cve_id);
-  const description = cleanOptionalText(row.description);
-
-  if (!cveId || !description) {
-    return null;
-  }
-
+function toSummary(
+  row: Pick<VulnerabilityRow, (typeof SUMMARY_FIELDS)[number]>,
+): VulnerabilitySummary {
   return {
-    cveId,
-    title: cleanOptionalText(row.title, 300),
-    description,
-    cvssScore:
-      row.cvss_score === null || row.cvss_score === undefined ? null : toCvssScore(row.cvss_score),
-    severity: asSeverity(row.severity),
-    exploitedInWild: row.exploited_in_wild === true,
-    publishedAt: asString(row.published_at),
-    lastModifiedAt: asString(row.last_modified_at),
+    cveId: row.cve_id,
+    title: cleanText(row.title, 300),
+    description: cleanText(row.description) ?? "",
+    cvssScore: row.cvss_score === null ? null : toCvssScore(row.cvss_score),
+    severity: row.severity,
+    exploitedInWild: row.exploited_in_wild,
+    publishedAt: row.published_at,
+    lastModifiedAt: row.last_modified_at,
   };
 }
 
-function toDetail(row: Record<string, unknown>): VulnerabilityDetail | null {
-  const summary = toSummary(row);
-
-  if (!summary) {
-    return null;
-  }
-
-  const cvssVector = cleanOptionalText(row.cvss_vector, 200);
+function toDetail(
+  row: Pick<VulnerabilityRow, (typeof DETAIL_FIELDS)[number]>,
+): VulnerabilityDetail {
+  const cvssVector = cleanText(row.cvss_vector, 200);
 
   return {
-    ...summary,
+    ...toSummary(row),
     cvssVector: cvssVector && /^CVSS:[345]\.[0-9]+\//.test(cvssVector) ? cvssVector : null,
     affectedProducts: toAffectedProducts(row.affected_products),
     affectedVersions: toStringList(row.affected_versions, 30),
-    remediation: cleanOptionalText(row.remediation, 4000),
+    remediation: cleanText(row.remediation),
     patches: toLinkList(row.patches, 20),
     officialSources: toLinkList(row.official_sources, 20),
-    updatedAt: asString(row.updated_at),
+    updatedAt: row.updated_at,
   };
 }
 
@@ -142,113 +129,97 @@ function toDetail(row: Record<string, unknown>): VulnerabilityDetail | null {
 export async function getVulnerabilityList(
   params: VulnerabilityListParams,
 ): Promise<VulnerabilityListResult> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "unavailable" };
   }
 
   const page = Math.max(1, params.page);
   const limit = Math.max(1, Math.min(50, params.limit));
+  const read = await attempt("[vulnerabilities] list query", () =>
+    reader(async (tx) => {
+      let query = tx.selectFrom("vulnerabilities");
 
-  try {
-    let query = supabase.from("vulnerabilities").select(LIST_SELECT, { count: "exact" });
+      if (params.severity) {
+        query = query.where("severity", "=", params.severity);
+      }
 
-    if (params.severity) {
-      query = query.eq("severity", params.severity);
-    }
+      if (params.exploited !== undefined) {
+        query = query.where("exploited_in_wild", "=", params.exploited);
+      }
 
-    if (params.exploited !== undefined) {
-      query = query.eq("exploited_in_wild", params.exploited);
-    }
+      if (params.product) {
+        query = query.where(
+          sql<SqlBool>`to_tsvector('simple', affected_products)
+            @@ websearch_to_tsquery('simple', ${params.product})`,
+        );
+      }
 
-    if (params.product) {
-      // Recherche plein texte (config `simple`) sur le champ jsonb, converti en texte par PostgREST.
-      query = query.textSearch("affected_products", params.product, {
-        type: "websearch",
-        config: "simple",
-      });
-    }
+      if (params.from) {
+        query = query.where("published_at", ">=", params.from);
+      }
 
-    if (params.from) {
-      query = query.gte("published_at", params.from);
-    }
+      if (params.to) {
+        query = query.where("published_at", "<=", params.to);
+      }
 
-    if (params.to) {
-      query = query.lte("published_at", params.to);
-    }
+      const { total } = await query
+        .select((eb) => eb.fn.countAll<number>().as("total"))
+        .executeTakeFirstOrThrow();
+      const rows = await query
+        .select(SUMMARY_FIELDS)
+        .orderBy("published_at", (order) =>
+          (params.sort === "oldest" ? order.asc() : order.desc()).nullsLast(),
+        )
+        .orderBy("cve_id")
+        .limit(limit)
+        .offset((page - 1) * limit)
+        .execute();
 
-    const ascending = params.sort === "oldest";
-    const rangeStart = (page - 1) * limit;
+      return { total, rows };
+    }),
+  );
 
-    const { data, error, count } = await query
-      .order("published_at", { ascending, nullsFirst: false })
-      .order("cve_id", { ascending: true })
-      .range(rangeStart, rangeStart + limit - 1);
-
-    if (error) {
-      console.error("[vulnerabilities] list query failed", { code: error.code });
-      return { status: "unavailable" };
-    }
-
-    const vulnerabilities = (Array.isArray(data) ? data : [])
-      .map((row) => toSummary(asRecord(row) ?? {}))
-      .filter((item): item is VulnerabilitySummary => item !== null);
-    const total = typeof count === "number" ? count : vulnerabilities.length;
-
-    return {
-      status: "ok",
-      vulnerabilities,
-      total,
-      page,
-      pageSize: limit,
-      totalPages: total > 0 ? Math.ceil(total / limit) : 0,
-    };
-  } catch (error) {
-    console.error(
-      "[vulnerabilities] list query threw",
-      error instanceof Error ? error.message : "unknown",
-    );
+  if (!read.ok) {
     return { status: "unavailable" };
   }
+
+  const { total, rows } = read.value;
+
+  return {
+    status: "ok",
+    vulnerabilities: rows.map(toSummary),
+    total,
+    page,
+    pageSize: limit,
+    totalPages: Math.ceil(total / limit),
+  };
 }
 
 /** Fiche d'une vulnérabilité par identifiant CVE normalisé. */
 export async function getVulnerabilityByCveId(cveId: string): Promise<VulnerabilityDetailResult> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "unavailable" };
   }
 
-  try {
-    const { data, error } = await supabase
-      .from("vulnerabilities")
-      .select(DETAIL_SELECT)
-      .eq("cve_id", cveId)
-      .maybeSingle();
+  const read = await attempt("[vulnerabilities] detail query", () =>
+    reader((tx) =>
+      tx
+        .selectFrom("vulnerabilities")
+        .select(DETAIL_FIELDS)
+        .where("cve_id", "=", cveId)
+        .executeTakeFirst(),
+    ),
+  );
 
-    if (error) {
-      console.error("[vulnerabilities] detail query failed", { code: error.code });
-      return { status: "unavailable" };
-    }
-
-    if (!data) {
-      return { status: "not_found" };
-    }
-
-    const vulnerability = toDetail(asRecord(data) ?? {});
-
-    if (!vulnerability) {
-      return { status: "not_found" };
-    }
-
-    return { status: "ok", vulnerability };
-  } catch (error) {
-    console.error(
-      "[vulnerabilities] detail query threw",
-      error instanceof Error ? error.message : "unknown",
-    );
+  if (!read.ok) {
     return { status: "unavailable" };
   }
+
+  return read.value
+    ? { status: "ok", vulnerability: toDetail(read.value) }
+    : { status: "not_found" };
 }

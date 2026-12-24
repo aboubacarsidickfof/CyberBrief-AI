@@ -8,7 +8,7 @@ import type { CategoryRow } from "@/types/database";
 
 import { traced, type AdminLogWriter } from "./log";
 
-/** Cœur de la gestion des catégories, indépendant de Supabase (dépôt injecté). */
+/** Cœur de la gestion des catégories, indépendant de la base (dépôt injecté). */
 
 export type AdminCategoryRecord = CategoryContent &
   Pick<CategoryRow, "id" | "slug" | "updated_at"> & { texts: Partial<CategoryTexts> };

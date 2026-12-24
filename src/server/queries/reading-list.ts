@@ -2,14 +2,15 @@ import "server-only";
 
 import type { ReadingListKey } from "@/lib/auth/paths";
 import type { Locale } from "@/lib/i18n/config";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
 
-import { cardSelect, toArticleCard, type ArticleCard } from "./news";
+import { cardFields, toArticleCard, type ArticleCard } from "./news";
 
 /**
  * Favoris et historique du lecteur courant.
  *
- * La jointure `articles!inner`, soumise à la RLS, masque les articles
+ * La jointure avec `articles`, soumise à la RLS, masque les articles
  * dépubliés ou devenus inaccessibles. Le filtre `user_id` est explicite : la
  * RLS laisse un administrateur lire les lignes des autres.
  */
@@ -28,72 +29,88 @@ type ReadingListQuery = {
   limit: number;
 };
 
-type ReadingListRow = { date: string; articles: Parameters<typeof toArticleCard>[0] };
-
-const SOURCES = {
-  bookmarks: { table: "bookmarks", date: "created_at" },
-  history: { table: "reading_history", date: "read_at" },
-} as const;
-
-/** Décalage au-delà de la dernière ligne (PostgREST). */
-const RANGE_ERROR = "PGRST103";
-
 export async function getReadingList(query: ReadingListQuery): Promise<ReadingListPage> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "unavailable" };
   }
 
   const { list, userId, locale, page, limit } = query;
-  const source = SOURCES[list];
-  const start = (page - 1) * limit;
-  const { data, error, count } = await supabase
-    .from(source.table)
-    .select(`date:${source.date}, articles!inner ( ${cardSelect(false)} )`, { count: "exact" })
-    .eq("user_id", userId)
-    .eq("articles.status", "published")
-    .order(source.date, { ascending: false })
-    .order("article_id", { ascending: true })
-    .range(start, start + limit - 1);
+  const read = await attempt(`[account] reading list query (${list})`, () =>
+    reader(async (tx) => {
+      const entries = tx
+        .selectFrom("articles")
+        .innerJoin(
+          (eb) =>
+            list === "bookmarks"
+              ? eb
+                  .selectFrom("bookmarks")
+                  .select(["article_id", "created_at as date"])
+                  .where("user_id", "=", userId)
+                  .as("entry")
+              : eb
+                  .selectFrom("reading_history")
+                  .select(["article_id", "read_at as date"])
+                  .where("user_id", "=", userId)
+                  .as("entry"),
+          (join) => join.onRef("entry.article_id", "=", "articles.id"),
+        )
+        .where("articles.status", "=", "published");
+      const { total } = await entries
+        .select((eb) => eb.fn.countAll<number>().as("total"))
+        .executeTakeFirstOrThrow();
+      const rows = await entries
+        .select(cardFields)
+        .select("entry.date")
+        .orderBy("entry.date", "desc")
+        .orderBy("articles.id")
+        .limit(limit)
+        .offset((page - 1) * limit)
+        .execute();
 
-  // Page vidée par un retrait ou un effacement : retour au début de la liste.
-  if (page > 1 && (error?.code === RANGE_ERROR || data?.length === 0)) {
-    return getReadingList({ ...query, page: 1 });
-  }
+      return { total, rows };
+    }),
+  );
 
-  if (error) {
-    console.error("[account] reading list query failed", { list, code: error.code });
+  if (!read.ok) {
     return { status: "unavailable" };
   }
 
-  const entries = (data as unknown as ReadingListRow[]).flatMap((row) => {
-    const article = toArticleCard(row.articles, locale);
-    return article ? [{ article, date: row.date }] : [];
-  });
-  const total = count ?? entries.length;
+  const { total, rows } = read.value;
 
-  return { status: "ok", entries, total, page, totalPages: Math.ceil(total / limit) };
+  // Page vidée par un retrait ou un effacement : retour au début de la liste.
+  if (page > 1 && rows.length === 0) {
+    return getReadingList({ ...query, page: 1 });
+  }
+
+  return {
+    status: "ok",
+    entries: rows.map((row) => ({ article: toArticleCard(row, locale), date: row.date })),
+    total,
+    page,
+    totalPages: Math.ceil(total / limit),
+  };
 }
 
 /** En cas d'erreur, l'article est présenté comme non enregistré : l'ajout est sans effet double. */
 export async function isBookmarked(userId: string, articleId: string): Promise<boolean> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return false;
   }
 
-  const { data, error } = await supabase
-    .from("bookmarks")
-    .select("article_id")
-    .eq("user_id", userId)
-    .eq("article_id", articleId)
-    .maybeSingle();
+  const read = await attempt("[account] bookmark query", () =>
+    reader((tx) =>
+      tx
+        .selectFrom("bookmarks")
+        .select("article_id")
+        .where("user_id", "=", userId)
+        .where("article_id", "=", articleId)
+        .executeTakeFirst(),
+    ),
+  );
 
-  if (error) {
-    console.error("[account] bookmark query failed", { code: error.code });
-  }
-
-  return Boolean(data);
+  return read.ok && read.value !== undefined;
 }

@@ -1,54 +1,51 @@
 import "server-only";
 
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { attempt } from "@/server/db/attempt";
 
-import { createAdminLogWriter } from "./log";
+import { getAdminAccess, updateVersion } from "./access";
+import { createAdminLogWriter } from "./log-writer";
 import type { UserRepository } from "./users";
 
 /** Dépôt des rôles : lecture et écriture avec la session de l'administrateur (RLS). */
 export async function createUserRepository(): Promise<UserRepository | null> {
-  const session = await createSupabaseServerClient();
-  const trusted = createSupabaseAdminClient();
+  const access = await getAdminAccess();
 
-  if (!session || !trusted) {
+  if (!access) {
     return null;
   }
+
+  const { session, trusted } = access;
 
   return {
     ...createAdminLogWriter(trusted),
 
     async getUserRole(id) {
-      const { data, error } = await session
-        .from("user_roles")
-        .select("role, updated_at")
-        .eq("user_id", id)
-        .maybeSingle();
+      const read = await attempt("[admin] role read", () =>
+        session((tx) =>
+          tx
+            .selectFrom("user_roles")
+            .select(["role", "updated_at as version"])
+            .where("user_id", "=", id)
+            .executeTakeFirst(),
+        ),
+      );
 
-      if (error) {
+      if (!read.ok) {
         return { status: "error" };
       }
 
-      return data
-        ? { status: "ok", role: data.role, version: data.updated_at }
-        : { status: "not_found" };
+      return read.value ? { status: "ok", ...read.value } : { status: "not_found" };
     },
 
-    async updateUserRole(id, version, role, grantedBy) {
-      const { data, error } = await session
-        .from("user_roles")
-        .update({ role, granted_by: grantedBy })
-        .eq("user_id", id)
-        .eq("updated_at", version)
-        .select("user_id")
-        .maybeSingle();
-
-      if (error) {
-        console.error("[admin] role update failed", { id, code: error.code });
-        return "error";
-      }
-
-      return data ? "updated" : "conflict";
-    },
+    updateUserRole: (id, version, role, grantedBy) =>
+      updateVersion("role", session, (tx) =>
+        tx
+          .updateTable("user_roles")
+          .set({ role, granted_by: grantedBy })
+          .where("user_id", "=", id)
+          .where("updated_at", "=", version)
+          .returning("user_id")
+          .executeTakeFirst(),
+      ),
   };
 }

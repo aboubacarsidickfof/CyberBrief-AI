@@ -1,84 +1,74 @@
 import "server-only";
 
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { attempt } from "@/server/db/attempt";
+import { callFunction } from "@/server/db/call";
+import { toRow } from "@/server/db/json";
 
-import { createAdminLogWriter } from "./log";
+import { getAdminAccess, readOne, updateVersion } from "./access";
+import { createAdminLogWriter } from "./log-writer";
 import type { ReviewRepository } from "./review";
 
 /**
  * Dépôt de relecture. Les articles sont écrits avec la session de
  * l'administrateur : la RLS (`is_admin()`) reste active. `service_role` sert à
  * écrire `admin_logs` et à lire l'article entier : `deep_analysis` n'est lisible
- * par aucun client. L'action vérifie le rôle avant de créer ce dépôt.
+ * par aucun compte. L'action vérifie le rôle avant de créer ce dépôt.
  */
 export async function createReviewRepository(): Promise<ReviewRepository | null> {
-  const session = await createSupabaseServerClient();
-  const trusted = createSupabaseAdminClient();
+  const access = await getAdminAccess();
 
-  if (!session || !trusted) {
+  if (!access) {
     return null;
   }
+
+  const { session, trusted } = access;
 
   return {
     ...createAdminLogWriter(trusted),
 
-    async getArticle(id) {
-      const { data, error } = await trusted.from("articles").select("*").eq("id", id).maybeSingle();
+    getArticle: (id) =>
+      readOne("article", trusted, (tx) =>
+        tx.selectFrom("articles").selectAll().where("id", "=", id).executeTakeFirst(),
+      ),
 
-      if (error) {
-        return { status: "error" };
-      }
-
-      return data ? { status: "ok", article: data } : { status: "not_found" };
-    },
-
-    async updateArticle(id, version, patch) {
-      const { data, error } = await session
-        .from("articles")
-        .update(patch)
-        .eq("id", id)
-        .eq("updated_at", version)
-        .select("id")
-        .maybeSingle();
-
-      if (error) {
-        console.error("[admin] article update failed", { id, code: error.code });
-        return "error";
-      }
-
-      return data ? "updated" : "conflict";
-    },
+    updateArticle: (id, version, patch) =>
+      updateVersion("article", session, (tx) =>
+        tx
+          .updateTable("articles")
+          .set(toRow(patch))
+          .where("id", "=", id)
+          .where("updated_at", "=", version)
+          .returning("id")
+          .executeTakeFirst(),
+      ),
 
     async setCategories(id, categoryIds) {
-      if (categoryIds.length > 0) {
-        const { error } = await session.from("article_categories").upsert(
-          categoryIds.map((category_id) => ({ article_id: id, category_id })),
-          { onConflict: "article_id,category_id", ignoreDuplicates: true },
-        );
+      const saved = await attempt("[admin] article categories", () =>
+        session(async (tx) => {
+          let removal = tx.deleteFrom("article_categories").where("article_id", "=", id);
 
-        if (error) {
-          return false;
-        }
-      }
+          if (categoryIds.length > 0) {
+            removal = removal.where("category_id", "not in", categoryIds);
+            await tx
+              .insertInto("article_categories")
+              .values(categoryIds.map((category_id) => ({ article_id: id, category_id })))
+              .onConflict((conflict) => conflict.doNothing())
+              .execute();
+          }
 
-      let removal = session.from("article_categories").delete().eq("article_id", id);
+          await removal.execute();
+        }),
+      );
 
-      if (categoryIds.length > 0) {
-        removal = removal.not("category_id", "in", `(${categoryIds.join(",")})`);
-      }
-
-      return !(await removal).error;
+      return saved.ok;
     },
 
     async sendAlerts(id) {
-      const { error } = await trusted.rpc("notify_article_alerts", { p_article_id: id });
+      const sent = await attempt("[admin] alert notification", () =>
+        trusted((tx) => callFunction(tx, "notify_article_alerts", { p_article_id: id })),
+      );
 
-      if (error) {
-        console.error("[admin] alert notification failed", { id, code: error.code });
-      }
-
-      return !error;
+      return sent.ok;
     },
   };
 }

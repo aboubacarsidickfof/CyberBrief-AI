@@ -6,7 +6,6 @@ import type { NextResponse } from "next/server";
 
 import { apiRateLimited } from "@/lib/api/response";
 import { getServerEnv } from "@/lib/env.server";
-import { readForwardedFor } from "@/lib/supabase/visitor";
 import { getDatabase, type Tx } from "@/server/db";
 
 import {
@@ -71,8 +70,10 @@ function createRateLimitStore(): RateLimitStore | null {
   };
 }
 
+/** L'hébergeur doit écrire lui-même ces en-têtes, comme le fait Vercel. */
 export async function getVisitorIp(): Promise<string | null> {
-  return normalizeIp(readForwardedFor(await headers()));
+  const list = await headers();
+  return normalizeIp(list.get("x-forwarded-for") ?? list.get("x-real-ip"));
 }
 
 const getSecret = () => getServerEnv().AUTH_SECRET ?? "";

@@ -22,8 +22,6 @@ const clientEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: optionalUrl.transform((value) =>
     (value ?? DEFAULT_APP_URL).replace(/\/+$/, ""),
   ),
-  NEXT_PUBLIC_SUPABASE_URL: optionalUrl,
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalString,
 });
 
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
@@ -47,8 +45,6 @@ export function getClientEnv(): ClientEnv {
     // Les accès littéraux sont requis pour l'inlining par Next.js côté client.
     const parsed = clientEnvSchema.safeParse({
       NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-      NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     });
 
     if (!parsed.success) {

@@ -2,10 +2,11 @@ import "server-only";
 
 import { cacheLife, io } from "next/cache";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SubscriptionRow } from "@/types/database";
 import { pickPrices, type ProPrice } from "@/server/billing/billing";
 import { getBillingConfig, getStripe } from "@/server/billing/stripe";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
 
 export type ProOffer =
   { status: "ok"; prices: ProPrice[] } | { status: "closed" } | { status: "error" };
@@ -56,22 +57,27 @@ export type AccountSubscription = Pick<
 >;
 
 export async function getAccountSubscription(userId: string): Promise<AccountSubscription | null> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return null;
   }
 
-  const { data, error } = await supabase
-    .from("subscriptions")
-    .select("plan, status, current_period_end, cancel_at_period_end, stripe_customer_id")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const read = await attempt("[billing] subscription query", () =>
+    reader((tx) =>
+      tx
+        .selectFrom("subscriptions")
+        .select([
+          "plan",
+          "status",
+          "current_period_end",
+          "cancel_at_period_end",
+          "stripe_customer_id",
+        ])
+        .where("user_id", "=", userId)
+        .executeTakeFirst(),
+    ),
+  );
 
-  if (error) {
-    console.error("[billing] subscription query failed", { code: error.code });
-    return null;
-  }
-
-  return data;
+  return (read.ok && read.value) || null;
 }

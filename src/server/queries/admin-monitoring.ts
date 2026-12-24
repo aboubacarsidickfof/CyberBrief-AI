@@ -1,11 +1,15 @@
 import "server-only";
 
+import { sql } from "kysely";
+
 import { monthStartIso } from "@/lib/ai/fingerprint";
 import { getServerEnv } from "@/lib/env.server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { MonitoringFilters } from "@/lib/validation/admin-monitoring";
 import { readMonthlyUsage, type MonthlyUsage } from "@/server/ai/usage";
 import { isIngestStuck, resolveProcessingStartedAt } from "@/server/automation/ingest";
+import { attempt } from "@/server/db/attempt";
+import { callFunction } from "@/server/db/call";
+import { getReader, type Reader } from "@/server/db/reader";
 import type {
   AiAnalysisRow,
   AutomationLogRow,
@@ -54,201 +58,180 @@ export type MonitoringRows = (
   | { view: "logs"; rows: MonitoredLog[] }
 ) & { totalPages: number };
 
-type SessionClient = NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>;
-
 export async function getMonthlyAiCost(): Promise<{
   usage: MonthlyUsage | null;
   budgetUsd: number;
 }> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
   return {
-    usage: supabase ? await readMonthlyUsage(supabase, monthStartIso()) : null,
+    usage: reader ? await readMonthlyUsage(reader, monthStartIso()) : null,
     budgetUsd: getServerEnv().OPENAI_MONTHLY_BUDGET_USD,
   };
 }
 
 /** Chiffres seulement ; la fonction SQL vérifie elle-même le rôle. */
 export async function getNewsletterStats(): Promise<NewsletterStatsRow | null> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return null;
   }
 
-  const { data, error } = await supabase.rpc("newsletter_stats", {});
+  const read = await attempt("[admin] newsletter stats", () =>
+    reader((tx) => callFunction(tx, "newsletter_stats", {})),
+  );
 
-  if (error) {
-    console.error("[admin] newsletter stats failed", { code: error.code });
-    return null;
-  }
-
-  return data[0] ?? null;
+  return (read.ok && read.value[0]) || null;
 }
 
 export async function getMonitoringRows(
   filters: MonitoringFilters,
 ): Promise<MonitoringRows | null> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return null;
   }
 
-  switch (filters.view) {
-    case "items":
-      return listItems(supabase, filters);
-    case "analyses":
-      return listAnalyses(supabase, filters);
-    case "logs":
-      return listLogs(supabase, filters);
-  }
+  const read = await attempt(`[admin] monitoring read (${filters.view})`, () => {
+    switch (filters.view) {
+      case "items":
+        return listItems(reader, filters);
+      case "analyses":
+        return listAnalyses(reader, filters);
+      case "logs":
+        return listLogs(reader, filters);
+    }
+  });
+
+  return read.ok ? read.value : null;
 }
 
 type FiltersOf<V extends MonitoringFilters["view"]> = Extract<MonitoringFilters, { view: V }>;
 
-function pageRange(page: number): [number, number] {
-  return [(page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1];
+const offsetOf = (page: number) => (page - 1) * PAGE_SIZE;
+const pagesOf = (total: number) => Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+function listItems(reader: Reader, filters: FiltersOf<"items">): Promise<MonitoringRows> {
+  return reader(async (tx) => {
+    let query = tx
+      .selectFrom("ingest_items")
+      .leftJoin("sources", "sources.id", "ingest_items.source_id");
+
+    if (filters.status === "attention") {
+      query = query.where("ingest_items.status", "in", ["failed", "processing"]);
+    } else if (filters.status !== "all") {
+      query = query.where("ingest_items.status", "=", filters.status);
+    }
+
+    const { total } = await query
+      .select((eb) => eb.fn.countAll<number>().as("total"))
+      .executeTakeFirstOrThrow();
+    const rows = await query
+      .select([
+        "ingest_items.id",
+        "ingest_items.title",
+        "ingest_items.canonical_url",
+        "ingest_items.status",
+        "ingest_items.attempts",
+        "ingest_items.error_message",
+        "ingest_items.received_at",
+        "ingest_items.article_id",
+        "sources.name as sourceName",
+        sql<string | null>`ingest_items.raw_payload ->> 'processingStartedAt'`.as("startedAt"),
+      ])
+      .orderBy("ingest_items.received_at", "desc")
+      .orderBy("ingest_items.id")
+      .limit(PAGE_SIZE)
+      .offset(offsetOf(filters.page))
+      .execute();
+    const now = new Date();
+
+    return {
+      view: "items",
+      totalPages: pagesOf(total),
+      rows: rows.map(({ startedAt, ...item }) => ({
+        ...item,
+        isStuck: isIngestStuck(
+          item.status,
+          resolveProcessingStartedAt({ processingStartedAt: startedAt }, item.received_at),
+          now,
+        ),
+      })),
+    };
+  });
 }
 
-const pagesOf = (count: number | null) => Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+function listAnalyses(reader: Reader, filters: FiltersOf<"analyses">): Promise<MonitoringRows> {
+  return reader(async (tx) => {
+    let query = tx
+      .selectFrom("ai_analyses")
+      .leftJoin("ingest_items", "ingest_items.id", "ai_analyses.ingest_item_id");
 
-/** Une page au-delà du dernier résultat (PGRST103) est vide, pas en erreur. */
-function isFailure(error: { code: string } | null): boolean {
-  if (!error || error.code === "PGRST103") {
-    return false;
-  }
+    if (filters.status !== "all") {
+      query = query.where("ai_analyses.status", "=", filters.status);
+    }
 
-  console.error("[admin] monitoring read failed", { code: error.code });
-  return true;
+    const { total } = await query
+      .select((eb) => eb.fn.countAll<number>().as("total"))
+      .executeTakeFirstOrThrow();
+    const rows = await query
+      .select([
+        "ai_analyses.id",
+        "ai_analyses.level",
+        "ai_analyses.status",
+        "ai_analyses.model",
+        "ai_analyses.input_tokens",
+        "ai_analyses.output_tokens",
+        "ai_analyses.estimated_cost_usd",
+        "ai_analyses.error_message",
+        "ai_analyses.created_at",
+        "ai_analyses.article_id",
+        // Une analyse en échec n'a pas d'article : le titre est celui de l'élément reçu.
+        "ingest_items.title",
+      ])
+      .orderBy("ai_analyses.created_at", "desc")
+      .orderBy("ai_analyses.id")
+      .limit(PAGE_SIZE)
+      .offset(offsetOf(filters.page))
+      .execute();
+
+    return { view: "analyses", totalPages: pagesOf(total), rows };
+  });
 }
 
-async function listItems(
-  supabase: SessionClient,
-  filters: FiltersOf<"items">,
-): Promise<MonitoringRows | null> {
-  let query = supabase
-    .from("ingest_items")
-    .select(
-      "id, title, canonical_url, status, attempts, error_message, received_at, article_id, source_id, startedAt:raw_payload->>processingStartedAt",
-      { count: "exact" },
-    );
+function listLogs(reader: Reader, filters: FiltersOf<"logs">): Promise<MonitoringRows> {
+  return reader(async (tx) => {
+    let query = tx
+      .selectFrom("automation_logs")
+      .leftJoin("sources", "sources.id", "automation_logs.source_id");
 
-  if (filters.status === "attention") {
-    query = query.in("status", ["failed", "processing"]);
-  } else if (filters.status !== "all") {
-    query = query.eq("status", filters.status);
-  }
+    if (filters.status !== "all") {
+      query = query.where("automation_logs.status", "=", filters.status);
+    }
 
-  const [{ data, error, count }, names] = await Promise.all([
-    query
-      .order("received_at", { ascending: false })
-      .order("id", { ascending: true })
-      .range(...pageRange(filters.page)),
-    readSourceNames(supabase),
-  ]);
+    const { total } = await query
+      .select((eb) => eb.fn.countAll<number>().as("total"))
+      .executeTakeFirstOrThrow();
+    const rows = await query
+      .select([
+        "automation_logs.id",
+        "automation_logs.run_id",
+        "automation_logs.workflow_name",
+        "automation_logs.step",
+        "automation_logs.status",
+        "automation_logs.message",
+        "automation_logs.error_details",
+        "automation_logs.created_at",
+        "sources.name as sourceName",
+      ])
+      .orderBy("automation_logs.created_at", "desc")
+      .orderBy("automation_logs.id", "desc")
+      .limit(PAGE_SIZE)
+      .offset(offsetOf(filters.page))
+      .execute();
 
-  if (isFailure(error)) {
-    return null;
-  }
-
-  const now = new Date();
-
-  return {
-    view: "items",
-    totalPages: pagesOf(count),
-    rows: (data ?? []).map(({ source_id, startedAt, ...item }) => ({
-      ...item,
-      sourceName: (source_id && names.get(source_id)) || null,
-      isStuck: isIngestStuck(
-        item.status,
-        resolveProcessingStartedAt({ processingStartedAt: startedAt }, item.received_at),
-        now,
-      ),
-    })),
-  };
-}
-
-async function listAnalyses(
-  supabase: SessionClient,
-  filters: FiltersOf<"analyses">,
-): Promise<MonitoringRows | null> {
-  let query = supabase
-    .from("ai_analyses")
-    .select(
-      "id, level, status, model, input_tokens, output_tokens, estimated_cost_usd, error_message, created_at, article_id, ingest_item_id",
-      { count: "exact" },
-    );
-
-  if (filters.status !== "all") {
-    query = query.eq("status", filters.status);
-  }
-
-  const { data, error, count } = await query
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: true })
-    .range(...pageRange(filters.page));
-
-  if (isFailure(error)) {
-    return null;
-  }
-
-  // Le titre vient de l'élément reçu : une analyse en échec n'a pas d'article.
-  const itemIds = (data ?? []).flatMap(({ ingest_item_id }) => ingest_item_id ?? []);
-  const items =
-    itemIds.length > 0
-      ? await supabase.from("ingest_items").select("id, title").in("id", itemIds)
-      : null;
-  const titles = new Map(items?.data?.map((row) => [row.id, row.title]));
-
-  return {
-    view: "analyses",
-    totalPages: pagesOf(count),
-    rows: (data ?? []).map(({ ingest_item_id, ...analysis }) => ({
-      ...analysis,
-      title: (ingest_item_id && titles.get(ingest_item_id)) || null,
-    })),
-  };
-}
-
-async function listLogs(
-  supabase: SessionClient,
-  filters: FiltersOf<"logs">,
-): Promise<MonitoringRows | null> {
-  let query = supabase
-    .from("automation_logs")
-    .select(
-      "id, run_id, workflow_name, step, status, message, error_details, created_at, source_id",
-      { count: "exact" },
-    );
-
-  if (filters.status !== "all") {
-    query = query.eq("status", filters.status);
-  }
-
-  const [{ data, error, count }, names] = await Promise.all([
-    query
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(...pageRange(filters.page)),
-    readSourceNames(supabase),
-  ]);
-
-  if (isFailure(error)) {
-    return null;
-  }
-
-  return {
-    view: "logs",
-    totalPages: pagesOf(count),
-    rows: (data ?? []).map(({ source_id, ...log }) => ({
-      ...log,
-      sourceName: (source_id && names.get(source_id)) || null,
-    })),
-  };
-}
-
-async function readSourceNames(supabase: SessionClient): Promise<Map<string, string>> {
-  const { data } = await supabase.from("sources").select("id, name");
-  return new Map(data?.map((row) => [row.id, row.name]));
+    return { view: "logs", totalPages: pagesOf(total), rows };
+  });
 }

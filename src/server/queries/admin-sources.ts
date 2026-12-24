@@ -1,7 +1,8 @@
 import "server-only";
 
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getDatabase } from "@/server/db";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
 import type { SourceRow } from "@/types/database";
 
 /** Lectures des sources. Les appelants vérifient d'abord le rôle avec `requireAdmin()`. */
@@ -14,72 +15,67 @@ export type AdminSourceSummary = Pick<
 > & { lastReceivedAt: string | null; recentFailures: number };
 
 export async function listAdminSources(): Promise<AdminSourceSummary[] | null> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
-    return null;
-  }
-
-  const { data, error } = await supabase
-    .from("sources")
-    .select("id, name, slug, kind, reliability, is_active")
-    .order("name", { ascending: true });
-
-  if (error) {
-    console.error("[admin] source list failed", { code: error.code });
+  if (!reader) {
     return null;
   }
 
   const since = new Date(Date.now() - FAILURE_WINDOW_MS).toISOString();
-  const summaries = await Promise.all(
-    data.map(async (source) => {
-      const [latest, failures] = await Promise.all([
-        supabase
-          .from("ingest_items")
-          .select("received_at")
-          .eq("source_id", source.id)
-          .order("received_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        supabase
-          .from("ingest_items")
-          .select("id", { count: "exact", head: true })
-          .eq("source_id", source.id)
-          .eq("status", "failed")
-          .gte("received_at", since),
-      ]);
-
-      if (latest.error || failures.error || failures.count === null) {
-        return null;
-      }
-
-      return {
-        ...source,
-        lastReceivedAt: latest.data?.received_at ?? null,
-        recentFailures: failures.count,
-      };
-    }),
+  const read = await attempt("[admin] source list", () =>
+    reader((tx) =>
+      tx
+        .selectFrom("sources")
+        .select((eb) => [
+          "id",
+          "name",
+          "slug",
+          "kind",
+          "reliability",
+          "is_active",
+          eb
+            .selectFrom("ingest_items as item")
+            .select((item) => item.fn.max("item.received_at").as("latest"))
+            .whereRef("item.source_id", "=", "sources.id")
+            .as("lastReceivedAt"),
+          eb
+            .selectFrom("ingest_items as item")
+            .select((item) => item.fn.countAll<number>().as("failures"))
+            .whereRef("item.source_id", "=", "sources.id")
+            .where("item.status", "=", "failed")
+            .where("item.received_at", ">=", since)
+            .as("recentFailures"),
+        ])
+        .orderBy("name")
+        .execute(),
+    ),
   );
-  const complete = summaries.filter((summary) => summary !== null);
 
-  return complete.length === summaries.length ? complete : null;
+  return read.ok
+    ? read.value.map((row) => ({ ...row, recentFailures: row.recentFailures ?? 0 }))
+    : null;
 }
 
 export type AdminSourceResult =
   { status: "ok"; source: SourceRow } | { status: "not_found" } | { status: "unavailable" };
 
-/** `service_role` : `feed_url` et `gmail_label` ne sont lisibles par aucun client. */
+/** `service_role` : `feed_url` et `gmail_label` ne sont lisibles par aucun compte. */
 export async function getAdminSource(id: string): Promise<AdminSourceResult> {
-  const { data, error } = (await createSupabaseAdminClient()
-    ?.from("sources")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle()) ?? { data: null, error: { code: "not_configured" } };
+  const database = getDatabase();
 
-  if (error) {
-    console.error("[admin] source read failed", { code: error.code });
+  if (!database) {
     return { status: "unavailable" };
   }
 
-  return data ? { status: "ok", source: data } : { status: "not_found" };
+  const read = await attempt("[admin] source read", () =>
+    database.asService((tx) =>
+      tx.selectFrom("sources").selectAll().where("id", "=", id).executeTakeFirst(),
+    ),
+  );
+
+  if (!read.ok) {
+    return { status: "unavailable" };
+  }
+
+  return read.value ? { status: "ok", source: read.value } : { status: "not_found" };
 }

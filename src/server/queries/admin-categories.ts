@@ -1,15 +1,14 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AdminCategoryRecord } from "@/server/admin/categories";
-import type { CategoryRow, CategoryTranslationRow, Database } from "@/types/database";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
+import type { CategoryRow, CategoryTranslationRow } from "@/types/database";
 
 /** Lectures des catégories, inactives comprises (RLS de l'administrateur). */
 
-const COLUMNS = "id, slug, sort_order, is_active, updated_at";
-const TEXT_COLUMNS = "category_id, locale, name, description";
+const COLUMNS = ["id", "slug", "sort_order", "is_active", "updated_at"] as const;
+const TEXT_COLUMNS = ["category_id", "locale", "name", "description"] as const;
 
 function toRecord(
   row: Pick<CategoryRow, "id" | "slug" | "sort_order" | "is_active" | "updated_at">,
@@ -26,47 +25,58 @@ function toRecord(
 }
 
 export async function listAdminCategories(): Promise<AdminCategoryRecord[] | null> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return null;
   }
 
-  const [categories, texts] = await Promise.all([
-    supabase.from("categories").select(COLUMNS).order("sort_order").order("slug"),
-    supabase.from("category_translations").select(TEXT_COLUMNS),
-  ]);
-  const error = categories.error ?? texts.error;
+  const read = await attempt("[admin] category list", () =>
+    reader(async (tx) => {
+      const texts = await tx.selectFrom("category_translations").select(TEXT_COLUMNS).execute();
+      const rows = await tx
+        .selectFrom("categories")
+        .select(COLUMNS)
+        .orderBy("sort_order")
+        .orderBy("slug")
+        .execute();
 
-  if (error) {
-    console.error("[admin] category list failed", { code: error.code });
-    return null;
-  }
+      return rows.map((row) => toRecord(row, texts));
+    }),
+  );
 
-  return (categories.data ?? []).map((row) => toRecord(row, texts.data ?? []));
+  return read.ok ? read.value : null;
 }
 
 export async function getAdminCategory(
   id: string,
 ): Promise<{ status: "ok"; category: AdminCategoryRecord } | { status: "not_found" | "error" }> {
-  const supabase: SupabaseClient<Database> | null = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return { status: "error" };
   }
 
-  const [category, texts] = await Promise.all([
-    supabase.from("categories").select(COLUMNS).eq("id", id).maybeSingle(),
-    supabase.from("category_translations").select(TEXT_COLUMNS).eq("category_id", id),
-  ]);
-  const error = category.error ?? texts.error;
+  const read = await attempt("[admin] category read", () =>
+    reader(async (tx) => {
+      const row = await tx
+        .selectFrom("categories")
+        .select(COLUMNS)
+        .where("id", "=", id)
+        .executeTakeFirst();
+      const texts = await tx
+        .selectFrom("category_translations")
+        .select(TEXT_COLUMNS)
+        .where("category_id", "=", id)
+        .execute();
 
-  if (error) {
-    console.error("[admin] category read failed", { code: error.code });
+      return row && toRecord(row, texts);
+    }),
+  );
+
+  if (!read.ok) {
     return { status: "error" };
   }
 
-  return category.data
-    ? { status: "ok", category: toRecord(category.data, texts.data ?? []) }
-    : { status: "not_found" };
+  return read.value ? { status: "ok", category: read.value } : { status: "not_found" };
 }

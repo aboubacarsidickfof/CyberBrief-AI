@@ -21,7 +21,7 @@ import type { AiAnalysisLevel, AiAnalysisStatus, CriticalityLevel } from "@/type
  *
  * Le cœur (`analyzeSource`) reçoit un client IA et un dépôt par injection :
  * il peut ainsi être vérifié avec des mocks, sans appel réseau ni écriture en
- * base. Le câblage réel (OpenAI + Supabase `service_role`) se trouve dans
+ * base. Le câblage réel (OpenAI + base en `service_role`) se trouve dans
  * `analyze-source.ts`.
  *
  * Garanties :

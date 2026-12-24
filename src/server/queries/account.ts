@@ -1,25 +1,27 @@
 import "server-only";
 
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { attempt } from "@/server/db/attempt";
+import { getReader } from "@/server/db/reader";
 
 /** Catégories actives suivies par le lecteur ; `null` si la lecture échoue. */
 export async function getFollowedCategoryIds(userId: string): Promise<string[] | null> {
-  const supabase = await createSupabaseServerClient();
+  const reader = await getReader();
 
-  if (!supabase) {
+  if (!reader) {
     return null;
   }
 
-  const { data, error } = await supabase
-    .from("user_favorite_categories")
-    .select("category_id, categories!inner ( is_active )")
-    .eq("user_id", userId)
-    .eq("categories.is_active", true);
+  const read = await attempt("[account] followed categories query", () =>
+    reader((tx) =>
+      tx
+        .selectFrom("user_favorite_categories as followed")
+        .innerJoin("categories", "categories.id", "followed.category_id")
+        .select("followed.category_id")
+        .where("followed.user_id", "=", userId)
+        .where("categories.is_active", "=", true)
+        .execute(),
+    ),
+  );
 
-  if (error) {
-    console.error("[account] followed categories query failed", { code: error.code });
-    return null;
-  }
-
-  return (data as unknown as { category_id: string }[]).map((row) => row.category_id);
+  return read.ok ? read.value.map((row) => row.category_id) : null;
 }

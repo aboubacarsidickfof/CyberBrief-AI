@@ -18,14 +18,11 @@ import { formatEnvIssues, optionalString, optionalUrl } from "@/lib/env";
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 
-  // PostgreSQL, accès direct (remplace Supabase)
+  // Base de données PostgreSQL
   DATABASE_URL: optionalString,
 
   // Comptes : signe les sessions et les liens de confirmation
   AUTH_SECRET: optionalString,
-
-  // Phase 3 — Supabase
-  SUPABASE_SECRET_KEY: optionalString,
 
   // Phase 5 — Fournisseur IA (`openai` par défaut, ou `ollama` local gratuit)
   AI_PROVIDER: z.preprocess(
@@ -102,7 +99,6 @@ export function getServerEnv(): ServerEnv {
       NODE_ENV: process.env.NODE_ENV,
       DATABASE_URL: process.env.DATABASE_URL,
       AUTH_SECRET: process.env.AUTH_SECRET,
-      SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
       AI_PROVIDER: process.env.AI_PROVIDER,
       OPENAI_API_KEY: process.env.OPENAI_API_KEY,
       OPENAI_MODEL: process.env.OPENAI_MODEL,

@@ -13,7 +13,7 @@ import type { AnalyzeSourceResult } from "@/server/ai/analyze";
 import type { AiAnalysisLevel, IngestStatus } from "@/types/database";
 
 /**
- * Cœur de l'ingestion automatisée (Phase 6), indépendant de Supabase et du
+ * Cœur de l'ingestion automatisée (Phase 6), indépendant de la base et du
  * réseau : reçoit le dépôt, la vérification d'URL et `analyzeSource` par
  * injection pour être vérifié sans écriture ni appel réel.
  *

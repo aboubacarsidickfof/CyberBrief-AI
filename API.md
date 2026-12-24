@@ -8,17 +8,17 @@ API JSON versionnée sous `/api/v1`, destinée à n8n, aux intégrations et à l
 
 ## 1. Conventions
 
-| Sujet                                 | Convention                                                                                                                                                                                                                                                                     |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Préfixe                               | `/api/v1` (versionnement par URL)                                                                                                                                                                                                                                              |
-| Format                                | JSON UTF-8 (`Content-Type: application/json`)                                                                                                                                                                                                                                  |
-| Dates                                 | ISO 8601 UTC (`2026-12-16T22:46:00.930Z`)                                                                                                                                                                                                                                      |
-| Authentification utilisateur / mobile | Lecture publique sans jeton. Pour les rôles Pro/Business/Admin, la session Supabase (cookies) est lue côté serveur afin de débloquer l'analyse approfondie et la visibilité Premium. Le flux `Authorization: Bearer <access_token>` reste planifié pour le futur client mobile |
-| Authentification machine (n8n)        | En-têtes `X-CyberBrief-Timestamp` (Unix secondes) + `X-CyberBrief-Signature` (HMAC SHA-256 hexadécimal de `${timestamp}.${corps brut}`, préfixe `sha256=` accepté), tolérance anti-rejeu de 5 minutes — **implémenté (Phase 6)**                                               |
-| Enveloppe de succès                   | Liste : `{ "data": [...], "pagination": { "page", "limit", "total", "totalPages" }, "meta"?: { … } }` — Détail / catégories : `{ "data": …, "meta"?: { … } }`                                                                                                                  |
-| Erreurs                               | `{ "error": { "code": "…", "message": "…", "details"?: … } }`                                                                                                                                                                                                                  |
-| Rate limiting                         | Lecture publique : 120 requêtes par minute et par adresse IP, toutes routes confondues ; au-delà, `429 rate_limited` et `Retry-After` en secondes. `health` et les webhooks signés ne sont pas limités.                                                                        |
-| Cache                                 | `Cache-Control: no-store` sur toutes les réponses `/api/v1` (les réponses peuvent dépendre de la session)                                                                                                                                                                      |
+| Sujet                                 | Convention                                                                                                                                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Préfixe                               | `/api/v1` (versionnement par URL)                                                                                                                                                                                                                                    |
+| Format                                | JSON UTF-8 (`Content-Type: application/json`)                                                                                                                                                                                                                        |
+| Dates                                 | ISO 8601 UTC (`2026-12-16T22:46:00.930Z`)                                                                                                                                                                                                                            |
+| Authentification utilisateur / mobile | Lecture publique sans jeton. Pour les rôles Pro/Business/Admin, la session (cookie) est lue côté serveur afin de débloquer l'analyse approfondie et la visibilité Premium. Le flux `Authorization: Bearer <access_token>` reste planifié pour le futur client mobile |
+| Authentification machine (n8n)        | En-têtes `X-CyberBrief-Timestamp` (Unix secondes) + `X-CyberBrief-Signature` (HMAC SHA-256 hexadécimal de `${timestamp}.${corps brut}`, préfixe `sha256=` accepté), tolérance anti-rejeu de 5 minutes — **implémenté (Phase 6)**                                     |
+| Enveloppe de succès                   | Liste : `{ "data": [...], "pagination": { "page", "limit", "total", "totalPages" }, "meta"?: { … } }` — Détail / catégories : `{ "data": …, "meta"?: { … } }`                                                                                                        |
+| Erreurs                               | `{ "error": { "code": "…", "message": "…", "details"?: … } }`                                                                                                                                                                                                        |
+| Rate limiting                         | Lecture publique : 120 requêtes par minute et par adresse IP, toutes routes confondues ; au-delà, `429 rate_limited` et `Retry-After` en secondes. `health` et les webhooks signés ne sont pas limités.                                                              |
+| Cache                                 | `Cache-Control: no-store` sur toutes les réponses `/api/v1` (les réponses peuvent dépendre de la session)                                                                                                                                                            |
 
 Codes d'erreur utilisés : `400 validation_error`, `401 unauthorized`, `404 not_found`, `413 payload_too_large`, `429 rate_limited`, `503 service_unavailable`. Codes prévus pour les phases suivantes : `403 forbidden`, `409 duplicate`, `500 internal_error`.
 
@@ -118,7 +118,7 @@ La signature porte sur le corps brut **exactement** envoyé (sans re-sérialisat
 - `400 validation_error` : schéma invalide (`details: [{ path, message }]`), source inconnue/inactive (`path: "sourceSlug"`) ou URL refusée par l'anti-SSRF (`path: "url"`).
 - `401 unauthorized` : signature absente, invalide ou horodatage hors tolérance.
 - `413 payload_too_large` : corps supérieur à 128 Ko.
-- `503 service_unavailable` : `AUTOMATION_WEBHOOK_SECRET`, dépôt Supabase ou fournisseur IA indisponible (rejouable par n8n).
+- `503 service_unavailable` : `AUTOMATION_WEBHOOK_SECRET`, base ou fournisseur IA indisponible (rejouable par n8n).
 
 ### `POST /api/v1/automation/alert-emails`
 
@@ -220,7 +220,7 @@ Liste paginée des **articles publiés** (`status = 'published'`), localisés da
 
 Fiche complète d'un article publié dans la langue demandée (`?locale=fr|en`, défaut `fr`). Si la traduction publiée n'existe pas, le texte français de l'article est renvoyé avec `isFallback: true` et `contentLocale: "fr"` (`originalLocale` est la langue de la source). `availableLocales` liste les langues disponibles (langue originale + traductions publiées). `contentLocale` vaut toujours `fr` ou `en` et le contenu localisé est prioritaire pour l'affichage.
 
-L'analyse approfondie (`deepAnalysis`) n'est renvoyée que pour les rôles **Pro, Business et Admin** (session Supabase lue côté serveur) ; pour les autres, `deepAnalysis` vaut `null` et `deepAnalysisLocked` vaut `true` lorsqu'une analyse existe. Les champs internes (`validated_by`, `search_vector`, etc.) ne sont jamais exposés.
+L'analyse approfondie (`deepAnalysis`) n'est renvoyée que pour les rôles **Pro, Business et Admin** (session lue côté serveur) ; pour les autres, `deepAnalysis` vaut `null` et `deepAnalysisLocked` vaut `true` lorsqu'une analyse existe. Les champs internes (`validated_by`, `search_vector`, etc.) ne sont jamais exposés.
 
 **Réponse `200 OK`** : `{ "data": { …mêmes champs que la liste…, "technicalAnalysis", "deepAnalysis", "deepAnalysisLocked", "confirmedFacts", "hypotheses", "potentialImpacts", "affectedAudiences", "defensiveRecommendations", "glossary", "references", "readingMinutes", "publishedAt", "updatedAt", "imageCredit", "availableLocales" }, "meta": { "locale": "fr" } }`.
 
@@ -279,7 +279,7 @@ Toutes les réponses d'erreur suivent `{ "error": { "code", "message", "details"
 - `401 unauthorized` : webhook d'automatisation sans signature valide ou horodatage hors tolérance ;
 - `404 not_found` : slug invalide, article inexistant, non publié ou masqué par la RLS (pour les vulnérabilités : CVE invalide ou absente).
 - `413 payload_too_large` : corps de webhook au-delà de la limite autorisée ;
-- `503 service_unavailable` : configuration Supabase/secret absente ou base momentanément indisponible (détail interne non divulgué).
+- `503 service_unavailable` : configuration absente ou base momentanément indisponible (détail interne non divulgué).
 
 ## 3. Endpoints planifiés (contrat cible)
 
