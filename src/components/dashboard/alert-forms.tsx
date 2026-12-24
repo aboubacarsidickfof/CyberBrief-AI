@@ -11,10 +11,12 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import type { Dictionary } from "@/lib/i18n/types";
 import { ALERT_NAME_MAX_LENGTH } from "@/lib/validation/alerts";
 import { criticalityLevels } from "@/lib/validation/content";
+import { emailFrequencies, type EmailFrequency } from "@/lib/validation/emails";
 import {
   changeAlertAction,
   changeNotificationsAction,
   saveAlertAction,
+  saveEmailFrequencyAction,
   type AlertActionState,
 } from "@/server/actions/alerts";
 import type { CriticalityLevel } from "@/types/database";
@@ -234,5 +236,51 @@ export function NotificationLink({
     >
       {children}
     </Link>
+  );
+}
+
+type EmailFrequencyFormProps = { frequency: EmailFrequency; copy: Copy };
+
+export function EmailFrequencyForm({ frequency, copy }: EmailFrequencyFormProps) {
+  const id = useId();
+  const [state, dispatch, pending] = useActionState(saveEmailFrequencyAction, "idle");
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!pending) {
+      const formData = new FormData(event.currentTarget);
+      startTransition(() => dispatch(formData));
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5">
+      <Field id={id} label={copy.emailFrequency} hint={copy.emailHint}>
+        <select
+          key={frequency}
+          id={id}
+          name="frequency"
+          defaultValue={frequency}
+          aria-describedby={`${id}-hint`}
+          className={inputClassName}
+        >
+          {emailFrequencies.map((value) => (
+            <option key={value} value={value}>
+              {copy.emailFrequencies[value]}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {state === "ok" ? <FormAlert tone="success">{copy.emailSaved}</FormAlert> : null}
+      <ActionError state={state} errors={copy.errors} />
+      <button
+        type="submit"
+        disabled={pending}
+        className={buttonVariants({ className: "disabled:opacity-60" })}
+      >
+        {pending ? copy.saving : copy.save}
+      </button>
+    </form>
   );
 }

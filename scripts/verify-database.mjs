@@ -602,7 +602,7 @@ async function runTests() {
       profile.rows[0]?.display_name === users[key].displayName &&
         profile.rows[0]?.locale === "fr" &&
         prefs.rows[0]?.locale === "fr" &&
-        prefs.rows[0]?.email_notifications === true &&
+        prefs.rows[0]?.email_notifications === false &&
         prefs.rows[0]?.alert_frequency === "weekly" &&
         sub.rows[0]?.plan === "free" &&
         sub.rows[0]?.status === "active",

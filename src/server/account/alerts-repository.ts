@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { EmailFrequency } from "@/lib/validation/emails";
 import type { AlertChange, AlertRequest, NotificationChange } from "@/lib/validation/alerts";
 
 /**
@@ -79,6 +80,28 @@ export async function changeAlert(
 
   // Une alerte déjà supprimée ailleurs donne le résultat voulu.
   return data || intent === "delete" ? "ok" : "not_found";
+}
+
+export async function saveEmailFrequency(
+  frequency: EmailFrequency,
+  userId: string,
+): Promise<AlertResult> {
+  const session = await createSupabaseServerClient();
+
+  if (!session) {
+    return "unavailable";
+  }
+
+  const { error } = await session.from("user_preferences").upsert(
+    {
+      user_id: userId,
+      email_notifications: frequency !== "none",
+      ...(frequency === "none" ? {} : { alert_frequency: frequency }),
+    },
+    { onConflict: "user_id" },
+  );
+
+  return error ? failure("email preference change", error) : "ok";
 }
 
 export async function changeNotifications(

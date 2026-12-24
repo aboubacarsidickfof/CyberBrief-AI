@@ -4,6 +4,7 @@ import { cache } from "react";
 
 import type { Locale } from "@/lib/i18n/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { EmailFrequency } from "@/lib/validation/emails";
 import type { AlertRow } from "@/types/database";
 
 import { cardSelect, toArticleCard, type ArticleCard } from "./news";
@@ -35,6 +36,28 @@ export async function getAlerts(userId: string): Promise<AlertSummary[] | null> 
   }
 
   return data;
+}
+
+/** `null` si la lecture échoue. */
+export async function getEmailFrequency(userId: string): Promise<EmailFrequency | null> {
+  const supabase = await createSupabaseServerClient();
+
+  if (!supabase) {
+    return null;
+  }
+
+  const { data, error } = await supabase
+    .from("user_preferences")
+    .select("email_notifications, alert_frequency")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[account] email preference query failed", { code: error.code });
+    return null;
+  }
+
+  return data?.email_notifications ? data.alert_frequency : "none";
 }
 
 export type NotificationEntry = {

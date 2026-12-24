@@ -326,8 +326,6 @@
     "sessionTitle": "Session",
     "sessionText": "You are signed in with a secure Supabase session. Signing out revokes this session.",
     "logout": "Sign out",
-    "comingTitle": "Coming soon",
-    "comingItems": ["Email alerts and digests"],
     "homeLink": "Back to home",
     "navLabel": "Personal area",
     "browseNews": "Browse the news",
@@ -457,7 +455,19 @@
         "not_found": "This alert no longer exists. Reload the page.",
         "invalid": "The request is invalid. Reload the page, then try again.",
         "unavailable": "The operation did not complete. Please try again in a moment."
-      }
+      },
+      "emailTitle": "Alert emails",
+      "emailText": "Receive the articles found by your alerts, grouped in a single email sent to {email}. Notifications on the site stay the same.",
+      "emailFrequency": "When to receive them",
+      "emailFrequencies": {
+        "none": "No emails",
+        "instant": "On publication (within about 15 minutes)",
+        "daily": "Every day at 8 am",
+        "weekly": "Every Monday at 8 am"
+      },
+      "emailHint": "Paris time. Anything you have already read on the site is not sent.",
+      "emailSaved": "Setting saved.",
+      "emailUnavailable": "Emails are not available on this site yet."
     },
     "notifications": {
       "title": "Notifications",
@@ -481,6 +491,31 @@
     "languageTitle": "Language",
     "languageNote": "Interface available in French and English.",
     "baseline": "Cyber Intelligence. Simplified."
+  },
+  "emails": {
+    "subjectMany": "{count} articles found by your alerts",
+    "introOne": "An article matches your alerts:",
+    "introMany": "These articles match your alerts:",
+    "criticality": "Criticality: {level}",
+    "fromAlert": "Alert: {name}",
+    "more": "See the other articles ({count})",
+    "reason": "You are receiving this email because you asked for it in your CyberBrief AI alerts.",
+    "settings": "Change the frequency",
+    "unsubscribe": "Stop receiving these emails"
+  },
+  "unsubscribe": {
+    "eyebrow": "Emails",
+    "title": "Stop receiving emails",
+    "subtitle": "Your alerts and the notifications on the site will stay active.",
+    "loading": "Loading…",
+    "confirm": "Unsubscribe",
+    "pending": "Unsubscribing…",
+    "done": "Done: you will no longer receive alert emails.",
+    "settings": "Manage my alerts",
+    "errors": {
+      "unknown_token": "This link is not valid. Use the one in the latest email you received, or change the setting in your alerts.",
+      "unavailable": "The operation did not complete. Please try again in a moment."
+    }
   },
   "pricing": {
     "metadataTitle": "Pricing",

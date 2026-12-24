@@ -59,6 +59,8 @@ Voir [`.env.example`](.env.example). Récapitulatif :
 | `AUTOMATION_WEBHOOK_SECRET`            | **Serveur** | 6 (**active** pour les webhooks)                           | Secret HMAC partagé avec n8n (`openssl rand -hex 32`) ; sans lui les webhooks `/api/v1/automation/*` répondent `503`                                 |
 | `STRIPE_SECRET_KEY`                    | **Serveur** | 9                                                          | Clé secrète Stripe                                                                                                                                   |
 | `STRIPE_WEBHOOK_SECRET`                | **Serveur** | 9                                                          | Secret de signature du webhook Stripe                                                                                                                |
+| `RESEND_API_KEY`                       | **Serveur** | 9                                                          | Clé d'envoi Resend                                                                                                                                   |
+| `EMAIL_FROM`                           | **Serveur** | 9                                                          | Expéditeur des e-mails                                                                                                                               |
 | `STRIPE_PRO_PRODUCT_ID`                | Serveur     | 9                                                          | Produit « Pro » (`prod_…`) dont les prix actifs sont affichés                                                                                        |
 
 Règles : ne jamais committer `.env.local` ; ne jamais préfixer un secret par `NEXT_PUBLIC_` ; saisir les valeurs de production directement dans Vercel / Supabase.
@@ -194,6 +196,23 @@ Essai : s'abonner avec la carte de test `4242 4242 4242 4242`, vérifier l'accè
 - **Passage au réel** : refaire les quatre étapes hors du mode test. Les clients de test sont recréés au premier paiement ; un accès Pro obtenu en test est à retirer dans l'administration.
 - **Avant d'encaisser** : conditions de vente, mentions légales, politique de confidentialité et TVA doivent être prêtes.
 
+### 4.11 E-mails d'alerte (Phase 9)
+
+Appliquer `20261224200000_phase9_alert_emails.sql` dans le **SQL Editor**, **avant** de déployer le code. Puis :
+
+1. **Nom de domaine** : il en faut un à soi. Sans domaine vérifié, Resend n'écrit qu'à l'adresse de son propre compte.
+2. **Resend > Domains** : ajouter le domaine et copier les enregistrements DNS demandés chez son hébergeur. Laisser le suivi des ouvertures et des clics désactivé.
+3. **Resend > API Keys** : créer une clé limitée à l'envoi, dans `RESEND_API_KEY`.
+4. `EMAIL_FROM` : l'expéditeur, par exemple `CyberBrief AI <alertes@votre-domaine.fr>`.
+5. **n8n** : importer `automation/n8n/cyberbrief-alert-emails.json`, l'exécuter une fois, puis l'activer.
+
+Essai : choisir « Dès la publication » dans **Alertes**, publier un article qui correspond, puis exécuter le workflow. Tester aussi le lien de désinscription.
+
+- `NEXT_PUBLIC_APP_URL` doit être l'adresse publique du site : les liens des e-mails en dépendent.
+- Si n8n est arrêté, les e-mails attendent son retour, 14 jours au plus.
+- Offre gratuite de Resend : 100 e-mails par jour et 3 000 par mois. Au-delà, le reste part aux passages suivants ; **Administration > Suivi > Journaux n8n** l'indique.
+- Une adresse refusée n'est pas réessayée pour les mêmes articles ; ils restent visibles sur le site.
+
 ---
 
 ## 5. Développement local
@@ -308,6 +327,7 @@ npm run verify:automation           # automatisation n8n avec mocks (103 contrô
 npm run verify:admin                # administration avec mocks (75 contrôles)
 npm run verify:account              # espace personnel avec mocks (42 contrôles)
 npm run verify:billing              # abonnements avec mocks (42 contrôles)
+npm run verify:emails               # e-mails d'alerte avec mocks (27 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

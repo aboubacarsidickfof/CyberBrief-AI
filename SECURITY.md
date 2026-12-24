@@ -157,6 +157,12 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 - Exploitation des politiques RLS déjà en place (`auth.uid() = user_id`) sur favoris, historique, préférences, alertes, notifications.
 - Validation Zod de toutes les entrées ; limitation de débit sur inscription, connexion, réinitialisation, newsletter.
 
+### Phase 9 — E-mails d'alerte
+
+- **Consentement (livré)** : aucun e-mail sans choix du lecteur ; seules les notifications reçues ensuite partent. Accès Premium, publication et adresse confirmée sont revérifiés à chaque envoi.
+- **Désinscription (livrée)** : jeton aléatoire par compte, illisible par les clients, qui ne permet que cela. Ouvrir le lien ne désinscrit pas : les antivirus ouvrent les liens. Un jeton inconnu reçoit la même réponse qu'un jeton valide sur l'adresse des messageries.
+- **Données** : Resend reçoit l'adresse, les titres et le nom des alertes ; à mentionner dans la politique de confidentialité. Laisser le suivi des ouvertures et des clics désactivé dans Resend. Les adresses n'apparaissent ni dans les journaux du serveur ni dans le suivi.
+
 ### Phase 9 — Paiements
 
 - **Paiement (livré)** : pages hébergées par Stripe, aucune donnée de carte ne transite par nos serveurs. Le navigateur ne choisit que la périodicité ; le prix vient de Stripe.

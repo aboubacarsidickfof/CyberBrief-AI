@@ -108,6 +108,7 @@ export type UserPreferencesRow = Timestamps & {
   email_notifications: boolean;
   push_notifications: boolean;
   alert_frequency: AlertFrequency;
+  email_since: string | null;
 };
 
 export type UserFavoriteCategoryRow = {
@@ -393,6 +394,27 @@ export type Database = {
         };
         Returns: boolean;
       };
+      claim_alert_emails: {
+        Args: { p_limit?: number; p_now?: string };
+        Returns: {
+          email_id: string;
+          email: string;
+          locale: string;
+          unsubscribe_token: string;
+          total: number;
+          articles: {
+            slug: string;
+            title: string;
+            criticality: CriticalityLevel | null;
+            alert: string | null;
+          }[];
+        }[];
+      };
+      finish_alert_email: {
+        Args: { p_email_id: string; p_outcome: "sent" | "rejected" | "released" };
+        Returns: undefined;
+      };
+      unsubscribe_alert_emails: { Args: { p_token: string }; Returns: boolean };
       notify_article_alerts: { Args: { p_article_id: string }; Returns: number };
       admin_list_users: {
         Args: {

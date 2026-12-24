@@ -73,6 +73,10 @@ const serverEnvSchema = z.object({
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
   STRIPE_PRO_PRODUCT_ID: optionalString,
+
+  // Phase 9 — Resend
+  RESEND_API_KEY: optionalString,
+  EMAIL_FROM: optionalString,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -101,6 +105,8 @@ export function getServerEnv(): ServerEnv {
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
       STRIPE_PRO_PRODUCT_ID: process.env.STRIPE_PRO_PRODUCT_ID,
+      RESEND_API_KEY: process.env.RESEND_API_KEY,
+      EMAIL_FROM: process.env.EMAIL_FROM,
     });
 
     if (!parsed.success) {

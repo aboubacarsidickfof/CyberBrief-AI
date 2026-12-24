@@ -1,6 +1,6 @@
 import "server-only";
 
-import { CalendarDays, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { CalendarDays, Mail, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { SignOutForm } from "@/components/auth/sign-out-form";
@@ -115,29 +115,6 @@ export async function DashboardContent({ locale, dict }: DashboardContentProps) 
           </div>
         </section>
       </div>
-
-      <section
-        aria-labelledby="dashboard-coming-title"
-        className="border-line/80 bg-surface/70 rounded-3xl border p-6 backdrop-blur sm:p-7"
-      >
-        <h3
-          id="dashboard-coming-title"
-          className="text-foreground flex items-center gap-2 text-base font-semibold"
-        >
-          <Sparkles className="text-accent-strong size-4" aria-hidden="true" />
-          {copy.comingTitle}
-        </h3>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {copy.comingItems.map((item) => (
-            <li
-              key={item}
-              className="border-line/70 bg-background/40 text-foreground/90 rounded-xl border px-4 py-3 text-sm"
-            >
-              {item}
-            </li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

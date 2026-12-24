@@ -326,8 +326,6 @@
     "sessionTitle": "Session",
     "sessionText": "Vous êtes connecté avec une session sécurisée Supabase. La déconnexion invalide cette session.",
     "logout": "Se déconnecter",
-    "comingTitle": "Prochainement",
-    "comingItems": ["Alertes et résumés par e-mail"],
     "homeLink": "Retour à l'accueil",
     "navLabel": "Espace personnel",
     "browseNews": "Parcourir les actualités",
@@ -457,7 +455,19 @@
         "not_found": "Cette alerte n'existe plus. Rechargez la page.",
         "invalid": "La demande est invalide. Rechargez la page, puis réessayez.",
         "unavailable": "L'opération n'a pas abouti. Réessayez dans quelques instants."
-      }
+      },
+      "emailTitle": "E-mails d'alerte",
+      "emailText": "Recevez les articles repérés par vos alertes, regroupés dans un seul e-mail envoyé à {email}. Les notifications sur le site ne changent pas.",
+      "emailFrequency": "Quand les recevoir",
+      "emailFrequencies": {
+        "none": "Aucun e-mail",
+        "instant": "Dès la publication (sous 15 minutes environ)",
+        "daily": "Chaque jour à 8 h",
+        "weekly": "Chaque lundi à 8 h"
+      },
+      "emailHint": "Heure de Paris. Ce que vous avez déjà lu sur le site n'est pas envoyé.",
+      "emailSaved": "Réglage enregistré.",
+      "emailUnavailable": "Les e-mails ne sont pas encore disponibles sur ce site."
     },
     "notifications": {
       "title": "Notifications",
@@ -481,6 +491,31 @@
     "languageTitle": "Langue",
     "languageNote": "Interface disponible en français et en anglais.",
     "baseline": "Cyber Intelligence. Simplified."
+  },
+  "emails": {
+    "subjectMany": "{count} articles repérés par vos alertes",
+    "introOne": "Un article correspond à vos alertes :",
+    "introMany": "Ces articles correspondent à vos alertes :",
+    "criticality": "Criticité : {level}",
+    "fromAlert": "Alerte : {name}",
+    "more": "Voir les autres articles ({count})",
+    "reason": "Vous recevez cet e-mail car vous l'avez demandé dans vos alertes CyberBrief AI.",
+    "settings": "Modifier la fréquence",
+    "unsubscribe": "Ne plus recevoir ces e-mails"
+  },
+  "unsubscribe": {
+    "eyebrow": "E-mails",
+    "title": "Ne plus recevoir d'e-mails",
+    "subtitle": "Vos alertes et les notifications sur le site resteront actives.",
+    "loading": "Chargement…",
+    "confirm": "Me désinscrire",
+    "pending": "Désinscription…",
+    "done": "C'est fait : vous ne recevrez plus d'e-mails d'alerte.",
+    "settings": "Régler mes alertes",
+    "errors": {
+      "unknown_token": "Ce lien n'est pas valide. Utilisez celui du dernier e-mail reçu, ou changez le réglage dans vos alertes.",
+      "unavailable": "L'opération n'a pas abouti. Réessayez dans quelques instants."
+    }
   },
   "pricing": {
     "metadataTitle": "Tarifs",

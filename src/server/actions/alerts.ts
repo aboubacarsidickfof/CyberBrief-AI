@@ -9,10 +9,12 @@ import {
   parseNotificationChange,
   type AlertInputError,
 } from "@/lib/validation/alerts";
+import { parseEmailFrequency } from "@/lib/validation/emails";
 import {
   changeAlert,
   changeNotifications,
   saveAlert,
+  saveEmailFrequency,
   type AlertResult,
 } from "@/server/account/alerts-repository";
 
@@ -57,6 +59,15 @@ export async function changeAlertAction(
   const change = parseAlertChange(formData);
 
   return change ? asReader((userId) => changeAlert(change, userId)) : "invalid";
+}
+
+export async function saveEmailFrequencyAction(
+  _previousState: AlertActionState,
+  formData: FormData,
+): Promise<AlertActionState> {
+  const frequency = parseEmailFrequency(formData);
+
+  return frequency ? asReader((userId) => saveEmailFrequency(frequency, userId)) : "invalid";
 }
 
 export async function changeNotificationsAction(

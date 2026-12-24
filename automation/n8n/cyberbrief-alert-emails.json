@@ -1,0 +1,101 @@
+{
+  "name": "CyberBrief — E-mails d'alerte",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "b1000000-0000-4000-8000-000000000001",
+      "name": "Toutes les 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-280, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst secret = $env.AUTOMATION_WEBHOOK_SECRET;\nconst appUrl = String($env.CYBERBRIEF_APP_URL || 'http://localhost:3000').replace(/\\/+$/, '');\n\nif (!secret) {\n  throw new Error('AUTOMATION_WEBHOOK_SECRET manquant dans l’environnement n8n');\n}\n\nconst rawBody = '{}';\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst signature = crypto.createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');\n\nreturn [\n  {\n    json: {\n      rawBody,\n      headers: { 'X-CyberBrief-Timestamp': timestamp, 'X-CyberBrief-Signature': signature },\n      targetUrl: `${appUrl}/api/v1/automation/alert-emails`,\n    },\n  },\n];"
+      },
+      "id": "b1000000-0000-4000-8000-000000000002",
+      "name": "Signer la demande (HMAC)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.targetUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-CyberBrief-Timestamp",
+              "value": "={{ $json.headers['X-CyberBrief-Timestamp'] }}"
+            },
+            {
+              "name": "X-CyberBrief-Signature",
+              "value": "={{ $json.headers['X-CyberBrief-Signature'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.rawBody }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "b1000000-0000-4000-8000-000000000003",
+      "name": "POST /api/v1/automation/alert-emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 0]
+    }
+  ],
+  "connections": {
+    "Toutes les 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Signer la demande (HMAC)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signer la demande (HMAC)": {
+      "main": [
+        [
+          {
+            "node": "POST /api/v1/automation/alert-emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b1000000-0000-4000-8000-000000000010",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "tags": []
+}

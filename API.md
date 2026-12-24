@@ -120,6 +120,18 @@ La signature porte sur le corps brut **exactement** envoyé (sans re-sérialisat
 - `413 payload_too_large` : corps supérieur à 128 Ko.
 - `503 service_unavailable` : `AUTOMATION_WEBHOOK_SECRET`, dépôt Supabase ou fournisseur IA indisponible (rejouable par n8n).
 
+### `POST /api/v1/automation/alert-emails`
+
+Envoie les e-mails d'alerte dus. Appelé par n8n toutes les 15 minutes, avec les mêmes en-têtes HMAC ; corps `{}`, ignoré, 1 Ko au plus.
+
+- `200` : `{ "data": { "sent": 3, "rejected": 0, "postponed": 0 } }`, avec `reason` si un envoi a échoué. Les e-mails reportés repartent à un prochain appel.
+- `401 unauthorized` : signature ou horodatage invalide.
+- `503 service_unavailable` : secret, base ou Resend non configuré ou indisponible.
+
+### `/api/v1/email/unsubscribe?token=…&lang=fr|en`
+
+Adresse de l'en-tête `List-Unsubscribe` (RFC 8058). `POST` désinscrit et répond `200` sans contenu (`503` si la base est indisponible) ; `GET` redirige vers la page de confirmation.
+
 ### `POST /api/v1/automation/logs`
 
 Enregistre une étape ou une erreur d'exécution n8n dans `automation_logs` (écriture `service_role` uniquement). Mêmes en-têtes HMAC que l'ingestion ; corps maximal 32 Ko ; `Cache-Control: no-store`.

@@ -22,6 +22,7 @@ export const contentRoutes = {
   search: { fr: "/recherche", en: "/search" },
   vulnerabilities: { fr: "/vulnerabilites", en: "/vulnerabilities" },
   pricing: { fr: "/tarifs", en: "/pricing" },
+  unsubscribe: { fr: "/desinscription", en: "/unsubscribe" },
 } as const;
 
 export type ContentRouteKey = keyof typeof contentRoutes;
@@ -49,6 +50,11 @@ export function vulnerabilitiesPath(locale: Locale): string {
 
 export function pricingPath(locale: Locale): string {
   return contentPath(locale, "pricing");
+}
+
+/** Désinscription des e-mails, sans connexion (`?token=…`). */
+export function unsubscribePath(locale: Locale): string {
+  return contentPath(locale, "unsubscribe");
 }
 
 /** Fiche article : `/fr/actualites/<slug>` ou `/en/news/<slug>`. */
@@ -279,6 +285,10 @@ export function switchLocalePath(pathname: string, target: Locale): string {
 
   if (section === "tarifs" || section === "pricing") {
     return pricingPath(target);
+  }
+
+  if (section === "desinscription" || section === "unsubscribe") {
+    return unsubscribePath(target);
   }
 
   if (section === "admin") {

@@ -114,6 +114,7 @@ npm run verify:db
 | `npm run verify:admin`      | `tsx scripts/verify-admin.mts`      | Administration : relecture, traductions, utilisateurs, catégories, sources et suivi (75 contrôles) : aucun réseau ni écriture          |
 | `npm run verify:account`    | `tsx scripts/verify-account.mts`    | Espace personnel : favoris, historique, catégories suivies, alertes et suppression du compte (42 contrôles) : aucun réseau ni écriture |
 | `npm run verify:billing`    | `tsx scripts/verify-billing.mts`    | Abonnements : accès, paiement, messages signés et suppression du compte (42 contrôles) : aucun réseau ni écriture                      |
+| `npm run verify:emails`     | `tsx scripts/verify-emails.mts`     | E-mails d'alerte : contenu, reprises, désinscription et workflow n8n (27 contrôles) : aucun réseau ni écriture                         |
 
 > `npm run verify:db` écrit dans la base cible (comptes de test, lignes temporaires) puis nettoie ce qu'il a créé. À réserver à un projet de **développement / staging**, jamais à une base de production contenant des données réelles. Il nécessite `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY`.
 
@@ -132,6 +133,7 @@ Toutes les variables sont documentées dans [`.env.example`](.env.example).
 - **Phase 5** : `AI_PROVIDER` (`openai` par défaut ou `ollama` local/gratuit), `OPENAI_API_KEY`, `OPENAI_MODEL` (défaut `gpt-5-mini`), `OPENAI_MONTHLY_BUDGET_USD`, `OPENAI_TIMEOUT_MS`, `OPENAI_MAX_OUTPUT_TOKENS`, `OPENAI_MAX_ATTEMPTS`, `OPENAI_INPUT_PRICE_PER_MTOK`, `OPENAI_OUTPUT_PRICE_PER_MTOK`, `OPENAI_BASE_URL` (optionnel) ; en mode Ollama : `OLLAMA_BASE_URL` (défaut `http://127.0.0.1:11434`) et `OLLAMA_MODEL` (défaut `qwen3:8b`). En mode `openai`, sans clé la couche IA renvoie `unavailable` et aucun appel n'est effectué. En mode `ollama`, aucun coût n'est enregistré (tarifs forcés à 0) et aucune clé n'est requise. Les tarifs OpenAI sont indicatifs et servent à l'estimation dans `ai_analyses`.
 - **Phase 6** : `AUTOMATION_WEBHOOK_SECRET` (serveur uniquement, secret HMAC partagé avec n8n, généré avec `openssl rand -hex 32`). Sans lui, les webhooks `/api/v1/automation/*` répondent `503 service_unavailable`. Il n'est jamais préfixé `NEXT_PUBLIC_` ni versionné.
 - **Phase 9** : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` et `STRIPE_PRO_PRODUCT_ID` (serveur uniquement). Sans elles, le site annonce que l'abonnement n'est pas ouvert ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.10). Toutes les variables serveur sont validées par [Zod](src/lib/env.ts) et [src/lib/env.server.ts](src/lib/env.server.ts) (protégé par `server-only`).
+- **Phase 9 (e-mails)** : `RESEND_API_KEY` et `EMAIL_FROM` (serveur uniquement). Sans elles, le site annonce que les e-mails ne sont pas disponibles ([DEPLOYMENT.md](DEPLOYMENT.md) § 4.11).
 - Ne jamais préfixer une clé secrète par `NEXT_PUBLIC_` et ne jamais committer `.env.local`.
 
 ---
@@ -217,47 +219,50 @@ cyberbrief-ai/
 
 ## Routes disponibles (Phases 1–6)
 
-| Route                                                              | Méthode | Comportement                                                                                                                                                           |
-| ------------------------------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                                                | GET     | Redirection 307 vers `/{locale}` : cookie `NEXT_LOCALE` > `Accept-Language` > `fr`                                                                                     |
-| `/fr`, `/en`                                                       | GET     | Page d'accueil localisée (design system, sections réelles), pré-rendue statiquement                                                                                    |
-| `/fr/...`, `/en/...` (inconnu)                                     | GET     | 404 localisée rendue côté serveur                                                                                                                                      |
-| `/fr/actualites`, `/en/news`                                       | GET     | Liste paginée et filtrable des articles publiés (`?category=`, `?criticality=`, `?from=`, `?to=`, `?sort=`, `?page=`), états vides honnêtes                            |
-| `/fr/actualites/:slug`, `/en/news/:slug`                           | GET     | Fiche article localisée (traduction publiée ou repli sur l'original), analyse approfondie verrouillée pour les non-abonnés, `noindex` si absente                       |
-| `/fr/recherche`, `/en/search`                                      | GET     | Recherche (`?q=`) dans les articles publiés et leurs traductions publiées, `noindex`                                                                                   |
-| `/fr/categories`, `/en/categories`                                 | GET     | Catégories actives localisées ; `/fr/categories/:slug` liste les articles publiés de la catégorie                                                                      |
-| `/fr/vulnerabilites`, `/en/vulnerabilities`                        | GET     | Liste paginée et filtrable des vulnérabilités enregistrées (`?severity=`, `?exploited=`, `?product=`, `?from=`, `?to=`, `?sort=`, `?page=`)                            |
-| `/fr/vulnerabilites/:cveId`, `/en/vulnerabilities/:cveId`          | GET     | Fiche CVE (CVSS, produits, remédiation, correctifs, sources) ; format invalide ou CVE absente → 404 localisée                                                          |
-| `/api/v1/health`                                                   | GET     | `{"status":"ok","service":"CyberBrief AI","version":"0.6.0","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
-| `/api/v1/articles`                                                 | GET     | Liste paginée d'articles publiés localisés (`locale`, `category`, `criticality`, `q`, `from`, `to`, `sort`, `page`, `limit`)                                           |
-| `/api/v1/articles/:slug`                                           | GET     | Fiche article localisée (`?locale=`), analyse approfondie selon le rôle, `availableLocales`                                                                            |
-| `/api/v1/categories`                                               | GET     | Catégories actives localisées (`?locale=`)                                                                                                                             |
-| `/api/v1/vulnerabilities`                                          | GET     | Liste paginée de vulnérabilités enregistrées (`severity`, `exploited_in_wild`, `product`, `from`, `to`, `sort`, `page`, `limit`)                                       |
-| `/api/v1/vulnerabilities/:cveId`                                   | GET     | Fiche CVE (identifiant insensible à la casse), `404 not_found` sinon                                                                                                   |
-| `/api/v1/automation/ingest`                                        | POST    | Webhook n8n signé HMAC : validation Zod, anti-SSRF, déduplication `url_hash`, `ingest_items` + `analyzeSource()` (article en `pending_review`). `maxDuration = 60`     |
-| `/api/v1/automation/logs`                                          | POST    | Webhook n8n signé HMAC : enregistre une étape/erreur dans `automation_logs` (`201`)                                                                                    |
-| `/fr/connexion`, `/en/login`                                       | GET     | Connexion (noindex). Un utilisateur connecté est redirigé vers son tableau de bord ou le `suivant` validé. Notices `?etat=`                                            |
-| `/fr/inscription`, `/en/signup`                                    | GET     | Inscription (noindex) : nom affiché facultatif, e-mail, mot de passe et confirmation                                                                                   |
-| `/fr/mot-de-passe-oublie`, `/en/forgot-password`                   | GET     | Demande de réinitialisation (noindex), réponse générique anti-énumération                                                                                              |
-| `/fr/reinitialiser-mot-de-passe`, `/en/reset-password`             | GET     | Formulaire de nouveau mot de passe (noindex) si session de récupération valide, sinon panneau « Lien invalide »                                                        |
-| `/fr/tableau-de-bord`, `/en/dashboard`                             | GET     | Espace personnel protégé (noindex) : salutation, e-mail, rôle, ancienneté, déconnexion. Sans session → 307 vers la connexion                                           |
-| `/fr/tableau-de-bord/favoris`, `/en/dashboard/bookmarks`           | GET     | Favoris du lecteur : `?page=` (session requise, noindex)                                                                                                               |
-| `/fr/tableau-de-bord/historique`, `/en/dashboard/history`          | GET     | Historique de lecture : `?page=` (session requise, noindex)                                                                                                            |
-| `/fr/tableau-de-bord/ma-veille`, `/en/dashboard/my-feed`           | GET     | Articles des catégories suivies : `?page=` (session requise, noindex)                                                                                                  |
-| `/fr/tableau-de-bord/reglages`, `/en/dashboard/settings`           | GET     | Profil, langue, catégories suivies, suppression du compte (session requise, noindex)                                                                                   |
-| `/fr/tarifs`, `/en/pricing`                                        | GET     | Offres Gratuit et Pro ; prix lus dans Stripe                                                                                                                           |
-| `/api/v1/stripe/webhook`                                           | POST    | Messages signés de Stripe                                                                                                                                              |
-| `/fr/tableau-de-bord/alertes`, `/en/dashboard/alerts`              | GET     | Alertes du lecteur (session requise, noindex)                                                                                                                          |
-| `/fr/tableau-de-bord/notifications`, `/en/dashboard/notifications` | GET     | Articles repérés par les alertes : `?page=` (session requise, noindex)                                                                                                 |
-| `/fr/auth/callback`, `/en/auth/callback`                           | GET     | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
-| `/fr/admin`, `/en/admin`                                           | GET     | Relecture des articles (admin, noindex) : `?status=`, `?criticality=`, `?q=`, `?page=` ; articles à relire par défaut                                                  |
-| `/{locale}/admin/articles/:id`                                     | GET     | Fiche de relecture : corriger, publier, rejeter, dépublier (admin, noindex)                                                                                            |
-| `/{locale}/admin/articles/:id/translation`                         | GET     | Traduction anglaise : préparer par l'IA, corriger, publier, dépublier (admin, noindex)                                                                                 |
-| `/{locale}/admin/categories`, `/new`, `/:id`                       | GET     | Catégories : textes FR/EN, ordre, activation (admin, noindex)                                                                                                          |
-| `/{locale}/admin/users`, `/:id`                                    | GET     | Utilisateurs : `?q=`, `?role=`, `?page=` ; changement de rôle, abonnement en lecture seule (admin, noindex)                                                            |
-| `/{locale}/admin/sources`, `/new`, `/:id`                          | GET     | Sources d'ingestion : liste, ajout, modification, désactivation (admin, noindex)                                                                                       |
-| `/{locale}/admin/monitoring`                                       | GET     | Suivi : `?view=items\|analyses\|logs`, `?status=`, `?page=` (admin, noindex)                                                                                           |
-| Slugs de mauvaise langue                                           | GET     | Redirection 307 vers le slug canonique de la langue courante en conservant la query string (`/fr/news` → `/fr/actualites`, `/en/tableau-de-bord` → `/en/dashboard`, …) |
+| Route                                                              | Méthode   | Comportement                                                                                                                                                           |
+| ------------------------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                                                | GET       | Redirection 307 vers `/{locale}` : cookie `NEXT_LOCALE` > `Accept-Language` > `fr`                                                                                     |
+| `/fr`, `/en`                                                       | GET       | Page d'accueil localisée (design system, sections réelles), pré-rendue statiquement                                                                                    |
+| `/fr/...`, `/en/...` (inconnu)                                     | GET       | 404 localisée rendue côté serveur                                                                                                                                      |
+| `/fr/actualites`, `/en/news`                                       | GET       | Liste paginée et filtrable des articles publiés (`?category=`, `?criticality=`, `?from=`, `?to=`, `?sort=`, `?page=`), états vides honnêtes                            |
+| `/fr/actualites/:slug`, `/en/news/:slug`                           | GET       | Fiche article localisée (traduction publiée ou repli sur l'original), analyse approfondie verrouillée pour les non-abonnés, `noindex` si absente                       |
+| `/fr/recherche`, `/en/search`                                      | GET       | Recherche (`?q=`) dans les articles publiés et leurs traductions publiées, `noindex`                                                                                   |
+| `/fr/categories`, `/en/categories`                                 | GET       | Catégories actives localisées ; `/fr/categories/:slug` liste les articles publiés de la catégorie                                                                      |
+| `/fr/vulnerabilites`, `/en/vulnerabilities`                        | GET       | Liste paginée et filtrable des vulnérabilités enregistrées (`?severity=`, `?exploited=`, `?product=`, `?from=`, `?to=`, `?sort=`, `?page=`)                            |
+| `/fr/vulnerabilites/:cveId`, `/en/vulnerabilities/:cveId`          | GET       | Fiche CVE (CVSS, produits, remédiation, correctifs, sources) ; format invalide ou CVE absente → 404 localisée                                                          |
+| `/api/v1/health`                                                   | GET       | `{"status":"ok","service":"CyberBrief AI","version":"0.6.0","timestamp":"..."}`, `Cache-Control: no-store`                                                             |
+| `/api/v1/articles`                                                 | GET       | Liste paginée d'articles publiés localisés (`locale`, `category`, `criticality`, `q`, `from`, `to`, `sort`, `page`, `limit`)                                           |
+| `/api/v1/articles/:slug`                                           | GET       | Fiche article localisée (`?locale=`), analyse approfondie selon le rôle, `availableLocales`                                                                            |
+| `/api/v1/categories`                                               | GET       | Catégories actives localisées (`?locale=`)                                                                                                                             |
+| `/api/v1/vulnerabilities`                                          | GET       | Liste paginée de vulnérabilités enregistrées (`severity`, `exploited_in_wild`, `product`, `from`, `to`, `sort`, `page`, `limit`)                                       |
+| `/api/v1/vulnerabilities/:cveId`                                   | GET       | Fiche CVE (identifiant insensible à la casse), `404 not_found` sinon                                                                                                   |
+| `/api/v1/automation/ingest`                                        | POST      | Webhook n8n signé HMAC : validation Zod, anti-SSRF, déduplication `url_hash`, `ingest_items` + `analyzeSource()` (article en `pending_review`). `maxDuration = 60`     |
+| `/api/v1/automation/logs`                                          | POST      | Webhook n8n signé HMAC : enregistre une étape/erreur dans `automation_logs` (`201`)                                                                                    |
+| `/fr/connexion`, `/en/login`                                       | GET       | Connexion (noindex). Un utilisateur connecté est redirigé vers son tableau de bord ou le `suivant` validé. Notices `?etat=`                                            |
+| `/fr/inscription`, `/en/signup`                                    | GET       | Inscription (noindex) : nom affiché facultatif, e-mail, mot de passe et confirmation                                                                                   |
+| `/fr/mot-de-passe-oublie`, `/en/forgot-password`                   | GET       | Demande de réinitialisation (noindex), réponse générique anti-énumération                                                                                              |
+| `/fr/reinitialiser-mot-de-passe`, `/en/reset-password`             | GET       | Formulaire de nouveau mot de passe (noindex) si session de récupération valide, sinon panneau « Lien invalide »                                                        |
+| `/fr/tableau-de-bord`, `/en/dashboard`                             | GET       | Espace personnel protégé (noindex) : salutation, e-mail, rôle, ancienneté, déconnexion. Sans session → 307 vers la connexion                                           |
+| `/fr/tableau-de-bord/favoris`, `/en/dashboard/bookmarks`           | GET       | Favoris du lecteur : `?page=` (session requise, noindex)                                                                                                               |
+| `/fr/tableau-de-bord/historique`, `/en/dashboard/history`          | GET       | Historique de lecture : `?page=` (session requise, noindex)                                                                                                            |
+| `/fr/tableau-de-bord/ma-veille`, `/en/dashboard/my-feed`           | GET       | Articles des catégories suivies : `?page=` (session requise, noindex)                                                                                                  |
+| `/fr/tableau-de-bord/reglages`, `/en/dashboard/settings`           | GET       | Profil, langue, catégories suivies, suppression du compte (session requise, noindex)                                                                                   |
+| `/fr/tarifs`, `/en/pricing`                                        | GET       | Offres Gratuit et Pro ; prix lus dans Stripe                                                                                                                           |
+| `/api/v1/stripe/webhook`                                           | POST      | Messages signés de Stripe                                                                                                                                              |
+| `/fr/desinscription`, `/en/unsubscribe`                            | GET       | Désinscription des e-mails, sans connexion                                                                                                                             |
+| `/api/v1/email/unsubscribe`                                        | GET, POST | Désinscription en un clic depuis les messageries                                                                                                                       |
+| `/api/v1/automation/alert-emails`                                  | POST      | Envoi des e-mails d'alerte dus (webhook n8n signé HMAC)                                                                                                                |
+| `/fr/tableau-de-bord/alertes`, `/en/dashboard/alerts`              | GET       | Alertes du lecteur (session requise, noindex)                                                                                                                          |
+| `/fr/tableau-de-bord/notifications`, `/en/dashboard/notifications` | GET       | Articles repérés par les alertes : `?page=` (session requise, noindex)                                                                                                 |
+| `/fr/auth/callback`, `/en/auth/callback`                           | GET       | Retour des liens Supabase (`code` PKCE ou `token_hash` + `type` autorisé). Redirection 307 `no-store` ; erreur → connexion `?etat=lien-invalide`                       |
+| `/fr/admin`, `/en/admin`                                           | GET       | Relecture des articles (admin, noindex) : `?status=`, `?criticality=`, `?q=`, `?page=` ; articles à relire par défaut                                                  |
+| `/{locale}/admin/articles/:id`                                     | GET       | Fiche de relecture : corriger, publier, rejeter, dépublier (admin, noindex)                                                                                            |
+| `/{locale}/admin/articles/:id/translation`                         | GET       | Traduction anglaise : préparer par l'IA, corriger, publier, dépublier (admin, noindex)                                                                                 |
+| `/{locale}/admin/categories`, `/new`, `/:id`                       | GET       | Catégories : textes FR/EN, ordre, activation (admin, noindex)                                                                                                          |
+| `/{locale}/admin/users`, `/:id`                                    | GET       | Utilisateurs : `?q=`, `?role=`, `?page=` ; changement de rôle, abonnement en lecture seule (admin, noindex)                                                            |
+| `/{locale}/admin/sources`, `/new`, `/:id`                          | GET       | Sources d'ingestion : liste, ajout, modification, désactivation (admin, noindex)                                                                                       |
+| `/{locale}/admin/monitoring`                                       | GET       | Suivi : `?view=items\|analyses\|logs`, `?status=`, `?page=` (admin, noindex)                                                                                           |
+| Slugs de mauvaise langue                                           | GET       | Redirection 307 vers le slug canonique de la langue courante en conservant la query string (`/fr/news` → `/fr/actualites`, `/en/tableau-de-bord` → `/en/dashboard`, …) |
 
 Assets de marque servis : `/favicon.ico` (16/32/48/256 px), `/icon.png` (256 px), `/apple-icon.png` (180 px), `/og-image.png` (1200×630).
 
@@ -403,20 +408,20 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                |
-| ----- | ----------------------------------- | ------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                          |
-| 2     | Identité visuelle et interface      | **Terminée**                          |
-| 3     | Base de données et authentification | **Terminée**                          |
-| 4     | Système d'actualités                | **Livrée — en attente de validation** |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation** |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation** |
-| 7     | Administration                      | **Livrée — en attente de validation** |
-| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation |
-| 9     | Abonnements et paiements (Stripe)   | **En cours** (tranche 1 livrée)       |
-| 10    | PWA                                 | Planifiée                             |
-| 11    | Sécurité et tests                   | Planifiée                             |
-| 12    | Déploiement                         | Planifiée                             |
+| Phase | Contenu                             | Statut                                 |
+| ----- | ----------------------------------- | -------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                           |
+| 2     | Identité visuelle et interface      | **Terminée**                           |
+| 3     | Base de données et authentification | **Terminée**                           |
+| 4     | Système d'actualités                | **Livrée — en attente de validation**  |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation**  |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation**  |
+| 7     | Administration                      | **Livrée — en attente de validation**  |
+| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation  |
+| 9     | Abonnements et paiements (Stripe)   | **En cours** (tranches 1 et 2 livrées) |
+| 10    | PWA                                 | Planifiée                              |
+| 11    | Sécurité et tests                   | Planifiée                              |
+| 12    | Déploiement                         | Planifiée                              |
 
 ---
 

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { StatePanel } from "@/components/content/state-panel";
-import { AlertChangeForm, AlertForm } from "@/components/dashboard/alert-forms";
+import { AlertChangeForm, AlertForm, EmailFrequencyForm } from "@/components/dashboard/alert-forms";
 import { Badge } from "@/components/ui/badge";
 import { requireUser } from "@/lib/auth/dal";
 import { accountPath } from "@/lib/auth/paths";
@@ -9,7 +9,8 @@ import { fillTemplate } from "@/lib/content/format";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/types";
 import { ALERT_LIMITS } from "@/lib/validation/alerts";
-import { getAlerts, type AlertSummary } from "@/server/queries/alerts";
+import { isEmailConfigured } from "@/server/email/resend";
+import { getAlerts, getEmailFrequency, type AlertSummary } from "@/server/queries/alerts";
 import { getCategoryList, type CategorySummary } from "@/server/queries/categories";
 
 const cardClassName = "border-line/80 bg-surface/70 rounded-3xl border p-6 backdrop-blur sm:p-7";
@@ -18,11 +19,15 @@ const summaryClassName =
 
 export async function Alerts({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   const user = await requireUser(locale, accountPath(locale, "alerts"));
-  const [alerts, categories] = await Promise.all([getAlerts(user.id), getCategoryList(locale)]);
+  const [alerts, emailFrequency, categories] = await Promise.all([
+    getAlerts(user.id),
+    getEmailFrequency(user.id),
+    getCategoryList(locale),
+  ]);
   const { dashboard, news } = dict;
   const copy = dashboard.alerts;
 
-  if (!alerts || categories.status === "unavailable") {
+  if (!alerts || !emailFrequency || categories.status === "unavailable") {
     return (
       <StatePanel
         tone="error"
@@ -42,6 +47,22 @@ export async function Alerts({ locale, dict }: { locale: Locale; dict: Dictionar
         <p className="text-muted max-w-2xl text-sm leading-relaxed">{copy.description}</p>
         <p className="text-sm">{fillTemplate(copy.usage, { count: alerts.length, limit })}</p>
       </div>
+
+      <section aria-labelledby="alert-emails-title" className={cardClassName}>
+        <h2 id="alert-emails-title" className="font-semibold">
+          {copy.emailTitle}
+        </h2>
+        {isEmailConfigured() ? (
+          <>
+            <p className="text-muted mt-2 mb-5 max-w-2xl text-sm leading-relaxed break-words">
+              {fillTemplate(copy.emailText, { email: user.email ?? "" })}
+            </p>
+            <EmailFrequencyForm frequency={emailFrequency} copy={copy} />
+          </>
+        ) : (
+          <p className="text-muted mt-2 text-sm">{copy.emailUnavailable}</p>
+        )}
+      </section>
 
       {alerts.map((alert) => (
         <section key={alert.id} aria-labelledby={`alert-${alert.id}`} className={cardClassName}>

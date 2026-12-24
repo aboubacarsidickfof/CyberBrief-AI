@@ -4,12 +4,13 @@ Ce dossier versionne les workflows n8n exportés. Aucun secret n'y est stocké :
 
 ## 1. Contrat des webhooks
 
-| Route                            | Rôle                                               | Corps maximal |
-| -------------------------------- | -------------------------------------------------- | ------------- |
-| `POST /api/v1/automation/ingest` | Ingestion normalisée + déduplication + analyse IA  | 128 Ko        |
-| `POST /api/v1/automation/logs`   | Journal d'étape ou d'erreur dans `automation_logs` | 32 Ko         |
+| Route                                  | Rôle                                               | Corps maximal |
+| -------------------------------------- | -------------------------------------------------- | ------------- |
+| `POST /api/v1/automation/ingest`       | Ingestion normalisée + déduplication + analyse IA  | 128 Ko        |
+| `POST /api/v1/automation/logs`         | Journal d'étape ou d'erreur dans `automation_logs` | 32 Ko         |
+| `POST /api/v1/automation/alert-emails` | Envoi des e-mails d'alerte dus                     | 1 Ko          |
 
-Les deux routes exigent les en-têtes suivants :
+Les trois routes exigent les en-têtes suivants :
 
 - `X-CyberBrief-Timestamp` : horodatage Unix en **secondes** (tolérance anti-rejeu : ±300 s) ;
 - `X-CyberBrief-Signature` : HMAC SHA-256 **hexadécimal** de `${timestamp}.${corpsBrut}` avec `AUTOMATION_WEBHOOK_SECRET` (le préfixe `sha256=` est accepté).
@@ -78,6 +79,10 @@ environment:
 Chaque exécution envoie un journal, visible dans **Administration → Suivi → Journaux n8n**. Un élément refusé n'interrompt pas les autres : il est compté comme échec dans ce journal. Une panne du flux RSS lui-même arrête le workflow avant l'envoi : elle se voit dans l'historique d'exécutions de n8n et par la date de dernière réception de la source.
 
 Si vous aviez importé une version antérieure, réimportez le fichier puis reportez vos réglages.
+
+### E-mails d'alerte
+
+[`cyberbrief-alert-emails.json`](cyberbrief-alert-emails.json) : toutes les 15 minutes, appel signé de `POST /api/v1/automation/alert-emails`. Le site décide lui-même des e-mails dus ; mêmes variables d'environnement, aucun réglage. Livré **inactif**. Tant que Resend n'est pas configuré, le site répond `503`.
 
 ### Variantes Gmail / NVD / CISA KEV
 
