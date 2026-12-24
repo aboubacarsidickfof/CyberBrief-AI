@@ -377,6 +377,7 @@ export type Database = {
         Args: { p_article_id: string; p_visitor_hash: string };
         Returns: undefined;
       };
+      notify_article_alerts: { Args: { p_article_id: string }; Returns: number };
       admin_list_users: {
         Args: {
           p_search?: string;

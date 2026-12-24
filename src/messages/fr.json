@@ -27,7 +27,9 @@
     "signup": "Créer un compte",
     "dashboard": "Tableau de bord",
     "logout": "Se déconnecter",
-    "vulnerabilities": "Vulnérabilités"
+    "vulnerabilities": "Vulnérabilités",
+    "notifications": "Notifications",
+    "unreadNotifications": "Notifications non lues : {count}"
   },
   "home": {
     "hero": {
@@ -324,7 +326,7 @@
     "sessionText": "Vous êtes connecté avec une session sécurisée Supabase. La déconnexion invalide cette session.",
     "logout": "Se déconnecter",
     "comingTitle": "Prochainement",
-    "comingItems": ["Alertes sur le site", "Abonnement Pro ou Business"],
+    "comingItems": ["Alertes et résumés par e-mail", "Abonnement Pro ou Business"],
     "homeLink": "Retour à l'accueil",
     "navLabel": "Espace personnel",
     "browseNews": "Parcourir les actualités",
@@ -404,6 +406,55 @@
         "rate_limited": "Trop de tentatives. Patientez quelques minutes avant de réessayer.",
         "unavailable": "L'opération n'a pas abouti. Réessayez dans quelques instants."
       }
+    },
+    "alerts": {
+      "title": "Alertes",
+      "description": "Soyez prévenu sur le site dès qu'un article publié correspond à vos critères.",
+      "usage": "{count} sur {limit} alertes utilisées, en pause comprises.",
+      "newTitle": "Nouvelle alerte",
+      "edit": "Modifier",
+      "name": "Nom",
+      "criteriaHint": "Choisissez au moins un critère. L'article doit remplir tous ceux que vous renseignez ; un seul mot-clé et une seule catégorie suffisent parmi ceux choisis.",
+      "keywords": "Mots-clés",
+      "keywordsHint": "Séparés par des virgules, 10 au maximum. Mots entiers, cherchés dans le titre et le résumé en français.",
+      "minCriticality": "Criticité minimale",
+      "anyCriticality": "Toutes",
+      "categories": "Catégories",
+      "unavailableCategory": "Catégorie indisponible",
+      "create": "Créer l'alerte",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "saved": "Alerte enregistrée.",
+      "paused": "En pause",
+      "pause": "Mettre en pause",
+      "resume": "Reprendre",
+      "delete": "Supprimer",
+      "deleteTitle": "Supprimer cette alerte ?",
+      "deleteText": "Vous ne serez plus prévenu. Les notifications déjà reçues sont conservées.",
+      "cancel": "Annuler",
+      "errors": {
+        "signed_out": "Votre session a expiré. Reconnectez-vous, puis réessayez.",
+        "name_invalid": "Donnez un nom à l'alerte, de 120 caractères au maximum.",
+        "keywords_invalid": "Indiquez 10 mots-clés au maximum, de 2 à 50 caractères, avec au moins deux lettres ou chiffres.",
+        "criteria_required": "Choisissez au moins une catégorie, un mot-clé ou une criticité.",
+        "limit_reached": "Vous avez atteint le nombre d'alertes de votre compte. Supprimez-en une pour en créer une autre.",
+        "not_found": "Cette alerte n'existe plus. Rechargez la page.",
+        "invalid": "La demande est invalide. Rechargez la page, puis réessayez.",
+        "unavailable": "L'opération n'a pas abouti. Réessayez dans quelques instants."
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Articles repérés par vos alertes, conservés environ 90 jours.",
+      "emptyTitle": "Aucune notification",
+      "emptyText": "Les prochains articles qui correspondent à vos alertes apparaîtront ici.",
+      "manageAlerts": "Gérer mes alertes",
+      "readAll": "Tout marquer comme lu",
+      "unread": "Non lu",
+      "fromAlert": "Alerte : {name}",
+      "read": "Marquer comme lu",
+      "readLabel": "Marquer comme lu : {title}",
+      "removeLabel": "Supprimer la notification : {title}"
     }
   },
   "footer": {
@@ -704,7 +755,8 @@
         "invalid_transition": "Cette action n'est plus possible pour le statut actuel. Rechargez la page.",
         "not_found": "Cet article n'existe plus.",
         "unavailable": "L'enregistrement n'a pas pu être confirmé. Rechargez la page avant de réessayer.",
-        "categories_failed": "L'article est enregistré, mais pas ses catégories. Enregistrez à nouveau."
+        "categories_failed": "L'article est enregistré, mais pas ses catégories. Enregistrez à nouveau.",
+        "alerts_failed": "L'article est en ligne, mais les alertes n'ont pas été envoyées. Enregistrez à nouveau pour réessayer."
       },
       "fieldErrors": {
         "required": "Ce champ est requis.",

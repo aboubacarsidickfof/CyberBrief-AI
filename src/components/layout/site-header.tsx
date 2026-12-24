@@ -85,7 +85,7 @@ export function SiteHeader({
             <Link
               key={item.href}
               href={item.href}
-              className="text-muted hover:bg-surface/70 hover:text-foreground rounded-full px-3.5 py-2 text-sm transition-colors"
+              className="text-muted hover:bg-surface/70 hover:text-foreground rounded-full px-2 py-2 text-sm whitespace-nowrap transition-colors xl:px-3.5"
             >
               {item.label}
             </Link>

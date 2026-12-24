@@ -101,6 +101,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     signup: dict.navigation.signup,
     dashboard: dict.navigation.dashboard,
     logout: dict.navigation.logout,
+    notifications: dict.navigation.notifications,
+    unreadNotifications: dict.navigation.unreadNotifications,
   };
 
   return (

@@ -123,7 +123,7 @@ Le service d'e-mail intégré de Supabase impose un quota très bas et renvoie `
 npm run verify:db
 ```
 
-`scripts/verify-database.mjs` lit `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` dans `.env.local` (ou l'environnement), crée ses propres comptes et lignes de test, exécute **260 contrôles** (matrice RLS des 23 tables avec clé publishable, jetons utilisateur réels et clé secrète, contraintes métier, visibilité Premium, `record_article_view()`, CRUD admin), puis supprime tout ce qu'il a créé. **À réserver à un projet de développement / staging**, jamais à une base de production contenant des données réelles.
+`scripts/verify-database.mjs` lit `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` dans `.env.local` (ou l'environnement), crée ses propres comptes et lignes de test, exécute **263 contrôles** (matrice RLS des 24 tables avec clé publishable, jetons utilisateur réels et clé secrète, contraintes métier, visibilité Premium, `record_article_view()`, CRUD admin), puis supprime tout ce qu'il a créé. **À réserver à un projet de développement / staging**, jamais à une base de production contenant des données réelles.
 
 ### 4.6 Vérifier l'authentification manuellement
 
@@ -163,9 +163,14 @@ Vérifier la fermeture avec la clé publique ; la réponse attendue est une erre
 curl "https://<projet>.supabase.co/rest/v1/articles?select=deep_analysis&limit=1" -H "apikey: <clé publique>"
 ```
 
-### 4.9 Migration de la Phase 8
+### 4.9 Migrations de la Phase 8
 
-`20261224170000_phase8_personal_data_privacy.sql`, dans le **SQL Editor**, avant ou après le déploiement : un administrateur ne peut plus lire les favoris, l'historique, les catégories suivies ni les alertes des autres. Quatre contrôles de `npm run verify:db` échouent tant qu'elle n'est pas appliquée.
+Dans le **SQL Editor** :
+
+1. `20261224170000_phase8_personal_data_privacy.sql`, à tout moment : un administrateur ne peut plus lire les favoris, l'historique, les catégories suivies ni les alertes des autres.
+2. `20261224180000_phase8_alerts.sql`, **avant** de déployer le nouveau code. Sans elle, un article se publie quand même, mais l'administrateur voit « les alertes n'ont pas été envoyées » et la limite d'alertes n'est pas appliquée.
+
+Des contrôles de `npm run verify:db` échouent tant que les deux ne sont pas appliquées.
 
 ---
 
@@ -214,7 +219,7 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 ### Vérifications avant mise en production
 
 - [ ] Toutes les migrations appliquées sur le projet Supabase de production.
-- [ ] RLS activée et `npm run verify:db` exécuté sur un projet de staging (jamais sur la production) : 260/260.
+- [ ] RLS activée et `npm run verify:db` exécuté sur un projet de staging (jamais sur la production) : 263/263.
 - [ ] Variables d'environnement de production complètes, aucune clé de test.
 - [ ] `NEXT_PUBLIC_APP_URL` en HTTPS et Site URL / Redirect URLs Supabase alignés sur le domaine.
 - [ ] SMTP personnalisé configuré et testé (confirmation d'inscription, réinitialisation).
@@ -275,11 +280,11 @@ npx supabase status        # affiche les URL et clés locales à reporter dans .
 
 ```bash
 npm run check                       # lint + typecheck + build
-npm run verify:db                   # matrice base + RLS (260 contrôles) sur la base cible de dev/staging
+npm run verify:db                   # matrice base + RLS (263 contrôles) sur la base cible de dev/staging
 npm run verify:ai                   # couche IA avec mocks (151 contrôles)
 npm run verify:automation           # automatisation n8n avec mocks (103 contrôles)
-npm run verify:admin                # administration avec mocks (71 contrôles)
-npm run verify:account              # espace personnel avec mocks (31 contrôles)
+npm run verify:admin                # administration avec mocks (75 contrôles)
+npm run verify:account              # espace personnel avec mocks (41 contrôles)
 npm run start -- -p 3100            # tester le build localement sur un autre port
 npx supabase login                  # authentifier la CLI
 npx supabase link --project-ref csysfohgadnegoweagjx

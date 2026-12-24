@@ -3,6 +3,7 @@ import "server-only";
 import { LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 
+import { NotificationBell } from "@/components/auth/notification-bell";
 import { SignOutForm } from "@/components/auth/sign-out-form";
 import { buttonVariants } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/dal";
@@ -14,6 +15,8 @@ export type HeaderAuthLabels = {
   signup: string;
   dashboard: string;
   logout: string;
+  notifications: string;
+  unreadNotifications: string;
 };
 
 type HeaderAuthProps = {
@@ -35,12 +38,14 @@ export async function HeaderAuth({ locale, variant, labels }: HeaderAuthProps) {
       <div className="hidden items-center gap-1.5 lg:flex">
         {user ? (
           <>
+            <NotificationBell locale={locale} userId={user.id} variant={variant} labels={labels} />
             <Link
               href={authPath(locale, "dashboard")}
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              title={labels.dashboard}
+              className={buttonVariants({ variant: "ghost", size: "sm", className: "px-2.5" })}
             >
               <LayoutDashboard className="size-4" aria-hidden="true" />
-              {labels.dashboard}
+              <span className="sr-only xl:not-sr-only">{labels.dashboard}</span>
             </Link>
             <SignOutForm locale={locale} label={labels.logout} variant="header" />
           </>
@@ -75,6 +80,7 @@ export async function HeaderAuth({ locale, variant, labels }: HeaderAuthProps) {
           <LayoutDashboard className="size-4" aria-hidden="true" />
           {labels.dashboard}
         </Link>
+        <NotificationBell locale={locale} userId={user.id} variant={variant} labels={labels} />
         <SignOutForm locale={locale} label={labels.logout} variant="mobile" />
       </div>
     );

@@ -14,7 +14,7 @@ type SignOutFormProps = {
 export function SignOutForm({ locale, label, variant = "header" }: SignOutFormProps) {
   const buttonClassName =
     variant === "header"
-      ? buttonVariants({ variant: "ghost", size: "sm" })
+      ? buttonVariants({ variant: "ghost", size: "sm", className: "px-2.5" })
       : variant === "mobile"
         ? buttonVariants({ variant: "secondary", size: "md", className: "w-full" })
         : buttonVariants({ variant: "secondary", size: "md" });
@@ -22,9 +22,14 @@ export function SignOutForm({ locale, label, variant = "header" }: SignOutFormPr
   return (
     <form action={signOutAction} className={variant === "mobile" ? "w-full" : "inline-flex"}>
       <input type="hidden" name="locale" value={locale} />
-      <button type="submit" className={buttonClassName}>
+      <button
+        type="submit"
+        title={variant === "header" ? label : undefined}
+        className={buttonClassName}
+      >
         <LogOut className="size-4" aria-hidden="true" />
-        <span>{label}</span>
+        {/* L'en-tête manque de place : icône seule, libellé lu et en infobulle. */}
+        <span className={variant === "header" ? "sr-only" : undefined}>{label}</span>
       </button>
     </form>
   );

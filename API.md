@@ -277,7 +277,7 @@ L'authentification n'expose pas d'endpoint JSON : elle repose sur des Server Act
 | ------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `GET` / `POST` / `DELETE` | `/api/v1/me/bookmarks`                                                    | Lister, ajouter, retirer un article sauvegardé                   |
 | `GET` / `PUT`             | `/api/v1/me/preferences`                                                  | Lire / mettre à jour langue, catégories favorites, notifications |
-| `GET`                     | `/api/v1/me/alerts` — `POST` / `PATCH` / `DELETE` `/api/v1/me/alerts/:id` | Gérer les alertes personnalisées (Pro/Business)                  |
+| `GET`                     | `/api/v1/me/alerts` — `POST` / `PATCH` / `DELETE` `/api/v1/me/alerts/:id` | Gérer les alertes personnalisées (3 en gratuit, 20 sinon)        |
 | `GET`                     | `/api/v1/me/notifications`                                                | Notifications, `?unread=true`                                    |
 
 ### Paiements (Phase 9)

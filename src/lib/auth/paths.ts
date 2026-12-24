@@ -24,6 +24,8 @@ export const accountRoutes = {
   bookmarks: { fr: "/favoris", en: "/bookmarks" },
   history: { fr: "/historique", en: "/history" },
   feed: { fr: "/ma-veille", en: "/my-feed" },
+  alerts: { fr: "/alertes", en: "/alerts" },
+  notifications: { fr: "/notifications", en: "/notifications" },
   settings: { fr: "/reglages", en: "/settings" },
 } as const;
 

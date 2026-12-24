@@ -26,11 +26,19 @@ export type ReviewRepository = AdminLogWriter & {
     patch: ArticlePatch,
   ): Promise<"updated" | "conflict" | "error">;
   setCategories(id: string, categoryIds: string[]): Promise<boolean>;
+  /** Prévient les lecteurs concernés, une seule fois par article. */
+  sendAlerts(id: string): Promise<boolean>;
 };
 
 export type ReviewResult = {
   status:
-    "ok" | "not_found" | "conflict" | "invalid_transition" | "unavailable" | "categories_failed";
+    | "ok"
+    | "not_found"
+    | "conflict"
+    | "invalid_transition"
+    | "unavailable"
+    | "categories_failed"
+    | "alerts_failed";
 };
 
 function buildPatch(
@@ -124,6 +132,14 @@ export async function reviewArticle(
 
   if (categoryIds && !(await repository.setCategories(articleId, categoryIds))) {
     return { status: "categories_failed" };
+  }
+
+  // Après les catégories, dont dépendent les alertes. L'envoi n'a lieu qu'une
+  // fois par article : enregistrer un article en ligne le relance s'il a échoué.
+  const isPublished = (patch.status ?? article.status) === "published";
+
+  if (isPublished && !(await repository.sendAlerts(articleId))) {
+    return { status: "alerts_failed" };
   }
 
   return { status: "ok" };

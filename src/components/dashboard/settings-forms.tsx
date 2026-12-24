@@ -114,36 +114,45 @@ export function ProfileForm({ displayName, locale, copy }: ProfileFormProps) {
   );
 }
 
-type CategoriesFormProps = {
-  categories: { id: string; name: string; followed: boolean }[];
-  copy: Copy;
+type CategoryCheckboxesProps = {
+  legend: string;
+  hideLegend?: boolean;
+  categories: { id: string; name: string; checked: boolean }[];
 };
+
+export function CategoryCheckboxes({ legend, hideLegend, categories }: CategoryCheckboxesProps) {
+  return (
+    <fieldset>
+      <legend className={hideLegend ? "sr-only" : "mb-2 text-sm font-medium"}>{legend}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {categories.map((category) => (
+          <label
+            key={category.id}
+            className="border-line/70 bg-background/40 hover:border-line flex items-center gap-3 rounded-xl border px-3.5 py-3 text-sm transition-colors"
+          >
+            <input
+              // Une catégorie cochée ou retirée ailleurs remet la case à jour.
+              key={String(category.checked)}
+              type="checkbox"
+              name="categoryIds"
+              value={category.id}
+              defaultChecked={category.checked}
+              className="accent-accent size-4 shrink-0"
+            />
+            {category.name}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+type CategoriesFormProps = { categories: CategoryCheckboxesProps["categories"]; copy: Copy };
 
 export function CategoriesForm({ categories, copy }: CategoriesFormProps) {
   return (
     <SettingsForm action={saveCategoriesAction} copy={copy}>
-      <fieldset>
-        <legend className="sr-only">{copy.categoriesTitle}</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {categories.map((category) => (
-            <label
-              key={category.id}
-              className="border-line/70 bg-background/40 hover:border-line flex items-center gap-3 rounded-xl border px-3.5 py-3 text-sm transition-colors"
-            >
-              <input
-                // Une catégorie suivie ou retirée ailleurs remet la case à jour.
-                key={String(category.followed)}
-                type="checkbox"
-                name="categoryIds"
-                value={category.id}
-                defaultChecked={category.followed}
-                className="accent-accent size-4 shrink-0"
-              />
-              {category.name}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <CategoryCheckboxes legend={copy.categoriesTitle} hideLegend categories={categories} />
     </SettingsForm>
   );
 }

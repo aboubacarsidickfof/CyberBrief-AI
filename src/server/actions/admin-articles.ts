@@ -50,7 +50,7 @@ export async function reviewArticleAction(
     return { status: "error", code: "unavailable" };
   }
 
-  if (result.status === "ok" || result.status === "categories_failed") {
+  if (["ok", "categories_failed", "alerts_failed"].includes(result.status)) {
     revalidatePath("/[locale]", "layout");
   }
 

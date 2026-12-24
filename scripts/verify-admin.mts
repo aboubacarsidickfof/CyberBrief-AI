@@ -136,6 +136,7 @@ type State = {
   failLog: boolean;
   updateResult: "updated" | "conflict" | "error";
   failCategories: boolean;
+  failAlerts: boolean;
 };
 
 function setup(overrides: Partial<State> = {}) {
@@ -149,6 +150,7 @@ function setup(overrides: Partial<State> = {}) {
     failLog: false,
     updateResult: "updated",
     failCategories: false,
+    failAlerts: false,
     ...overrides,
   };
   const repository: ReviewRepository = {
@@ -173,7 +175,12 @@ function setup(overrides: Partial<State> = {}) {
     async setCategories(_id, categoryIds) {
       if (state.failCategories) return false;
       state.categories = categoryIds;
+      state.events.push("categories");
       return true;
+    },
+    async sendAlerts() {
+      state.events.push("alerts");
+      return !state.failAlerts;
     },
   };
 
@@ -324,7 +331,7 @@ check(
       patch.validated_by === ADMIN_ID &&
       patch.validated_at === NOW.toISOString(),
   );
-  check("publier : journal écrit avant l'article", state.events.join() === "log,update");
+  check("publier : journal écrit avant l'article", state.events.join().startsWith("log,update"));
 }
 
 const PUBLISHED: ArticleRow = {
@@ -416,6 +423,35 @@ const PUBLISHED: ArticleRow = {
 {
   const { result } = await run(makeForm(), { failCategories: true });
   check("catégories en échec : signalé", result.status === "categories_failed");
+}
+
+{
+  const { state, result } = await run(makeForm({ intent: "publish" }));
+  check(
+    "publication : alertes envoyées après les catégories",
+    result.status === "ok" && state.events.join() === "log,update,categories,alerts",
+  );
+}
+
+{
+  const { state, result } = await run(makeForm({ intent: "publish" }), { failCategories: true });
+  check(
+    "catégories en échec : alertes en attente",
+    result.status === "categories_failed" && !state.events.includes("alerts"),
+  );
+}
+
+{
+  const { state, result } = await run(makeForm({ intent: "publish" }), { failAlerts: true });
+  check(
+    "alertes en échec : article publié, échec signalé",
+    result.status === "alerts_failed" && state.patches[0]?.status === "published",
+  );
+}
+
+{
+  const { state } = await run(makeForm({ intent: "save" }));
+  check("brouillon enregistré : aucune alerte", !state.events.includes("alerts"));
 }
 
 {

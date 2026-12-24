@@ -23,7 +23,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 
 ### Base de données (RLS et moindre privilège)
 
-- **RLS activée sur les 23 tables** du schéma `public`, sans exception.
+- **RLS activée sur les 24 tables** du schéma `public`, sans exception.
 - **Privilèges révoqués puis accordés explicitement** : `anon`, `authenticated` et `service_role` uniquement. Aucun accès direct `anon` en dehors du contenu public publié (langues/catégories actives, sources actives en colonnes restreintes, articles publiés non premium, traductions et liens de catégories visibles, vulnérabilités) et de la fonction `record_article_view()`.
 - **Cloisonnement utilisateur** : chaque utilisateur authentifié n'accède qu'à ses propres `profiles` (colonnes modifiables limitées à `display_name`, `avatar_url`, `locale`), `user_roles` (lecture seule), `user_preferences`, `user_favorite_categories`, `subscriptions` (lecture seule), `bookmarks`, `reading_history`, `alerts` et `notifications` (`read_at` seul champ modifiable). Les rôles `pro`, `business`, `free` et même `admin` ne voient jamais les données d'un autre utilisateur en dehors des tables explicitement administrables.
 - **Rôle stocké dans `user_roles`**, jamais dans les métadonnées `auth.users`. Les politiques d'écriture éditoriale exigent `public.is_admin()` ; la lecture Premium utilise `public.has_role(array['pro','business','admin'])`. Ces fonctions sont `security definer` avec `set search_path = ''` et ne retournent qu'un booléen.
@@ -151,6 +151,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 - **Favoris et historique (livrés)** : lus et écrits avec la session du lecteur (RLS), jamais `service_role`. L'identité vient de la session, pas du formulaire, et chaque requête filtre aussi sur `user_id`.
 - **Confidentialité** : la migration `20261224170000` retire aux administrateurs la lecture des favoris, de l'historique, des catégories suivies et des alertes des autres. La clé secrète du serveur garde un accès complet.
 - **Suppression du compte (livrée)** : rôle relu en base, mot de passe revérifié, puis effacement en cascade par `service_role`. Refusée à un administrateur et à un validateur. `admin_logs` garde l'identifiant technique, sans nom ni e-mail.
+- **Alertes et notifications (livrées)** : écrites avec la session du lecteur. La base borne le nombre et la taille des alertes, car un client peut l'appeler directement. `notify_article_alerts` et `article_alert_runs` sont réservées à `service_role`. La migration `20261224180000` retire aux administrateurs la lecture des notifications des autres.
 - **Limite** : une session ouverte sur un autre appareil peut rester affichée jusqu'à l'expiration de son jeton (une heure par défaut), sans aucune donnée derrière.
 - **À traiter en Phase 9** : annuler l'abonnement Stripe avant de supprimer un compte payant ; effacer aussi l'adresse dans `newsletter_subscribers`, qui serait conservée (rien n'y écrit aujourd'hui).
 - Exploitation des politiques RLS déjà en place (`auth.uid() = user_id`) sur favoris, historique, préférences, alertes, notifications.

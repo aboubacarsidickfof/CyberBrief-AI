@@ -23,11 +23,13 @@ export function DashboardShell({ locale, dict, current, children }: DashboardShe
       label: dashboard.title,
       current: current === "overview",
     },
-    ...(["feed", "bookmarks", "history", "settings"] as const).map((key) => ({
-      href: accountPath(locale, key),
-      label: dashboard[key].title,
-      current: key === current,
-    })),
+    ...(["feed", "alerts", "notifications", "bookmarks", "history", "settings"] as const).map(
+      (key) => ({
+        href: accountPath(locale, key),
+        label: dashboard[key].title,
+        current: key === current,
+      }),
+    ),
   ];
 
   return (

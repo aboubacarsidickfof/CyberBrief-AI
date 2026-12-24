@@ -6,6 +6,12 @@ import {
   parseFollowForm,
   parseProfileForm,
 } from "../src/lib/validation/account";
+import {
+  ALERT_LIMITS,
+  parseAlertChange,
+  parseAlertForm,
+  parseNotificationChange,
+} from "../src/lib/validation/alerts";
 import { parseBookmarkForm, parseHistoryForm } from "../src/lib/validation/reading-list";
 import {
   changeHistory,
@@ -378,6 +384,70 @@ check(
   "suppression : panne signalée",
   (await tryDeletion({ deleteUser: async () => false })).result === "unavailable",
 );
+
+// --- Alertes -----------------------------------------------------------------
+check(
+  "adresses : alertes et notifications",
+  accountPath("fr", "alerts") === "/fr/tableau-de-bord/alertes" &&
+    switchLocalePath("/en/dashboard/alerts", "fr") === "/fr/tableau-de-bord/alertes" &&
+    accountListHref("en", "notifications", 2) === "/en/dashboard/notifications?page=2",
+);
+{
+  const data = form({ name: " Cloud ", keywords: "Azure,  zero   day ; azure\nCVE-2026-1" });
+  data.append("categoryIds", CLOUD);
+  data.append("categoryIds", CLOUD);
+  data.set("minCriticality", "high");
+  const parsed = parseAlertForm(data);
+  check(
+    "alerte : saisie nettoyée",
+    parsed.ok &&
+      parsed.alert.id === null &&
+      parsed.alert.values.name === "Cloud" &&
+      parsed.alert.values.keywords.join("|") === "Azure|zero day|CVE-2026-1" &&
+      parsed.alert.values.category_ids.join() === CLOUD &&
+      parsed.alert.values.min_criticality === "high",
+  );
+}
+{
+  const code = (values: Record<string, string>) => {
+    const parsed = parseAlertForm(form({ name: "Veille", ...values }));
+    return parsed.ok ? "ok" : parsed.code;
+  };
+  check("alerte : un critère au moins", code({}) === "criteria_required");
+  check("alerte : la criticité seule suffit", code({ minCriticality: "critical" }) === "ok");
+  check(
+    "alerte : nom exigé et borné",
+    code({ name: " ", keywords: "azure" }) === "name_invalid" &&
+      code({ name: "a".repeat(121), keywords: "azure" }) === "name_invalid",
+  );
+  check(
+    "alerte : mots-clés trop courts, trop longs ou trop nombreux refusés",
+    code({ keywords: "C++" }) === "keywords_invalid" &&
+      code({ keywords: "a".repeat(51) }) === "keywords_invalid" &&
+      code({ keywords: Array.from({ length: 11 }, (_, i) => `mot${i}`).join() }) ===
+        "keywords_invalid",
+  );
+  check(
+    "alerte : catégorie, criticité ou identifiant invalides refusés",
+    code({ categoryIds: "cloud" }) === "invalid" &&
+      code({ minCriticality: "urgent" }) === "invalid" &&
+      code({ keywords: "azure", alertId: "1" }) === "invalid",
+  );
+}
+check(
+  "alerte : pause, reprise et suppression",
+  parseAlertChange(form({ alertId: CLOUD, intent: "pause" }))?.intent === "pause" &&
+    parseAlertChange(form({ alertId: CLOUD, intent: "delete" }))?.intent === "delete" &&
+    parseAlertChange(form({ alertId: CLOUD, intent: "autre" })) === null &&
+    parseAlertChange(form({ intent: "delete" })) === null,
+);
+check(
+  "notifications : une ou toutes, jamais de suppression sans identifiant",
+  parseNotificationChange(form({ intent: "read", notificationId: CLOUD }))?.intent === "read" &&
+    parseNotificationChange(form({ intent: "read_all" }))?.intent === "read_all" &&
+    parseNotificationChange(form({ intent: "remove" })) === null,
+);
+check("alertes : 3 gratuites, 20 sinon", ALERT_LIMITS.free === 3 && ALERT_LIMITS.pro === 20);
 
 console.log(`${passed}/${passed + failed} contrôles réussis (espace personnel, mocks uniquement)`);
 

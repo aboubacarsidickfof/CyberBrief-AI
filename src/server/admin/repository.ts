@@ -70,5 +70,15 @@ export async function createReviewRepository(): Promise<ReviewRepository | null>
 
       return !(await removal).error;
     },
+
+    async sendAlerts(id) {
+      const { error } = await trusted.rpc("notify_article_alerts", { p_article_id: id });
+
+      if (error) {
+        console.error("[admin] alert notification failed", { id, code: error.code });
+      }
+
+      return !error;
+    },
   };
 }

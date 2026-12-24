@@ -8,11 +8,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Sécurité
 
+- **Notifications** : les administrateurs ne peuvent plus lire celles des autres par l'API Supabase, une fois la migration `20261224180000` appliquée.
 - **Données de lecture** : les administrateurs ne peuvent plus lire celles des autres par l'API Supabase, une fois la migration `20261224170000` appliquée (`DEPLOYMENT.md` § 4.9).
 - **Analyse approfondie lisible sans droit** : celle d'un article publié non Premium pouvait être lue avec la clé publique, directement sur l'API Supabase. Elle n'est plus lisible que par le serveur, qui la fournit aux rôles Pro, Business et Admin. **Effectif seulement après la migration `20261224160100`.**
 
 ### Ajouté
 
+- **Phase 8, tranche 3 : alertes sur le site** : alertes, notifications et cloche dans l'en-tête. Migration `20261224180000` à appliquer **avant** le déploiement (`DEPLOYMENT.md` § 4.9). `verify:account` **41/41**, `verify:admin` **75/75** (mocks uniquement) ; migration, 18 cas de correspondance et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur.
+- `verify:db` : 3 contrôles ajoutés (263). **Pas encore exécuté** sur le Supabase hébergé.
 - **Phase 8, tranche 2 : préférences et compte** : réglages, catégories suivies, « Ma veille » et suppression du compte. `npm run verify:account` : **31/31** (mocks uniquement) ; migration et parcours vérifiés sur une base PostgreSQL locale jetable et dans un navigateur, avec un service d'authentification simulé.
 - **Phase 8, tranche 1 : favoris et historique de lecture**, avec leurs pages et un nouveau tableau de bord. Aucune migration. `npm run verify:account` : **16/16** (mocks uniquement) ; parcours vérifié dans un navigateur sur une base PostgreSQL locale jetable, pas sur le Supabase hébergé.
 - **Phase 7, tranche 3** : utilisateurs et rôles, catégories, traductions anglaises préparées par l'IA et publiées par un administrateur. Deux migrations à appliquer dans l'ordre (`DEPLOYMENT.md` § 4.8).
@@ -27,6 +30,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Corrigé
 
+- **En-tête** : il débordait sur les écrans de 1024 px environ pour un utilisateur connecté. « Se déconnecter » y est réduit à son icône, et « Tableau de bord » aussi sous 1280 px.
 - **Filtre par catégorie sans effet** : les pages de catégorie, le filtre des actualités, l'API et « À lire également » renvoyaient les articles de toutes les catégories. La jointure est maintenant imposée à chaque niveau.
 - **Plafond de budget IA** : la dépense du mois était lue en une requête, que Supabase borne à 1 000 lignes par défaut ; au-delà, elle était sous-estimée. Elle est maintenant lue en entier, sinon l'analyse est refusée.
 - **Langue affichée** : un article issu d'une source anglaise mais rédigé en français n'était pas signalé comme tel sur `/en`, et l'était à tort sur `/fr`.

@@ -27,7 +27,9 @@
     "signup": "Create account",
     "dashboard": "Dashboard",
     "logout": "Sign out",
-    "vulnerabilities": "Vulnerabilities"
+    "vulnerabilities": "Vulnerabilities",
+    "notifications": "Notifications",
+    "unreadNotifications": "Unread notifications: {count}"
   },
   "home": {
     "hero": {
@@ -324,7 +326,7 @@
     "sessionText": "You are signed in with a secure Supabase session. Signing out revokes this session.",
     "logout": "Sign out",
     "comingTitle": "Coming soon",
-    "comingItems": ["On-site alerts", "Pro or Business subscription"],
+    "comingItems": ["Email alerts and digests", "Pro or Business subscription"],
     "homeLink": "Back to home",
     "navLabel": "Personal area",
     "browseNews": "Browse the news",
@@ -404,6 +406,55 @@
         "rate_limited": "Too many attempts. Wait a few minutes before trying again.",
         "unavailable": "The operation did not complete. Please try again in a moment."
       }
+    },
+    "alerts": {
+      "title": "Alerts",
+      "description": "Be notified on the site as soon as a published article matches your criteria.",
+      "usage": "{count} of {limit} alerts used, including paused ones.",
+      "newTitle": "New alert",
+      "edit": "Edit",
+      "name": "Name",
+      "criteriaHint": "Choose at least one criterion. An article must meet every criterion you fill in; one of your keywords and one of your categories is enough.",
+      "keywords": "Keywords",
+      "keywordsHint": "Separated by commas, 10 at most. Whole words, searched in the French title and summary.",
+      "minCriticality": "Minimum criticality",
+      "anyCriticality": "Any",
+      "categories": "Categories",
+      "unavailableCategory": "Unavailable category",
+      "create": "Create alert",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Alert saved.",
+      "paused": "Paused",
+      "pause": "Pause",
+      "resume": "Resume",
+      "delete": "Delete",
+      "deleteTitle": "Delete this alert?",
+      "deleteText": "You will no longer be notified. Notifications already received are kept.",
+      "cancel": "Cancel",
+      "errors": {
+        "signed_out": "Your session has expired. Sign in again, then retry.",
+        "name_invalid": "Give the alert a name of 120 characters at most.",
+        "keywords_invalid": "Enter 10 keywords at most, 2 to 50 characters long, with at least two letters or digits.",
+        "criteria_required": "Choose at least one category, keyword or criticality.",
+        "limit_reached": "You have reached the number of alerts for your account. Delete one to create another.",
+        "not_found": "This alert no longer exists. Reload the page.",
+        "invalid": "The request is invalid. Reload the page, then try again.",
+        "unavailable": "The operation did not complete. Please try again in a moment."
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Articles found by your alerts, kept for about 90 days.",
+      "emptyTitle": "No notifications",
+      "emptyText": "The next articles matching your alerts will appear here.",
+      "manageAlerts": "Manage my alerts",
+      "readAll": "Mark all as read",
+      "unread": "Unread",
+      "fromAlert": "Alert: {name}",
+      "read": "Mark as read",
+      "readLabel": "Mark as read: {title}",
+      "removeLabel": "Delete notification: {title}"
     }
   },
   "footer": {
@@ -704,7 +755,8 @@
         "invalid_transition": "This action is no longer possible for the current status. Reload the page.",
         "not_found": "This article no longer exists.",
         "unavailable": "The change could not be confirmed. Reload the page before trying again.",
-        "categories_failed": "The article was saved, but not its categories. Save again."
+        "categories_failed": "The article was saved, but not its categories. Save again.",
+        "alerts_failed": "The article is online, but the alerts were not sent. Save again to retry."
       },
       "fieldErrors": {
         "required": "This field is required.",

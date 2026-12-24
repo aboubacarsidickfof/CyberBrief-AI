@@ -4,7 +4,7 @@
  *
  * Exécute une matrice de tests contre un projet Supabase (hébergé ou local) :
  *   - création de comptes de test : free (A, B), pro, business, admin, ghost ;
- *   - contrôles pour CHACUNE des 23 tables avec clé publiable (anon),
+ *   - contrôles pour CHACUNE des 24 tables avec clé publiable (anon),
  *     jetons utilisateur réels et clé secrète (service_role) ;
  *   - contraintes métier (validation humaine, validation des traductions,
  *     protection des articles premium, fonction record_article_view) ;
@@ -2377,6 +2377,33 @@ async function runTests() {
     const newAlertId = ownInsert.rows[0]?.id;
     check("A peut créer une alerte", ownInsert.ok && Boolean(newAlertId), errorText(ownInsert));
 
+    // A possède déjà deux alertes : la troisième passe, la quatrième non.
+    const third = await rest("POST", "alerts", {
+      token: tokens.a,
+      ...representation,
+      body: { user_id: users.a.id, name: `${prefix} troisième` },
+    });
+    const fourth = await rest("POST", "alerts", {
+      token: tokens.a,
+      ...representation,
+      body: { user_id: users.a.id, name: `${prefix} quatrième` },
+    });
+    check(
+      "un compte gratuit est limité à 3 alertes",
+      third.ok && !fourth.ok && JSON.stringify(fourth).includes("alert_limit_reached"),
+      errorText(fourth),
+    );
+    await rest("DELETE", `alerts?id=eq.${third.rows[0]?.id}`, { service: true });
+
+    const forbiddenRun = await rest("POST", "rpc/notify_article_alerts", {
+      token: tokens.a,
+      body: { p_article_id: d.article.pubFree.id },
+    });
+    check("un client ne peut pas envoyer les alertes", !forbiddenRun.ok, errorText(forbiddenRun));
+
+    const runs = await rest("GET", "article_alert_runs?select=article_id", { token: tokens.a });
+    check("un client ne lit pas le suivi des envois", deniedRead(runs), `HTTP ${runs.status}`);
+
     const otherInsert = await rest("POST", "alerts", {
       token: tokens.a,
       ...representation,
@@ -2452,10 +2479,10 @@ async function runTests() {
 
     const admin = await rest("GET", "notifications?select=id", { token: tokens.admin });
     check(
-      "admin voit les notifications de tous",
+      "admin ne voit pas les notifications des autres",
       admin.ok &&
-        contains(admin.rows, "id", d.notifA.id) &&
-        contains(admin.rows, "id", d.notifB.id),
+        !contains(admin.rows, "id", d.notifA.id) &&
+        !contains(admin.rows, "id", d.notifB.id),
       errorText(admin),
     );
 

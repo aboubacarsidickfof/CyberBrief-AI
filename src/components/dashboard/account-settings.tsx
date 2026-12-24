@@ -39,7 +39,7 @@ export async function AccountSettings({ locale, dict }: AccountSettingsProps) {
             categories={categories.categories.map(({ id, name }) => ({
               id,
               name,
-              followed: followed.includes(id),
+              checked: followed.includes(id),
             }))}
             copy={copy}
           />
