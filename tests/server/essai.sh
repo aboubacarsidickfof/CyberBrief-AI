@@ -6,7 +6,7 @@
 #   sudo ESSAI_JETABLE=1 tests/server/essai.sh
 
 # Les fonctions ci-dessous sont lancées par « check ».
-# shellcheck disable=SC2317,SC2329
+# shellcheck disable=SC2016,SC2317,SC2329
 set -uo pipefail
 
 [[ "${ESSAI_JETABLE:-}" == "1" && "$EUID" == "0" ]] || {
