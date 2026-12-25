@@ -110,8 +110,12 @@ check "nouveau réglage appliqué" "$SERVER" apply
 check "nouveau réglage : pages reconstruites" \
   test "$before" != "$(docker image inspect -f '{{.Id}}' cyberbrief-site)"
 
+# Lancé à la main, n8n refuse un déclencheur horaire : lui seul est remplacé.
 run_workflow() {
-  jq '[. + {id: "essaiAlertes0001"}]' automation/n8n/cyberbrief-alert-emails.json |
+  jq '[. + {id: "essaiAlertes0001"} | .nodes |= map(
+    if .type == "n8n-nodes-base.scheduleTrigger"
+    then . + {type: "n8n-nodes-base.manualTrigger", typeVersion: 1, parameters: {}}
+    else . end)]' automation/n8n/cyberbrief-alert-emails.json |
     compose exec -T n8n sh -c 'cat >/tmp/essai.json && n8n import:workflow --input=/tmp/essai.json' &&
     compose exec -T -e N8N_RUNNERS_BROKER_PORT=5690 n8n n8n execute --id=essaiAlertes0001
 }
@@ -132,7 +136,10 @@ query n8n "delete from workflow_entity"
 has_source 0 || echo "::error::la donnée d'essai n'a pas été supprimée"
 
 mkdir /tmp/abimee && tar -xf "$archive" -C /tmp/abimee
-truncate -s 60% /tmp/abimee/cyberbrief.dump
+size="$(stat -c %s /tmp/abimee/cyberbrief.dump)"
+truncate -s "$((size * 6 / 10))" /tmp/abimee/cyberbrief.dump
+check "sauvegarde d'essai vraiment abîmée" \
+  test "$(stat -c %s /tmp/abimee/cyberbrief.dump)" -lt "$size"
 tar -cf /tmp/abimee.tar -C /tmp/abimee .env .env.site cyberbrief.dump n8n.dump
 sleep 1
 check "sauvegarde abîmée : refusée" refuses "$SERVER" restore /tmp/abimee.tar --yes
