@@ -54,6 +54,23 @@ check(
   ].every((value) => blocks({ DATABASE_URL: value }, "DATABASE_URL")),
 );
 check(
+  "serveur personnel : base acceptée sans chiffrement sur le réseau privé de Docker seulement",
+  errorsWith({
+    DATABASE_URL: "postgresql://site:mdp@base:5432/cyberbrief",
+    DATABASE_PRIVATE_NETWORK: "1",
+  }).length === 0 &&
+    blocks({ DATABASE_URL: "postgresql://site:mdp@base:5432/cyberbrief" }, "DATABASE_URL") &&
+    [
+      "postgresql://site:mdp@db.exemple.test/cyberbrief",
+      "postgresql://site:mdp@203.0.113.7/cyberbrief",
+      "postgresql://site:mdp@[2001:db8::7]/cyberbrief",
+      "postgresql://site:mdp@localhost/cyberbrief",
+      "postgresql://postgres:mdp@base:5432/cyberbrief",
+    ].every((value) =>
+      blocks({ DATABASE_URL: value, DATABASE_PRIVATE_NETWORK: "1" }, "DATABASE_URL"),
+    ),
+);
+check(
   "compte administrateur de la base : refusé",
   blocks({ DATABASE_URL: DATABASE_URL.replace("site:", "postgres:") }, "DATABASE_URL") &&
     blocks({ DATABASE_ADMIN_URL: DATABASE_URL }, "DATABASE_ADMIN_URL"),

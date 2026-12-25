@@ -8,6 +8,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Sécurité
 
+- **Installation sur un serveur personnel** (Ubuntu ou Debian), en alternative à Vercel : guide [`docs/SERVEUR.md`](docs/SERVEUR.md).
+  - **`deploy/server.sh`** installe le site, PostgreSQL, n8n et le HTTPS avec Docker, puis gère réglages, mises à jour, sauvegardes, restauration et état.
+  - **Seul Caddy est ouvert à internet.** La base n'a aucun port ; n8n s'ouvre par un tunnel SSH et utilise une base à part.
+  - **Sauvegarde chaque nuit**, 14 gardées. Une sauvegarde abîmée est refusée avant de toucher aux données.
+  - **Garde-fou** : `DATABASE_PRIVATE_NETWORK=1` accepte une base sans chiffrement, seulement sur le réseau privé de Docker.
+  - `tests/server/essai.sh` fait l'installation complète sur une machine jetable de GitHub (`.github/workflows/serveur.yml`). `verify:connection` **31/31**, `verify:deployment` **23/23**. **Aucun vrai serveur n'a encore été essayé.**
 - **PostgreSQL à la place de Supabase, étape 3 sur 3 : Supabase est retiré.** Toutes les pages, l'administration, l'IA, n8n, les e-mails, les notifications et les abonnements lisent et écrivent directement dans PostgreSQL ; les deux bibliothèques Supabase, leurs clés et `verify:db` disparaissent. Les migrations passent dans `database/`, sans changement de contenu.
   - **Nouvelle migration `20261224233000`** : les traitements de confiance passent par une règle sur chaque table, et non plus par un droit que certains hébergeurs refusent.
   - **`npm run db:setup -- --online`** installe la base chez un hébergeur, avec un chiffrement toujours vérifié. Le garde-fou de mise en ligne exige `DATABASE_URL` et `AUTH_SECRET`, et refuse le compte administrateur.

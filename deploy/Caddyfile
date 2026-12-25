@@ -1,0 +1,12 @@
+# HTTPS automatique, et seule porte d'entrée depuis internet.
+{
+	admin off
+}
+
+{$SITE_DOMAIN} {
+	{$SITE_TLS}
+
+	# Caddy remplace X-Forwarded-For par la vraie adresse du visiteur : personne
+	# ne peut en inventer une pour échapper aux limites contre les abus.
+	reverse_proxy 127.0.0.1:3000
+}

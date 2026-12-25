@@ -1,0 +1,37 @@
+# Installe le site sur une machine Ubuntu jetable, comme sur un vrai serveur :
+# HTTPS, n8n, sauvegarde et restauration. Aucune clé réelle utilisée.
+name: Serveur personnel
+
+on:
+  push:
+    paths:
+      - .dockerignore
+      - .github/workflows/serveur.yml
+      - automation/n8n/**
+      - database/**
+      - deploy/**
+      - next.config.ts
+      - package-lock.json
+      - scripts/check-deployment.mjs
+      - scripts/setup-*.mjs
+      - tests/server/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: serveur-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installation:
+    name: Installation complète
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck deploy/server.sh tests/server/essai.sh
+      - run: sudo ESSAI_JETABLE=1 tests/server/essai.sh

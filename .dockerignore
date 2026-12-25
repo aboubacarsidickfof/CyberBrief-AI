@@ -1,0 +1,10 @@
+# Seul le nécessaire entre dans l'image : ni réglage, ni sauvegarde, ni historique.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!database
+!public
+!scripts
+!src

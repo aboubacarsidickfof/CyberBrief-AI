@@ -1,0 +1,139 @@
+# CyberBrief AI sur un serveur personnel. Piloté par deploy/server.sh.
+#
+# Seul Caddy est ouvert à internet (80 et 443). PostgreSQL n'a aucun port ;
+# le site et n8n n'écoutent que sur le serveur lui-même.
+name: cyberbrief
+
+x-commun: &commun
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  base:
+    <<: *commun
+    image: postgres:17.9-trixie
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?manque dans deploy/.env}
+    volumes:
+      - base:/var/lib/postgresql/data
+    networks:
+      - prive
+    shm_size: 128m
+    stop_grace_period: 1m
+    healthcheck:
+      # Par le réseau : le démarrage provisoire de l'installation n'y répond pas.
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+
+  # Lancé puis supprimé à chaque mise à jour : migrations et base de n8n.
+  preparation:
+    image: cyberbrief-site
+    profiles: ["outils"]
+    command: ["node", "scripts/setup-server.mjs"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      SITE_DATABASE_PASSWORD: ${SITE_DATABASE_PASSWORD:?manque dans deploy/.env}
+      N8N_DATABASE_PASSWORD: ${N8N_DATABASE_PASSWORD:?manque dans deploy/.env}
+    networks:
+      - prive
+
+  site:
+    <<: *commun
+    image: cyberbrief-site
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        # Empreinte des réglages : en changer un reconstruit les pages.
+        SITE_SETTINGS: ${SITE_SETTINGS:-}
+      secrets:
+        - site
+    env_file: .env.site
+    init: true
+    cap_drop: ["ALL"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - prive
+      - sortie
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://127.0.0.1:3000/api/v1/health").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # Réseau du serveur : Caddy voit la vraie adresse des visiteurs, en IPv4 et IPv6.
+  caddy:
+    <<: *commun
+    image: caddy:2.11.9-alpine
+    network_mode: host
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?manque dans deploy/.env}
+      SITE_TLS: ${SITE_TLS:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+  # Accès par tunnel SSH seulement, voir docs/SERVEUR.md.
+  n8n:
+    <<: *commun
+    image: n8nio/n8n:2.50.20
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: base
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${N8N_DATABASE_PASSWORD:?}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?manque dans deploy/.env}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: ${TIMEZONE:-Europe/Paris}
+      # Les nœuds « Code » signent leurs appels au site.
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      AUTOMATION_WEBHOOK_SECRET: ${AUTOMATION_WEBHOOK_SECRET:?manque dans deploy/.env}
+      CYBERBRIEF_APP_URL: http://site:3000
+      CYBERBRIEF_SOURCE_SLUG: ${CYBERBRIEF_SOURCE_SLUG:-cert-fr}
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n:/home/node/.n8n
+    networks:
+      - prive
+      - sortie
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://127.0.0.1:5678/healthz").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+      interval: 10s
+      timeout: 5s
+      retries: 18
+
+networks:
+  # Sans accès à internet, dans les deux sens.
+  prive:
+    internal: true
+  sortie:
+
+volumes:
+  base:
+  caddy:
+  n8n:
+
+secrets:
+  site:
+    file: .env.site

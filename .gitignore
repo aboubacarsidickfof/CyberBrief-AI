@@ -43,3 +43,6 @@ next-env.d.ts
 
 # cache laissé par l'ancien outil Supabase
 /supabase/
+
+# sauvegardes du serveur personnel : données de vrais comptes
+/deploy/backups/

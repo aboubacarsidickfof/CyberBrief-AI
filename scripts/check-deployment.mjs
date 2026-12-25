@@ -10,6 +10,8 @@
 
 import { pathToFileURL } from "node:url";
 
+import { isPrivateHost } from "./setup-database.mjs";
+
 /** Services facultatifs : tout renseigner, ou rien. */
 const SERVICES = [
   {
@@ -62,16 +64,25 @@ export function deploymentIssues(env) {
   }
 
   const database = parseUrl(read("DATABASE_URL"));
-  if (
+  const isPostgres = ["postgresql:", "postgres:"].includes(database?.protocol ?? "");
+  if (read("DATABASE_PRIVATE_NETWORK") === "1") {
+    // Serveur personnel : la base n'est joignable que par le réseau de Docker.
+    if (!database || !isPostgres || !isPrivateHost(database.hostname)) {
+      errors.push(
+        "DATABASE_URL doit être l'adresse écrite par deploy/server.sh, sur le réseau privé.",
+      );
+    }
+  } else if (
     !database ||
-    !["postgresql:", "postgres:"].includes(database.protocol) ||
+    !isPostgres ||
     ["", "localhost", "127.0.0.1", "[::1]"].includes(database.hostname) ||
     database.searchParams.get("sslmode") !== "verify-full"
   ) {
     errors.push(
       "DATABASE_URL doit être l'adresse en ligne écrite par db:setup, avec sslmode=verify-full.",
     );
-  } else if (database.username === "postgres") {
+  }
+  if (database?.username === "postgres") {
     errors.push("DATABASE_URL utilise le compte administrateur : prenez celui du site.");
   }
   if (read("DATABASE_ADMIN_URL")) {

@@ -111,11 +111,11 @@ npm run check        # lint + typecheck + build de production
 | `npm run verify:security`   | `tsx scripts/verify-security.mts`   | Limitation des abus (limites, empreintes, rafales, panne du compteur), adresse des visiteurs et CSP (22 contrôles) : aucun réseau ni écriture |
 | `npm run verify:postgres`   | `node scripts/verify-postgres.mjs`  | Migrations, droits et règles SQL sur un PostgreSQL local jetable (551 contrôles) ; demande `TEST_DATABASE_URL`                                |
 | `npm run db:setup`          | `node scripts/setup-database.mjs`   | Installe ou met à jour la base PostgreSQL, locale ou en ligne avec `-- --online` (demande le mot de passe administrateur)                     |
-| `npm run verify:connection` | `tsx scripts/verify-connection.mts` | Installation et connexion directe sur un PostgreSQL local jetable (27 contrôles)                                                              |
+| `npm run verify:connection` | `tsx scripts/verify-connection.mts` | Installation et connexion directe sur un PostgreSQL local jetable (31 contrôles)                                                              |
 | `npm run verify:accounts`   | `tsx scripts/verify-accounts.mts`   | Comptes, sessions et mots de passe sur un PostgreSQL local jetable (39 contrôles)                                                             |
 | `npm run verify:queries`    | `tsx scripts/verify-queries.mts`    | Lectures et écritures de toutes les pages, et pannes, sur un PostgreSQL local jetable (96 contrôles)                                          |
 | `npm run verify:secrets`    | `node scripts/verify-secrets.mjs`   | Recherche de clés secrètes dans tout l'historique Git                                                                                         |
-| `npm run verify:deployment` | `tsx scripts/verify-deployment.mts` | Garde-fou de configuration, plan du site et `robots.txt` (22 contrôles) : aucun réseau                                                        |
+| `npm run verify:deployment` | `tsx scripts/verify-deployment.mts` | Garde-fou de configuration, plan du site et `robots.txt` (23 contrôles) : aucun réseau                                                        |
 | `npm run verify:legal`      | `tsx scripts/verify-legal.mts`      | Pages légales : publication, textes et adresses (15 contrôles) : aucun réseau                                                                 |
 | `npm run verify:pwa`        | `tsx scripts/verify-pwa.mts`        | Site installable : manifeste, icônes, page de secours et étapes d'installation (20 contrôles) : aucun réseau ni écriture                      |
 
@@ -369,7 +369,7 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 
 ### Vérifications réalisées
 
-- `verify:postgres` (551), `verify:connection` (27), `verify:accounts` (39) et `verify:queries` (96) sur des bases PostgreSQL 15 et 19 jetables ; parcours public, membre et administrateur dans Chrome avec Stripe et Resend simulés.
+- `verify:postgres` (551), `verify:connection` (31), `verify:accounts` (39) et `verify:queries` (96) sur des bases PostgreSQL 15 et 19 jetables ; parcours public, membre et administrateur dans Chrome avec Stripe et Resend simulés.
 - Voir [SECURITY.md](SECURITY.md) pour le détail des mesures et le journal des vérifications.
 
 ### Limites connues à ce stade
@@ -401,26 +401,27 @@ En-têtes de sécurité appliqués à toutes les réponses : `X-Content-Type-Opt
 | [SECURITY.md](SECURITY.md)         | Mesures en place (Phases 1–6), résultats des tests, contrôles planifiés     |
 | [API.md](API.md)                   | Conventions et endpoints `/api/v1`                                          |
 | [DEPLOYMENT.md](DEPLOYMENT.md)     | Environnements, base PostgreSQL, services, dépannage                        |
+| [docs/SERVEUR.md](docs/SERVEUR.md) | Installation sur un serveur personnel, sauvegardes et mises à jour          |
 | [CHANGELOG.md](CHANGELOG.md)       | Journal des modifications                                                   |
 
 ---
 
 ## Feuille de route
 
-| Phase | Contenu                             | Statut                                      |
-| ----- | ----------------------------------- | ------------------------------------------- |
-| 1     | Architecture et initialisation      | **Terminée**                                |
-| 2     | Identité visuelle et interface      | **Terminée**                                |
-| 3     | Base de données et authentification | **Terminée**                                |
-| 4     | Système d'actualités                | **Livrée — en attente de validation**       |
-| 5     | Intelligence artificielle           | **Livrée — en attente de validation**       |
-| 6     | Automatisation n8n                  | **Livrée — en attente de validation**       |
-| 7     | Administration                      | **Livrée — en attente de validation**       |
-| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation       |
-| 9     | Abonnements et paiements (Stripe)   | **Livrée**                                  |
-| 10    | PWA                                 | **Livrée** (vrais téléphones à essayer)     |
-| 11    | Sécurité et tests                   | **Livrée**                                  |
-| 12    | Déploiement                         | **En cours** : voir `docs/MISE-EN-LIGNE.md` |
+| Phase | Contenu                             | Statut                                                           |
+| ----- | ----------------------------------- | ---------------------------------------------------------------- |
+| 1     | Architecture et initialisation      | **Terminée**                                                     |
+| 2     | Identité visuelle et interface      | **Terminée**                                                     |
+| 3     | Base de données et authentification | **Terminée**                                                     |
+| 4     | Système d'actualités                | **Livrée — en attente de validation**                            |
+| 5     | Intelligence artificielle           | **Livrée — en attente de validation**                            |
+| 6     | Automatisation n8n                  | **Livrée — en attente de validation**                            |
+| 7     | Administration                      | **Livrée — en attente de validation**                            |
+| 8     | Comptes utilisateurs                | **Livrée** — en attente de validation                            |
+| 9     | Abonnements et paiements (Stripe)   | **Livrée**                                                       |
+| 10    | PWA                                 | **Livrée** (vrais téléphones à essayer)                          |
+| 11    | Sécurité et tests                   | **Livrée**                                                       |
+| 12    | Déploiement                         | **En cours** : voir `docs/MISE-EN-LIGNE.md` et `docs/SERVEUR.md` |
 
 ---
 

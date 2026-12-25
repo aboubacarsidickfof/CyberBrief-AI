@@ -30,6 +30,23 @@ const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 const NAME = /^[a-z][a-z0-9_]{0,62}$/;
 
 /**
+ * Nom donné par Docker sur son réseau privé : sans point, donc jamais une
+ * adresse d'internet.
+ *
+ * @param {string} hostname
+ */
+export function isPrivateHost(hostname) {
+  return NAME.test(hostname) && hostname !== "localhost";
+}
+
+/** @param {string} password */
+export function checkServerPassword(password) {
+  if (!/^[0-9a-f]{64}$/.test(password)) {
+    throw new Error("Mot de passe de base invalide : 64 caractères de 0 à 9 et de a à f.");
+  }
+}
+
+/**
  * @param {string} [folder] Dossier unique, pour les tests.
  * @returns {string[]}
  */
@@ -157,8 +174,10 @@ async function applyMigrations(client, files) {
 }
 
 /**
- * @param {{ serverUrl: string; database: string; login: string; migrations?: string; newPassword?: boolean; online?: boolean }} options
- * `online` : la base existe déjà chez un hébergeur.
+ * @param {{ serverUrl: string; database: string; login: string; migrations?: string; newPassword?: boolean; online?: boolean; password?: string; privateNetwork?: boolean }} options
+ * `online` : la base existe déjà chez un hébergeur. `password` : mot de passe
+ * choisi d'avance pour le compte du site. `privateNetwork` : serveur joint par
+ * le réseau privé de Docker.
  * @returns {Promise<{ applied: string[]; url: string | null }>} `url` : adresse
  * de l'application, seulement si son mot de passe vient d'être créé.
  */
@@ -169,10 +188,16 @@ export async function installDatabase({
   migrations,
   newPassword,
   online = false,
+  password: chosenPassword,
+  privateNetwork = false,
 }) {
   const server = new URL(serverUrl);
 
-  if (!LOCAL_HOSTS.includes(server.hostname)) {
+  if (chosenPassword !== undefined) checkServerPassword(chosenPassword);
+  if (
+    !LOCAL_HOSTS.includes(server.hostname) &&
+    !(privateNetwork && isPrivateHost(server.hostname))
+  ) {
     if (!online) {
       throw new Error("Cette commande n'accepte qu'un serveur PostgreSQL local.");
     }
@@ -218,8 +243,8 @@ export async function installDatabase({
     ]);
     let url = null;
 
-    if (accounts.length === 0 || newPassword) {
-      const password = randomBytes(32).toString("hex");
+    if (accounts.length === 0 || newPassword || chosenPassword) {
+      const password = chosenPassword ?? randomBytes(32).toString("hex");
       await owner.query(
         `${accounts.length === 0 ? "create" : "alter"} role ${login} with login noinherit password '${password}'`,
       );

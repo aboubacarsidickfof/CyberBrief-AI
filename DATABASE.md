@@ -382,7 +382,7 @@ TEST_DATABASE_URL=postgresql://postgres:motdepasse@localhost:5432 npm run verify
 ```
 
 - `verify:postgres` (551 contrôles) : migrations, droits, cloisonnement des données personnelles et règles SQL. Tout est joué deux fois, dont une sur une base où les nouveaux objets sont ouverts par défaut : un `revoke` oublié devient visible.
-- `verify:connection` (27) : installation, y compris avec un compte d'hébergeur sans droit d'administration, puis identités et valeurs.
+- `verify:connection` (31) : installation, y compris avec un compte d'hébergeur sans droit d'administration, puis identités et valeurs.
 - `verify:accounts` (39) : inscription, sessions, mots de passe et suppression.
 - `verify:queries` (96) : lectures et écritures de toutes les pages, et réaction à une panne.
 

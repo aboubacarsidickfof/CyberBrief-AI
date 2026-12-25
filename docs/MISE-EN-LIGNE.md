@@ -8,6 +8,8 @@
 
 - [ ] La branche `feat/postgresql` est fusionnée dans `main`, contrôles GitHub verts. Vercel publie `main`.
 
+> **Sur votre propre serveur** : suivre [SERVEUR.md](SERVEUR.md) à la place des parties 2, 4 et 5. Le reste de cette liste vaut dans les deux cas.
+
 ## 2. La base de données
 
 - [ ] Choisir un hébergeur PostgreSQL et valider son prix. Il faut : PostgreSQL 15 ou plus, une base vide réservée au site, un compte qui peut créer des rôles, des sauvegardes automatiques, et une région proche de vos lecteurs.

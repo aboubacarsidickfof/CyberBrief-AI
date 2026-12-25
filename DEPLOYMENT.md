@@ -8,11 +8,12 @@
 
 ## 1. Environnements
 
-| Environnement | Usage         | Hébergement                         | Données                                    |
-| ------------- | ------------- | ----------------------------------- | ------------------------------------------ |
-| Local         | Développement | `npm run dev` + PostgreSQL du poste | Base d'essai                               |
-| Preview       | Revue de PR   | Vercel Preview                      | Une autre base en ligne, sans vraie donnée |
-| Production    | Public        | Vercel Pro (usage commercial)       | Base PostgreSQL de production              |
+| Environnement           | Usage         | Hébergement                                             | Données                                    |
+| ----------------------- | ------------- | ------------------------------------------------------- | ------------------------------------------ |
+| Local                   | Développement | `npm run dev` + PostgreSQL du poste                     | Base d'essai                               |
+| Preview                 | Revue de PR   | Vercel Preview                                          | Une autre base en ligne, sans vraie donnée |
+| Production              | Public        | Vercel Pro (usage commercial)                           | Base PostgreSQL de production              |
+| Production, autre choix | Public        | Son propre serveur ([docs/SERVEUR.md](docs/SERVEUR.md)) | PostgreSQL sur le même serveur             |
 
 ---
 

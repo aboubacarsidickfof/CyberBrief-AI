@@ -8,6 +8,7 @@ import pg from "pg";
 
 import { createDatabase } from "../src/server/db/access";
 import { installDatabase, migrationFiles, withEnvValue } from "./setup-database.mjs";
+import { installN8nDatabase } from "./setup-server.mjs";
 
 /**
  * Installation de la base et connexion directe, sur un PostgreSQL jetable.
@@ -71,6 +72,7 @@ const at = (name: string, base = server) => {
   url.pathname = `/${name}`;
   return url.toString();
 };
+const n8n = `cyberbrief_test_n8n_${suffix}`;
 const temporary = mkdtempSync(path.join(tmpdir(), "cyberbrief-"));
 const admin = new pg.Client({ connectionString: at("postgres") });
 let rolesBefore: string[] = [];
@@ -183,6 +185,53 @@ try {
       ),
     ),
   );
+
+  // Serveur personnel : mots de passe choisis d'avance, base de n8n à part.
+  const chosen = randomBytes(32).toString("hex");
+  const personal = (changes = {}) =>
+    installDatabase({
+      serverUrl: server.toString(),
+      database,
+      login,
+      password: chosen,
+      ...changes,
+    });
+  const withLogin = (name: string, password: string, target: string) => {
+    const url = new URL(at(target));
+    url.username = name;
+    url.password = password;
+    return codeOf(async () => {
+      const client = new pg.Client({ connectionString: url.toString() });
+      await client.connect();
+      await client.query("select 1").finally(() => client.end());
+    });
+  };
+  await personal();
+  check(
+    "serveur personnel : mot de passe choisi accepté, relance sans effet",
+    (await personal()).applied.length === 0 && (await withLogin(login, chosen, database)) === "ok",
+  );
+  check(
+    "serveur personnel : mot de passe faible ou adresse d'internet refusés",
+    /invalide/.test(await codeOf(() => personal({ password: "a'; drop" }))) &&
+      /local/.test(
+        await codeOf(() =>
+          personal({ privateNetwork: true, serverUrl: "postgresql://x@db.exemple.test/" }),
+        ),
+      ),
+  );
+  const n8nPassword = randomBytes(32).toString("hex");
+  const installN8n = () =>
+    installN8nDatabase({ serverUrl: server.toString(), password: n8nPassword, name: n8n });
+  await installN8n();
+  await installN8n();
+  check("n8n : sa base est utilisable", (await withLogin(n8n, n8nPassword, n8n)) === "ok");
+  check(
+    "n8n et site : chacun est refusé dans la base de l'autre",
+    (await withLogin(n8n, n8nPassword, database)) === "42501" &&
+      (await withLogin(login, chosen, n8n)) === "42501",
+  );
+  await personal({ password: new URL(first.url!).password });
 
   owner = new pg.Client({ connectionString: at(database) });
   await owner.connect();
@@ -346,13 +395,13 @@ try {
   // Seulement ce que ce script a créé.
   await db?.close();
   await owner?.end();
-  for (const name of [database, foreign, hosted]) {
+  for (const name of [database, foreign, hosted, n8n]) {
     await admin.query(`drop database if exists "${name}" with (force)`);
   }
   for (const role of await roles()) {
     if (
       !rolesBefore.includes(role) &&
-      [login, "anon", "authenticated", "service_role", "cyberbrief_auth", host].includes(role)
+      [login, "anon", "authenticated", "service_role", "cyberbrief_auth", host, n8n].includes(role)
     ) {
       await admin.query(`drop role ${role}`);
     }

@@ -198,6 +198,7 @@ La sécurité est une priorité absolue. Ce document distingue ce qui est **en p
 
 - Variables d'environnement saisies dans Vercel, jamais commitées.
 - Connexion à la base chiffrée et vérifiée (`sslmode=verify-full`), avec un compte sans droit propre ; le garde-fou refuse le compte `postgres`.
+- Serveur personnel (`docs/SERVEUR.md`) : base sans port ni accès à internet, jointe par le réseau privé de Docker, donc sans chiffrement ; site et n8n limités au serveur ; Caddy remplace `X-Forwarded-For` ; aucun secret dans l'image du site. Les sauvegardes contiennent les secrets.
 - Accès à l'administration de la base restreints, rotation des clés documentée, sauvegardes vérifiées par une restauration test.
 - Supervision de `/api/v1/health` et des erreurs.
 - **Politique de confidentialité** : toute nouvelle donnée personnelle, durée de conservation ou tout nouveau prestataire doit être ajouté à `src/lib/legal/documents.ts`, dans les deux langues.
