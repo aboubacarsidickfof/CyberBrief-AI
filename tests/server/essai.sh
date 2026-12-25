@@ -5,6 +5,8 @@
 #
 #   sudo ESSAI_JETABLE=1 tests/server/essai.sh
 
+# Les fonctions ci-dessous sont lancées par « check ».
+# shellcheck disable=SC2329
 set -uo pipefail
 
 [[ "${ESSAI_JETABLE:-}" == "1" && "$EUID" == "0" ]] || {
@@ -12,7 +14,7 @@ set -uo pipefail
   exit 1
 }
 
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../.." || exit 1
 SERVER=deploy/server.sh
 DOMAIN=cyberbrief.test
 [[ ! -e deploy/.env && ! -e deploy/.env.site ]] || {
@@ -81,10 +83,14 @@ check "réglages lisibles par l'administrateur seulement" \
 check "site : lancé sans droits d'administration" \
   bash -c '[[ "$(docker run --rm cyberbrief-site id -u)" == "1000" ]]'
 no_secret_in_image() {
-  local value
-  for value in $(sed -nE 's/^(AUTH_SECRET|AUTOMATION_WEBHOOK_SECRET)=//p' deploy/.env.site); do
-    ! docker history --no-trunc cyberbrief-site | grep -q "$value" || return 1
-    ! docker run --rm cyberbrief-site grep -rqs "$value" /app || return 1
+  local name value history
+  history="$(docker history --no-trunc cyberbrief-site)" || return 1
+  for name in AUTH_SECRET AUTOMATION_WEBHOOK_SECRET; do
+    value="$(sed -n "s/^$name=//p" deploy/.env.site)"
+    [[ -n "$value" && "$history" != *"$value"* ]] || return 1
+    # 1 : cherché partout, rien trouvé.
+    docker run --rm cyberbrief-site grep -rqs "$value" /app
+    [[ $? == 1 ]] || return 1
   done
 }
 check "aucun secret dans l'image du site" no_secret_in_image

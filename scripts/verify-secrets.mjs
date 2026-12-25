@@ -20,8 +20,9 @@ const PATTERNS = {
   GitHub: /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/g,
   AWS: /\bAKIA[0-9A-Z]{16}\b/g,
   "Clé privée": /-----BEGIN [A-Z ]*PRIVATE KEY-----/g,
+  // Un simple nom de variable (`$motdepasse`) n'est pas un mot de passe.
   "Base de données":
-    /\bpostgres(?:ql)?:\/\/[^:\s"'`]+:[^@\s"'`]{4,}@(?!localhost|127\.0\.0\.1)[^\s"'`]+/g,
+    /\bpostgres(?:ql)?:\/\/[^:\s"'`]+:(?!\$(?:\w+|\{\w+\})@)[^@\s"'`]{4,}@(?!localhost|127\.0\.0\.1)[^\s"'`]+/g,
   "Variable secrète":
     /\b[A-Z0-9_]*(?:SECRET|PRIVATE_KEY|API_KEY|PASSWORD|TOKEN)[A-Z0-9_]*=["']?[A-Za-z0-9_/+=-]{16,}/g,
 };

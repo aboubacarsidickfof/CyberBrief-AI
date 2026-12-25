@@ -42,7 +42,7 @@ require_installed() {
 }
 
 check_machine() {
-  command -v docker >/dev/null && docker compose version >/dev/null 2>&1 ||
+  docker compose version >/dev/null 2>&1 ||
     fail "Docker est absent : voir docs/SERVEUR.md, partie 2."
   docker info >/dev/null 2>&1 || fail "Docker est installé mais arrêté : sudo systemctl start docker"
 
@@ -57,7 +57,7 @@ check_machine() {
 check_ports() {
   local port
   for port in 80 443 3000 5678; do
-    if ss -Hltn "sport = :$port" | grep -q .; then
+    if [[ -n "$(ss -Hltn "sport = :$port")" ]]; then
       fail "Le port $port est déjà utilisé sur ce serveur : sudo ss -ltnp 'sport = :$port'"
     fi
   done
