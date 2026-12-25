@@ -4,7 +4,9 @@
 }
 
 {$SITE_DOMAIN} {
+	# Vides en temps normal, voir deploy/.env.
 	{$SITE_TLS}
+	{$SITE_BIND}
 
 	# Caddy remplace X-Forwarded-For par la vraie adresse du visiteur : personne
 	# ne peut en inventer une pour échapper aux limites contre les abus.

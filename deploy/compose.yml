@@ -83,6 +83,7 @@ services:
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?manque dans deploy/.env}
       SITE_TLS: ${SITE_TLS:-}
+      SITE_BIND: ${SITE_BIND:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data

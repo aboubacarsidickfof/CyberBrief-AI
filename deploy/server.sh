@@ -55,9 +55,13 @@ check_machine() {
 }
 
 check_ports() {
-  local port used
+  local port used only
   for port in 80 443 3000 5678; do
-    used="$(ss -Hltnp "sport = :$port")"
+    # Caddy limité à une adresse : les autres peuvent être prises.
+    only=""
+    if [[ "$port" == 80 || "$port" == 443 ]]; then only="${SITE_BIND#bind }"; fi
+    used="$(ss -Hltnp "sport = :$port" |
+      awk -v only="$only" 'only == "" || index($4, only ":") == 1 || $4 ~ /^(0\.0\.0\.0|\*|\[::\]):/')"
     if [[ -n "$used" ]]; then
       say "$used" >&2
       fail "Le port $port est déjà utilisé sur ce serveur, par le programme ci-dessus."
@@ -121,6 +125,8 @@ EOF
 # Réglages du serveur, créés par deploy/server.sh. Ne pas modifier les secrets.
 SITE_DOMAIN=$domain
 SITE_TLS=${SITE_TLS:-}
+# Une seule adresse pour le site, par exemple : bind 203.0.113.7
+SITE_BIND=${SITE_BIND:-}
 TIMEZONE=$(cat /etc/timezone 2>/dev/null || echo Europe/Paris)
 POSTGRES_PASSWORD=$(secret)
 SITE_DATABASE_PASSWORD=$site_password
@@ -167,6 +173,8 @@ EOF
 
 # Construit avant de toucher au site : en cas d'échec, l'ancien continue.
 deploy() {
+  # Ces deux valeurs viennent de deploy/.env, pas de la session en cours.
+  unset SITE_TLS SITE_BIND
   SITE_SETTINGS="$(sha256sum "$HERE/.env.site" | cut -d ' ' -f 1)"
   export SITE_SETTINGS
   say "Construction du site (plusieurs minutes)…"

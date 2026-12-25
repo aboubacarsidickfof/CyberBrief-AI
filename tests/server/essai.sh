@@ -55,6 +55,14 @@ check "nom de domaine invalide : refusé" refuses env SITE_DOMAIN="https://$DOMA
 check "refus : aucun réglage écrit" test ! -e deploy/.env
 check "sauvegarde sans installation : refusée" refuses "$SERVER" backup
 
+# Certaines machines de GitHub ont un relais réseau sur 127.0.0.2:443.
+if [[ -n "$(ss -Hltn 'sport = :443')" ]]; then
+  echo "Port 443 partagé : Caddy est limité à 127.0.0.1 pour cet essai."
+  check "port déjà pris : installation refusée" refuses env SITE_DOMAIN="$DOMAIN" "$SERVER" install
+  check "port déjà pris : aucun réglage écrit" test ! -e deploy/.env
+  export SITE_BIND="bind 127.0.0.1"
+fi
+
 # Certificat local : ce nom n'existe pas sur internet.
 if ! SITE_DOMAIN="$DOMAIN" SITE_TLS="tls internal" "$SERVER" install 2>&1 | tee /tmp/installation.log; then
   report "installation" /tmp/installation.log
