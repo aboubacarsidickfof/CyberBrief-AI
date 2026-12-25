@@ -55,11 +55,11 @@ check_machine() {
 }
 
 check_ports() {
-  local port used only
+  local port used only bind="${SITE_BIND:-}"
   for port in 80 443 3000 5678; do
     # Caddy limité à une adresse : les autres peuvent être prises.
     only=""
-    if [[ "$port" == 80 || "$port" == 443 ]]; then only="${SITE_BIND#bind }"; fi
+    if [[ "$port" == 80 || "$port" == 443 ]]; then only="${bind#bind }"; fi
     used="$(ss -Hltnp "sport = :$port" |
       awk -v only="$only" 'only == "" || index($4, only ":") == 1 || $4 ~ /^(0\.0\.0\.0|\*|\[::\]):/')"
     if [[ -n "$used" ]]; then
