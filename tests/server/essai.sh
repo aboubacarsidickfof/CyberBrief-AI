@@ -6,7 +6,7 @@
 #   sudo ESSAI_JETABLE=1 tests/server/essai.sh
 
 # Les fonctions ci-dessous sont lancées par « check ».
-# shellcheck disable=SC2329
+# shellcheck disable=SC2317,SC2329
 set -uo pipefail
 
 [[ "${ESSAI_JETABLE:-}" == "1" && "$EUID" == "0" ]] || {
@@ -24,6 +24,10 @@ DOMAIN=cyberbrief.test
 
 passed=0
 failed=0
+# Affiche un échec avec la fin de son journal, sur la page de résultat de GitHub.
+report() {
+  echo "::error::✗ $1%0A$(tail -n 25 "$2" | tail -c 3000 | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+}
 check() {
   local name="$1"
   shift
@@ -32,8 +36,7 @@ check() {
     echo "✓ $name"
   else
     failed=$((failed + 1))
-    echo "::error::✗ $name"
-    tail -n 20 /tmp/essai.log
+    report "$name" /tmp/essai.log
   fi
 }
 refuses() { ! "$@"; }
@@ -53,8 +56,8 @@ check "refus : aucun réglage écrit" test ! -e deploy/.env
 check "sauvegarde sans installation : refusée" refuses "$SERVER" backup
 
 # Certificat local : ce nom n'existe pas sur internet.
-if ! SITE_DOMAIN="$DOMAIN" SITE_TLS="tls internal" "$SERVER" install; then
-  echo "::error::installation impossible"
+if ! SITE_DOMAIN="$DOMAIN" SITE_TLS="tls internal" "$SERVER" install 2>&1 | tee /tmp/installation.log; then
+  report "installation" /tmp/installation.log
   exit 1
 fi
 authority=/usr/local/share/ca-certificates/cyberbrief-essai.crt
