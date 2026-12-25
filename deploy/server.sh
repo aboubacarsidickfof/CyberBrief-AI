@@ -55,10 +55,12 @@ check_machine() {
 }
 
 check_ports() {
-  local port
+  local port used
   for port in 80 443 3000 5678; do
-    if [[ -n "$(ss -Hltn "sport = :$port")" ]]; then
-      fail "Le port $port est déjà utilisé sur ce serveur : sudo ss -ltnp 'sport = :$port'"
+    used="$(ss -Hltnp "sport = :$port")"
+    if [[ -n "$used" ]]; then
+      say "$used" >&2
+      fail "Le port $port est déjà utilisé sur ce serveur, par le programme ci-dessus."
     fi
   done
 }
